@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+
+// ────────────────────────────────────────────
+//* Enums
+// ────────────────────────────────────────────
+
+enum ProductCategory {
+  GAMING //? PGSharp (slots)
+  TOPUP  //? Pokémonedas, diamantes FF — venta directa de stock
+}
+
+enum SlotStatus {
+  AVAILABLE
+  OCCUPIED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum GamingAccountSlotModel {
+  SHARED_EXPIRY //? PGSharp: la fecha es de la cuenta, no del cliente
+  INDEPENDENT   //? Reservado para futuros juegos con fecha por dispositivo
+}
+
+// ────────────────────────────────────────────
+//* Core financiero — la columna vertebral
+// ────────────────────────────────────────────
+
+//* Catálogo de lo que se vende
+model Product {
+  id        String          @id @default(cuid())
+  name      String
+  category  ProductCategory
+  platform  String // string libre: "pgsharp", "pokemonedas", "freefire"
+  costPrice Decimal         @map("cost_price") // precio mayorista actual (referencia)
+  salePrice Decimal         @map("sale_price") // precio de venta actual (referencia)
+  isActive  Boolean         @default(true) @map("is_active")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  sales Sale[]
+
+  @@map("products")
+}
+
+//* Registro inmutable de cada venta — snapshot de precios en el momento
+model Sale {
+  id            String   @id @default(cuid())
+  customerId    String?  @map("customer_id") // null para ventas sin cliente registrado
+  productId     String   @map("product_id")
+  quantity      Int      @default(1)
+  unitCostPrice Decimal  @map("unit_cost_price") // snapshot del costo unitario al vender
+  unitSalePrice Decimal  @map("unit_sale_price") // snapshot del precio de venta unitario
+  totalCost     Decimal  @map("total_cost") // unitCostPrice × quantity
+  totalRevenue  Decimal  @map("total_revenue") // unitSalePrice × quantity
+  profit        Decimal // totalRevenue - totalCost
+  notes         String?
+  soldAt        DateTime @default(now()) @map("sold_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  customer Customer? @relation(fields: [customerId], references: [id])
+  product  Product   @relation(fields: [productId], references: [id])
+
+  @@map("sales")
+}
+
+//* Registro de todos los costos operativos del negocio
+model Expense {
+  id          String   @id @default(cuid())
+  description String
+  // Categorías sugeridas: "pgsharp_account", "pokemonedas_stock",
+  //                        "freefire_stock", "tools", "other"
+  category    String
+  amount      Decimal
+  platform    String? // "pgsharp", "pokemonedas" — para reportes por plataforma
+  expenseDate DateTime @map("expense_date")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("expenses")
+}
+
+// ────────────────────────────────────────────
+//* Clientes
+// ────────────────────────────────────────────
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  whatsapp  String?
+  email     String?
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  sales         Sale[]
+  gamingDevices GamingDevice[]
+
+  @@map("customers")
+}
+
+// ────────────────────────────────────────────
+//* Gaming / PGSharp (fecha de cuenta compartida)
+// ────────────────────────────────────────────
+
+// Cuenta Gmail comprada para PGSharp. La fecha de vigencia es de TODA la cuenta.
+// Si vence el 18/06 y entra un cliente el 28/05, ese cliente tiene hasta el 18/06.
+model GamingAccount {
+  id               String   @id @default(cuid())
+  accountId        String   @unique @map("account_id")
+  pgsharpKey       String   @map("pgsharp_key")
+  platform         String   // "pgsharp" — extensible a otros juegos
+  groupLabel       String?  @map("group_label")
+  email            String
+  password         String   // encriptado
+  maxDevices       Int      @default(3) @map("max_devices")
+  accountStartDate DateTime @map("account_start_date")
+  accountEndDate   DateTime @map("account_end_date")
+  costPrice        Decimal  @map("cost_price")
+  notes            String?
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  devices GamingDevice[]
+
+  @@index([accountId])
+  @@map("gaming_accounts")
+}
+
+// Un slot/dispositivo dentro de una cuenta Gmail de PGSharp
+model GamingDevice {
+  id               String     @id @default(cuid())
+  gamingAccountId  String     @map("gaming_account_id")
+  customerId       String?    @map("customer_id")
+  customerWhatsapp String?    @map("customer_whatsapp")
+  deviceLabel      String     @map("device_label")
+  status           SlotStatus @default(AVAILABLE)
+  clientStartDate  DateTime?  @map("client_start_date")
+  pricePaid        Decimal?   @map("price_paid")
+  notes            String?
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  gamingAccount GamingAccount        @relation(fields: [gamingAccountId], references: [id])
+  customer      Customer?            @relation(fields: [customerId], references: [id])
+  history       GamingDeviceHistory[]
+
+  @@map("gaming_devices")
+}
+
+//* Historial permanente — nunca se elimina
+model GamingDeviceHistory {
+  id               String             @id @default(cuid())
+  deviceId         String             @map("device_id")
+  customerWhatsapp String?            @map("customer_whatsapp")
+  accountEndDate   DateTime           @map("account_end_date")
+  clientStartDate  DateTime           @map("client_start_date")
+  clientEndDate    DateTime?          @map("client_end_date")
+  status           SubscriptionStatus @default(ACTIVE)
+  pricePaid        Decimal?           @map("price_paid")
+  notes            String?
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  device GamingDevice @relation(fields: [deviceId], references: [id])
+
+  @@map("gaming_device_history")
+}
+
+// ────────────────────────────────────────────
+//* TopUp Stock (Pokémonedas, diamantes FF, etc.)
+// ────────────────────────────────────────────
+
+// Lote de stock comprado al mayorista
+model TopUpStock {
+  id             String   @id @default(cuid())
+  platform       String // "pokemonedas", "freefire_diamonds", etc.
+  description    String // "1200 Pokémonedas", "1080 Diamantes FF"
+  unitsBought    Int      @map("units_bought") // cantidad de unidades compradas
+  unitCostPrice  Decimal  @map("unit_cost_price") // costo por unidad
+  unitSalePrice  Decimal  @map("unit_sale_price") // precio de venta por unidad
+  totalCost      Decimal  @map("total_cost") // unitsBought × unitCostPrice
+  unitsAvailable Int      @map("units_available") // stock restante
+  purchaseDate   DateTime @map("purchase_date")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("topup_stock")
+}
