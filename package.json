@@ -9,11 +9,12 @@
     "check-types": "turbo run check-types"
   },
   "devDependencies": {
-    "prettier": "^3.7.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.5",
     "turbo": "^2.10.3",
     "typescript": "5.9.2"
   },
-  "packageManager": "pnpm@11.10.0",
+  "packageManager": "pnpm@11.13.0",
   "engines": {
     "node": ">=18"
   }
