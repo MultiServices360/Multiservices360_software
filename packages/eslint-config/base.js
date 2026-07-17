@@ -1,18 +1,23 @@
 import js from "@eslint/js";
 import eslintConfigPrettier from "eslint-config-prettier";
+import eslintPluginPrettierRecommended from "eslint-plugin-prettier/recommended";
 import turboPlugin from "eslint-plugin-turbo";
+import globals from "globals";
 import tseslint from "typescript-eslint";
-import onlyWarn from "eslint-plugin-only-warn";
 
 /**
  * A shared ESLint configuration for the repository.
  *
  * @type {import("eslint").Linter.Config[]}
  * */
-export const config = [
+export const config = tseslint.config(
+  {
+    ignores: ["dist/**", "node_modules/**", "coverage/**"],
+  },
   js.configs.recommended,
-  eslintConfigPrettier,
   ...tseslint.configs.recommended,
+  eslintConfigPrettier,
+  eslintPluginPrettierRecommended,
   {
     plugins: {
       turbo: turboPlugin,
@@ -22,11 +27,21 @@ export const config = [
     },
   },
   {
-    plugins: {
-      onlyWarn,
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+      sourceType: "module",
     },
   },
   {
-    ignores: ["dist/**"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "prettier/prettier": ["error", { endOfLine: "auto" }],
+    },
   },
-];
+);
