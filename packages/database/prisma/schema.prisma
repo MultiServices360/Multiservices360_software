@@ -1,11 +1,12 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
+
 datasource db {
   provider = "postgresql"
 }
-
 
 // ────────────────────────────────────────────
 //* Enums
@@ -13,7 +14,7 @@ datasource db {
 
 enum ProductCategory {
   GAMING //? PGSharp (slots)
-  TOPUP  //? Pokémonedas, diamantes FF — venta directa de stock
+  // TOPUP  //? Comentado por ahora (YAGNI) — recargas tipo Pokémonedas / diamantes FF
 }
 
 enum SlotStatus {
@@ -32,6 +33,119 @@ enum GamingAccountSlotModel {
   INDEPENDENT   //? Reservado para futuros juegos con fecha por dispositivo
 }
 
+enum UserRole {
+  ADMIN    //? Full access — manages everything
+  OPERATOR //? Day-to-day operations — sells, assigns slots, manages stock
+}
+
+enum MailOutboxType {
+  VERIFICATION
+  RESET
+}
+
+enum MailOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ────────────────────────────────────────────
+//* Authentication & Authorization
+// ────────────────────────────────────────────
+
+//* User accounts for the admin panel / POS dashboard
+model User {
+  id              String   @id @default(cuid())
+  username        String  @unique @map("username")
+  whatsapp        String  @unique @map("whatsapp")
+  email           String  @unique @map("email")
+  password        String? //? hashed with bcrypt — NEVER stored in plain text
+  name            String
+  lastName        String?  @map("last_name")
+  role            UserRole @default(OPERATOR)
+  profilePicture  String?  @map("profile_picture")
+  country         String?  @map("country")
+  isEmailVerified Boolean  @default(false) @map("is_email_verified")
+  isActive        Boolean  @default(true) @map("is_active")
+  lastLoginAt     DateTime? @map("last_login_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  refreshTokens          RefreshToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens    PasswordResetToken[]
+
+  @@map("users")
+}
+
+//* Refresh tokens — stored hashed in DB for secure rotation & revocation
+//* Access tokens (JWT, 15min) are stateless. Refresh tokens (7 days) are stateful.
+//* Both are delivered exclusively via HttpOnly + Secure + SameSite=Strict cookies.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  token     String    @unique // hashed — the raw token only exists in the cookie
+  userId    String    @map("user_id")
+  userAgent String?   @map("user_agent") // browser/device info for session management
+  ipAddress String?   @map("ip_address")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at") // null = active, set = revoked (logout/rotation)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+//* Email verification — sent after registration
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique // hashed — raw token sent via email link
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at") // 24 hours from creation
+  usedAt    DateTime? @map("used_at") // null = pending, set = verified
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+//* Password reset — "forgot my password" flow
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique // hashed — raw token sent via email link
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at") // 1 hour from creation
+  usedAt    DateTime? @map("used_at") // null = pending, set = used
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+//* Transactional outbox for async staff email delivery (verification, reset)
+model MailOutbox {
+  id             String           @id @default(cuid())
+  idempotencyKey String           @unique @map("idempotency_key")
+  type           MailOutboxType
+  payload        Json
+  status         MailOutboxStatus @default(PENDING)
+  retryCount     Int              @default(0) @map("retry_count")
+  nextRetryAt    DateTime         @default(now()) @map("next_retry_at")
+  lastError      String?          @map("last_error")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  @@index([status, nextRetryAt])
+  @@map("mail_outbox")
+}
+
 // ────────────────────────────────────────────
 //* Core financiero — la columna vertebral
 // ────────────────────────────────────────────
@@ -41,7 +155,7 @@ model Product {
   id        String          @id @default(cuid())
   name      String
   category  ProductCategory
-  platform  String // string libre: "pgsharp", "pokemonedas", "freefire"
+  platform  String // string libre: "pgsharp"
   costPrice Decimal         @map("cost_price") // precio mayorista actual (referencia)
   salePrice Decimal         @map("sale_price") // precio de venta actual (referencia)
   isActive  Boolean         @default(true) @map("is_active")
@@ -78,11 +192,10 @@ model Sale {
 model Expense {
   id          String   @id @default(cuid())
   description String
-  // Categorías sugeridas: "pgsharp_account", "pokemonedas_stock",
-  //                        "freefire_stock", "tools", "other"
+  // Categorías sugeridas: "pgsharp_account", "tools", "other"
   category    String
   amount      Decimal
-  platform    String? // "pgsharp", "pokemonedas" — para reportes por plataforma
+  platform    String? // "pgsharp" — para reportes por plataforma
   expenseDate DateTime @map("expense_date")
   createdAt   DateTime @default(now()) @map("created_at")
 
@@ -112,8 +225,8 @@ model Customer {
 //* Gaming / PGSharp (fecha de cuenta compartida)
 // ────────────────────────────────────────────
 
-// Cuenta Gmail comprada para PGSharp. La fecha de vigencia es de TODA la cuenta.
-// Si vence el 18/06 y entra un cliente el 28/05, ese cliente tiene hasta el 18/06.
+//* Cuenta Gmail comprada para PGSharp. La fecha de vigencia es de TODA la cuenta.
+//* Si vence el 18/06 y entra un cliente el 28/05, ese cliente tiene hasta el 18/06.
 model GamingAccount {
   id               String   @id @default(cuid())
   accountId        String   @unique @map("account_id")
@@ -137,7 +250,7 @@ model GamingAccount {
   @@map("gaming_accounts")
 }
 
-// Un slot/dispositivo dentro de una cuenta Gmail de PGSharp
+//* Un slot/dispositivo dentro de una cuenta Gmail de PGSharp
 model GamingDevice {
   id               String     @id @default(cuid())
   gamingAccountId  String     @map("gaming_account_id")
@@ -177,23 +290,26 @@ model GamingDeviceHistory {
 }
 
 // ────────────────────────────────────────────
-//* TopUp Stock (Pokémonedas, diamantes FF, etc.)
+//* TopUp Stock — comentado por ahora (YAGNI)
+//* Se implementará en el futuro para recargas tipo:
+//*   - Pokémonedas
+//*   - Diamantes de Free Fire
+//*   - Cualquier stock de unidades comprado al mayorista
 // ────────────────────────────────────────────
 
-// Lote de stock comprado al mayorista
-model TopUpStock {
-  id             String   @id @default(cuid())
-  platform       String // "pokemonedas", "freefire_diamonds", etc.
-  description    String // "1200 Pokémonedas", "1080 Diamantes FF"
-  unitsBought    Int      @map("units_bought") // cantidad de unidades compradas
-  unitCostPrice  Decimal  @map("unit_cost_price") // costo por unidad
-  unitSalePrice  Decimal  @map("unit_sale_price") // precio de venta por unidad
-  totalCost      Decimal  @map("total_cost") // unitsBought × unitCostPrice
-  unitsAvailable Int      @map("units_available") // stock restante
-  purchaseDate   DateTime @map("purchase_date")
-  notes          String?
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  @@map("topup_stock")
-}
+// model TopUpStock {
+//   id             String   @id @default(cuid())
+//   platform       String // "pokemonedas", "freefire_diamonds", etc.
+//   description    String // "1200 Pokémonedas", "1080 Diamantes FF"
+//   unitsBought    Int      @map("units_bought") // cantidad de unidades compradas
+//   unitCostPrice  Decimal  @map("unit_cost_price") // costo por unidad
+//   unitSalePrice  Decimal  @map("unit_sale_price") // precio de venta por unidad
+//   totalCost      Decimal  @map("total_cost") // unitsBought × unitCostPrice
+//   unitsAvailable Int      @map("units_available") // stock restante
+//   purchaseDate   DateTime @map("purchase_date")
+//   notes          String?
+//   createdAt      DateTime @default(now()) @map("created_at")
+//   updatedAt      DateTime @updatedAt @map("updated_at")
+//
+//   @@map("topup_stock")
+// }
