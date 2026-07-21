@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import dotenv from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { ConfigService } from './core/config/index.js';
 
 dotenv.config({ path: '.env' });
 
@@ -18,6 +19,7 @@ async function bootstrap() {
 
   // * create Nestjs Application
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
 
   // * Global prefix
   app.setGlobalPrefix('api/v1');
@@ -25,9 +27,13 @@ async function bootstrap() {
   // TODO: cors configuration
 
   // * Port listen
-  const port = process.env.PORT ?? 3000;
+  const port = configService.port;
   await app.listen(port);
 
   console.log(`Api running on port http://localhost:${port}/api/v1`);
 }
-void bootstrap();
+
+bootstrap().catch((error: unknown) => {
+  console.error('Bootstrap failed:', error);
+  process.exit(1);
+});
