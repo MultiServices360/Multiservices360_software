@@ -121,6 +121,8 @@ export class ConfigService {
   }
   // * Methods private
 
+  // * parse duration to milliseconds
+
   private parseDurationToMilliseconds(duration: string): number {
     const match = duration.match(/^(\d+)([smhd])$/);
     if (!match?.[1] || !match?.[2]) {
@@ -144,7 +146,7 @@ export class ConfigService {
     return value * multiplier;
   }
 
-  /** CORS: allowlist in production; dev/test allow all if CORS_ORIGINS unset */
+  // * CORS: allowlist in production; dev/test allow all if CORS_ORIGINS unset
   getCorsSettings(): CorsSettings {
     const origins = this.corsAllowedOrigins;
     const origin: boolean | string[] = this.isProduction
