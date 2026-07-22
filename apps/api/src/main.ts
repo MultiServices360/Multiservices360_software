@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ConfigService } from './core/config/index.js';
+import { AllExceptionsFilter } from './core/exceptions/all-exceptions.filter.js';
 
 dotenv.config({ path: '.env' });
 
@@ -24,7 +25,16 @@ async function bootstrap() {
   // * Global prefix
   app.setGlobalPrefix('api/v1');
 
-  // TODO: cors configuration
+  // * Global exception filter
+  app.useGlobalFilters(new AllExceptionsFilter());
+
+  // TODO: enable cookies parsing middleware
+
+  // * CORS configuration
+  app.enableCors(configService.getCorsSettings());
+
+  // TODO: enable shutdown hooks
+  app.enableShutdownHooks();
 
   // * Port listen
   const port = configService.port;
