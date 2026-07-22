@@ -1,7 +1,6 @@
 export const DATABASE_PROVIDER = {
-  POSTGRES: 'postgres',
+  POSTGRESQL: 'postgresql',
   MYSQL: 'mysql',
-  SQLITE: 'sqlite',
   MONGODB: 'mongodb',
 } as const;
 
