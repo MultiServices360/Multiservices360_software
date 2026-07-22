@@ -55,7 +55,7 @@ export const envConfigSchema = z
 
     DATABASE_PROVIDER: z
       .enum(DatabaseProviderList)
-      .default(DATABASE_PROVIDER.POSTGRES),
+      .default(DATABASE_PROVIDER.POSTGRESQL),
 
     // * Cors
     CORS_ALLOWED_ORIGINS: z
@@ -77,8 +77,6 @@ export const envConfigSchema = z
       .string()
       .min(1, { error: 'MAILER_FROM_NAME es requerido' })
       .default('Multiservices 360'),
-
-    MAILER_SUBJECT: z.string().default('Multiservices 360'),
 
     // * JWT
     JWT_SECRET_KEY: z.string().min(32, {
@@ -123,35 +121,35 @@ export const envConfigSchema = z
     NODE_ENVIRONMENT: z.enum(NodeEnvironmentList).default('development'),
   })
   .superRefine((data, ctx) => {
-    if (data.NODE_ENVIRONMENT !== 'production') {
-      return;
-    }
+    //* NOTE: Revisar en producción para evitar errores
+    if (data.NODE_ENVIRONMENT === 'production') {
+      if (data.CORS_ALLOWED_ORIGINS.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'CORS_ALLOWED_ORIGINS no puede estar vacío en producción',
+          path: ['CORS_ALLOWED_ORIGINS'],
+        });
+      }
 
-    if (data.CORS_ALLOWED_ORIGINS.length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'CORS_ALLOWED_ORIGINS no puede estar vacío en producción',
-        path: ['CORS_ALLOWED_ORIGINS'],
-      });
-    }
+      const isLocalhost =
+        data.FRONTEND_URL.includes('localhost') ||
+        data.FRONTEND_URL.includes('127.0.0.1');
+      if (isLocalhost) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'FRONTEND_URL no puede ser un URL de localhost en producción',
+          path: ['FRONTEND_URL'],
+        });
+      }
 
-    const isLocalhost =
-      data.FRONTEND_URL.includes('localhost') ||
-      data.FRONTEND_URL.includes('127.0.0.1');
-    if (isLocalhost) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'FRONTEND_URL no puede ser un URL de localhost en producción',
-        path: ['FRONTEND_URL'],
-      });
-    }
-
-    if (data.MAILER_PROVIDER === 'resend' && !data.MAILER_API_KEY) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'MAILER_API_KEY es requerido cuando MAILER_PROVIDER=resend',
-        path: ['MAILER_API_KEY'],
-      });
+      if (data.MAILER_PROVIDER === 'resend' && !data.MAILER_API_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'MAILER_API_KEY es requerido cuando MAILER_PROVIDER=resend',
+          path: ['MAILER_API_KEY'],
+        });
+      }
     }
   });
 
