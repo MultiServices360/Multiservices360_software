@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ConfigService } from './core/config/index.js';
-import { AllExceptionsFilter } from './core/exceptions/all-exceptions.filter.js';
+import { AllExceptionsFilter } from './core/filters/all-exceptions.filter.js';
 
 dotenv.config({ path: '.env' });
 
