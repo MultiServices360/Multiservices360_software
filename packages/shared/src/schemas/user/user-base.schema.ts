@@ -8,6 +8,7 @@ export const userBaseSchema = z.object({
     .toLowerCase()
     .min(3, "El nombre de usuario debe tener al menos 3 caracteres")
     .max(20, "El nombre de usuario debe tener menos de 20 caracteres"),
+  profilePicture: z.string().optional(),
   whatsapp: whatsappSchema,
   email: z
     .email({ error: "El correo electrónico no es válido" })
@@ -20,7 +21,8 @@ export const userBaseSchema = z.object({
   lastName: z
     .string({ error: "El apellido es requerido" })
     .min(3, "El apellido debe tener al menos 3 caracteres")
-    .max(20, "El apellido debe tener menos de 20 caracteres"),
+    .max(20, "El apellido debe tener menos de 20 caracteres")
+    .optional(),
   country: z.string({ error: "El país es requerido" }).trim().toLowerCase(),
   isActive: z.boolean().default(true),
 });

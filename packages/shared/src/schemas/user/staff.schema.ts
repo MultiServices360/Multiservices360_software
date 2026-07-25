@@ -5,7 +5,7 @@ import { passwordSchema } from "../fields/password.schema";
 
 // * Create staff schema
 export const createStaffSchema = userBaseSchema.extend({
-  password: passwordSchema,
+  password: passwordSchema.optional(),
   role: z.enum(UserRoleList).default(USER_ROLES.OPERATOR),
 });
 
