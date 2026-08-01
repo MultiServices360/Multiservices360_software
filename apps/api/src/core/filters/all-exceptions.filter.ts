@@ -8,6 +8,16 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+type DomainHttpError = Error & { httpStatus: number };
+
+function isDomainHttpError(exception: unknown): exception is DomainHttpError {
+  return (
+    exception instanceof Error &&
+    'httpStatus' in exception &&
+    typeof (exception as DomainHttpError).httpStatus === 'number'
+  );
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -17,15 +27,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    let status: number;
+    let message: string | object;
 
-    const message =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : 'Internal server error';
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      message = exception.getResponse();
+    } else if (isDomainHttpError(exception)) {
+      status = exception.httpStatus;
+      message = exception.message;
+    } else {
+      status = HttpStatus.INTERNAL_SERVER_ERROR;
+      message = 'Internal server error';
+    }
 
     this.logger.error(
       `${request.method} ${request.url} → ${status}`,

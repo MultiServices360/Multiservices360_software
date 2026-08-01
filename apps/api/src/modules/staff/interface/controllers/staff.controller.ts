@@ -1,8 +1,20 @@
-import { Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+} from '@nestjs/common';
+
+import { ZodValidationPipe } from 'src/core/pipes/index.js';
+import { CreateStaffUseCase } from '../../application/use-cases/create-staff.use-case.js';
+import { createStaffSchema, type CreateStaffDto } from '../dto/index.js';
+import { StaffResponseMapper } from '../mappers/staff.response-mapper.js';
 
 @Controller('staff')
 export class StaffController {
-  constructor() {}
+  constructor(private readonly createStaffUseCase: CreateStaffUseCase) {}
 
   /**
    * Get all staff members
@@ -13,9 +25,12 @@ export class StaffController {
     return 'Hello World';
   }
 
-  @Post('create')
+  @Post()
   @HttpCode(HttpStatus.CREATED)
-  createStaff() {
-    return 'Hello World';
+  async createStaff(
+    @Body(new ZodValidationPipe(createStaffSchema)) dto: CreateStaffDto,
+  ) {
+    const staff = await this.createStaffUseCase.execute(dto);
+    return StaffResponseMapper.toResponse(staff);
   }
 }
