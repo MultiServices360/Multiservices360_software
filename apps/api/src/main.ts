@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module.js';
-import { ConfigService } from './core/config/index.js';
-import { AllExceptionsFilter } from './core/filters/all-exceptions.filter.js';
+import { AppModule } from './app.module';
+import { ConfigService } from './core/config/index';
+import { AllExceptionsFilter } from './core/filters/all-exceptions.filter';
 
 dotenv.config({ path: '.env' });
 

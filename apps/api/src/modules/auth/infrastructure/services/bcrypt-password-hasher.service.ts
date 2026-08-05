@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 
-import { PasswordHasher } from '../../domain/services/password-hasher.js';
+import { PasswordHasher } from '../../domain/services/password-hasher';
 
 const ROUNDS = 12;
 

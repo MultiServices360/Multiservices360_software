@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
 
-import { SecureTokenService } from '../../domain/services/secure-token.service.js';
+import { SecureTokenService } from '../../domain/services/secure-token.service';
 
 @Injectable()
 export class CryptoSecureTokenService extends SecureTokenService {

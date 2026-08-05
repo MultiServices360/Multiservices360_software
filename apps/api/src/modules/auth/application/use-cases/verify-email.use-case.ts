@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { VerifyEmailDto } from '@ms360/shared';
 
-import { StaffRepository } from 'src/modules/staff/domain/repositories/staff.repository.js';
-import { StaffNotFoundError } from 'src/modules/staff/domain/errors/staff.errors.js';
+import { StaffRepository } from '../../../staff/domain/repositories/staff.repository';
+import { StaffNotFoundError } from '../../../staff/domain/errors/staff.errors';
 
-import { EmailVerificationTokenRepository } from '../../domain/repositories/email-verification-token.repository.js';
-import { InvalidOrExpiredTokenError } from '../../domain/errors/auth.errors.js';
-import { PasswordHasher } from '../../domain/services/password-hasher.js';
-import { SecureTokenService } from '../../domain/services/secure-token.service.js';
-import { EmailVerifiedNotifier } from '../../domain/services/email-verified-notifier.js';
+import { EmailVerificationTokenRepository } from '../../domain/repositories/email-verification-token.repository';
+import { InvalidOrExpiredTokenError } from '../../domain/errors/auth.errors';
+import { PasswordHasher } from '../../domain/services/password-hasher';
+import { SecureTokenService } from '../../domain/services/secure-token.service';
+import { EmailVerifiedNotifier } from '../../domain/services/email-verified-notifier';
 
 @Injectable()
 export class VerifyEmailUseCase {

@@ -7,8 +7,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { UserRole } from '@ms360/shared';
 
-import { ROLES_KEY } from '../decorators/roles.decorator.js';
-import type { AuthenticatedRequest } from './jwt-auth.guard.js';
+import { ROLES_KEY } from '../decorators/roles.decorator';
+import type { AuthenticatedRequest } from './jwt-auth.guard';
 
 @Injectable()
 export class RolesGuard implements CanActivate {

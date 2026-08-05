@@ -1,11 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
-import { ConfigService } from 'src/core/config/index.js';
-import { MailOutboxRepository, MailTemplates } from 'src/core/mail/index.js';
-import { Staff } from 'src/modules/staff/domain/entities/staff.entity.js';
+import { ConfigService } from '../../../../core/config/config.service';
+import { MailOutboxRepository, MailTemplates } from '../../../../core/mail';
+import { Staff } from '../../../staff/domain/entities/staff.entity';
 
-import { EmailVerificationTokenRepository } from '../../domain/repositories/email-verification-token.repository.js';
-import { SecureTokenService } from '../../domain/services/secure-token.service.js';
+import { EmailVerificationTokenRepository } from '../../domain/repositories/email-verification-token.repository';
+import { SecureTokenService } from '../../domain/services/secure-token.service';
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -15,7 +15,7 @@ export class EnqueueEmailVerificationUseCase {
     private readonly tokens: EmailVerificationTokenRepository,
     private readonly outbox: MailOutboxRepository,
     private readonly secureToken: SecureTokenService,
-    private readonly config: ConfigService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   async execute(staff: Staff): Promise<void> {

@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { CreateStaffDto } from '@ms360/shared';
 import { randomUUID } from 'node:crypto';
 
-import { EnqueueEmailVerificationUseCase } from 'src/modules/auth/application/use-cases/enqueue-email-verification.use-case.js';
+import { EnqueueEmailVerificationUseCase } from '../../../auth/application/use-cases/enqueue-email-verification.use-case';
 
-import { Staff } from '../../domain/entities/staff.entity.js';
-import { StaffAlreadyExistsError } from '../../domain/errors/staff.errors.js';
-import { StaffRepository } from '../../domain/repositories/staff.repository.js';
+import { Staff } from '../../domain/entities/staff.entity';
+import { StaffAlreadyExistsError } from '../../domain/errors/staff.errors';
+import { StaffRepository } from '../../domain/repositories/staff.repository';
 
 /**
  * Creates a staff member without an initial password (auth flow B)

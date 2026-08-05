@@ -1,10 +1,10 @@
-export { MailModule } from './mail.module.js';
-export { Mailer } from './domain/mailer.js';
-export { MailOutboxRepository } from './domain/mail-outbox.repository.js';
-export { MailTemplates } from './infrastructure/mail.templates.js';
+export { MailModule } from './mail.module';
+export { Mailer } from './domain/mailer';
+export { MailOutboxRepository } from './domain/mail-outbox.repository';
+export { MailTemplates } from './infrastructure/mail.templates';
 export type {
   MailOutboxPayload,
   MailOutboxRecord,
   MailOutboxType,
   CreateMailOutboxInput,
-} from './domain/mail-outbox.repository.js';
+} from './domain/mail-outbox.repository';

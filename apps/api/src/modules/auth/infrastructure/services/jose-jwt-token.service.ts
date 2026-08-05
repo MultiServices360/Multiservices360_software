@@ -1,18 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { SignJWT, jwtVerify } from 'jose';
 
-import { ConfigService } from 'src/core/config/index.js';
+import { ConfigService } from '../../../../core/config/config.service';
 import {
   JwtTokenService,
   type AccessTokenPayload,
-} from '../../domain/services/jwt-token.service.js';
+} from '../../domain/services/jwt-token.service';
 
 @Injectable()
 export class JoseJwtTokenService extends JwtTokenService {
   private readonly secret: Uint8Array;
   private readonly expiresIn: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    @Inject(ConfigService) private readonly configService: ConfigService,
+  ) {
     super();
     this.secret = new TextEncoder().encode(this.configService.jwtSecretKey);
     this.expiresIn = this.configService.jwtExpirationTimeRaw;

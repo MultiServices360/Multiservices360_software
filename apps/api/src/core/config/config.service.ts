@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { EnvConfig } from './config.schema.js';
-import { DatabaseProvider, MailerProvider } from '../types/index.js';
-import { ENV_CONFIG } from './config.constant.js';
+import type { EnvConfig } from './config.schema';
+import { DatabaseProvider, MailerProvider } from '../types/index';
+import { ENV_CONFIG } from './config.constant';
 
 interface CorsSettings {
   origin: boolean | string[];

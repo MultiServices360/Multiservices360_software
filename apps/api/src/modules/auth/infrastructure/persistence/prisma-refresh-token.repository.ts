@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { PostgresqlService } from 'src/core/database/index.js';
+import { PostgresqlService } from '../../../../core/database';
 import {
   RefreshTokenRepository,
   type RefreshTokenRecord,
-} from '../../domain/repositories/refresh-token.repository.js';
+} from '../../domain/repositories/refresh-token.repository';
 
 @Injectable()
 export class PrismaRefreshTokenRepository extends RefreshTokenRepository {

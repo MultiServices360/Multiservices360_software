@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 
-import { Mailer } from './domain/mailer.js';
-import { MailOutboxRepository } from './domain/mail-outbox.repository.js';
-import { ResendMailer } from './infrastructure/resend-mailer.service.js';
-import { PrismaMailOutboxRepository } from './infrastructure/prisma-mail-outbox.repository.js';
-import { MailOutboxWorker } from './infrastructure/mail-outbox.worker.js';
+import { Mailer } from './domain/mailer';
+import { MailOutboxRepository } from './domain/mail-outbox.repository';
+import { ResendMailer } from './infrastructure/resend-mailer.service';
+import { PrismaMailOutboxRepository } from './infrastructure/prisma-mail-outbox.repository';
+import { MailOutboxWorker } from './infrastructure/mail-outbox.worker';
 
 @Module({
   imports: [ScheduleModule.forRoot()],

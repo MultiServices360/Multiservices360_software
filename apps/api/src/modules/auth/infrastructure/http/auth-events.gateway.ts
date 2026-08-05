@@ -7,7 +7,7 @@ import {
 import { Logger } from '@nestjs/common';
 import type { Server, Socket } from 'socket.io';
 
-import { JwtTokenService } from '../../domain/services/jwt-token.service.js';
+import { JwtTokenService } from '../../domain/services/jwt-token.service';
 
 @WebSocketGateway({
   cors: { origin: true, credentials: true },

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import { StaffRepository } from 'src/modules/staff/domain/repositories/staff.repository.js';
-import { StaffNotFoundError } from 'src/modules/staff/domain/errors/staff.errors.js';
+import { StaffRepository } from '../../../staff/domain/repositories/staff.repository';
+import { StaffNotFoundError } from '../../../staff/domain/errors/staff.errors';
 
-import { RequestPasswordResetUseCase } from './request-password-reset.use-case.js';
+import { RequestPasswordResetUseCase } from './request-password-reset.use-case';
 
 @Injectable()
 export class AdminRequestPasswordResetUseCase {

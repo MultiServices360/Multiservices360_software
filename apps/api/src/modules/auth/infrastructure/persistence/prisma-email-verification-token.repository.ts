@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { PostgresqlService } from 'src/core/database/index.js';
+import { PostgresqlService } from '../../../../core/database';
 import {
   EmailVerificationTokenRepository,
   type EmailVerificationTokenRecord,
-} from '../../domain/repositories/email-verification-token.repository.js';
+} from '../../domain/repositories/email-verification-token.repository';
 
 @Injectable()
 export class PrismaEmailVerificationTokenRepository extends EmailVerificationTokenRepository {

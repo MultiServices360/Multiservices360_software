@@ -1,4 +1,4 @@
-import type { Staff } from '../../domain/entities/staff.entity.js';
+import type { Staff } from '../../domain/entities/staff.entity';
 
 /** Public staff shape returned by HTTP endpoints (never includes password). */
 export interface StaffResponse {

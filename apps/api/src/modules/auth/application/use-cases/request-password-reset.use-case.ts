@@ -1,12 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { RequestPasswordResetDto } from '@ms360/shared';
 
-import { ConfigService } from 'src/core/config/index.js';
-import { MailOutboxRepository, MailTemplates } from 'src/core/mail/index.js';
-import { StaffRepository } from 'src/modules/staff/domain/repositories/staff.repository.js';
+import { ConfigService } from '../../../../core/config/config.service';
+import { MailOutboxRepository, MailTemplates } from '../../../../core/mail';
+import { StaffRepository } from '../../../staff/domain/repositories/staff.repository';
 
-import { PasswordResetTokenRepository } from '../../domain/repositories/password-reset-token.repository.js';
-import { SecureTokenService } from '../../domain/services/secure-token.service.js';
+import { PasswordResetTokenRepository } from '../../domain/repositories/password-reset-token.repository';
+import { SecureTokenService } from '../../domain/services/secure-token.service';
 
 const RESET_TTL_MS = 60 * 60 * 1000;
 
@@ -17,7 +17,7 @@ export class RequestPasswordResetUseCase {
     private readonly tokens: PasswordResetTokenRepository,
     private readonly outbox: MailOutboxRepository,
     private readonly secureToken: SecureTokenService,
-    private readonly config: ConfigService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   async execute(dto: RequestPasswordResetDto): Promise<void> {

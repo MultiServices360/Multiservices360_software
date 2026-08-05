@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { PostgresqlService } from 'src/core/database/index.js';
+import { PostgresqlService } from '../../../../core/database';
 import {
   PasswordResetTokenRepository,
   type PasswordResetTokenRecord,
-} from '../../domain/repositories/password-reset-token.repository.js';
+} from '../../domain/repositories/password-reset-token.repository';
 
 @Injectable()
 export class PrismaPasswordResetTokenRepository extends PasswordResetTokenRepository {

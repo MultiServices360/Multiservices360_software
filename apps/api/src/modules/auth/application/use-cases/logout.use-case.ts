@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { RefreshTokenRepository } from '../../domain/repositories/refresh-token.repository.js';
-import { SecureTokenService } from '../../domain/services/secure-token.service.js';
+import { RefreshTokenRepository } from '../../domain/repositories/refresh-token.repository';
+import { SecureTokenService } from '../../domain/services/secure-token.service';
 
 @Injectable()
 export class LogoutUseCase {

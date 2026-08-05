@@ -6,7 +6,7 @@ import {
   MailerProviderList,
   DATABASE_PROVIDER,
   MAILER_PROVIDER,
-} from '../types/index.js';
+} from '../types/index';
 
 const parseCorsOrigins = (value: string | undefined): string[] => {
   if (!value) return [];

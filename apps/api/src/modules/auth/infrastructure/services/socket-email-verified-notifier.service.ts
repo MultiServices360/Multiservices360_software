@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { EmailVerifiedNotifier } from '../../domain/services/email-verified-notifier.js';
-import { AuthEventsGateway } from '../http/auth-events.gateway.js';
+import { EmailVerifiedNotifier } from '../../domain/services/email-verified-notifier';
+import { AuthEventsGateway } from '../http/auth-events.gateway';
 
 @Injectable()
 export class SocketEmailVerifiedNotifier extends EmailVerifiedNotifier {

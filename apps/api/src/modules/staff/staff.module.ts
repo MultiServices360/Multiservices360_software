@@ -1,10 +1,10 @@
 import { Module, forwardRef } from '@nestjs/common';
 
-import { AuthModule } from '../auth/auth.module.js';
-import { StaffRepository } from './domain/repositories/staff.repository.js';
-import { CreateStaffUseCase } from './application/use-cases/create-staff.use-case.js';
-import { PrismaStaffRepository } from './infrastructure/persistence/prisma-staff.repository.js';
-import { StaffController } from './interface/controllers/staff.controller.js';
+import { AuthModule } from '../auth/auth.module';
+import { StaffRepository } from './domain/repositories/staff.repository';
+import { CreateStaffUseCase } from './application/use-cases/create-staff.use-case';
+import { PrismaStaffRepository } from './infrastructure/persistence/prisma-staff.repository';
+import { StaffController } from './interface/controllers/staff.controller';
 
 @Module({
   imports: [forwardRef(() => AuthModule)],

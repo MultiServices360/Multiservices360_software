@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 
-import { Mailer } from '../domain/mailer.js';
-import { MailOutboxRepository } from '../domain/mail-outbox.repository.js';
+import { Mailer } from '../domain/mailer';
+import { MailOutboxRepository } from '../domain/mail-outbox.repository';
 
 const MAX_RETRIES = 8;
 const BATCH_SIZE = 20;

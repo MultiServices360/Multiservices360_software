@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Post,
   Req,
   Req as NestReq,
@@ -14,23 +15,23 @@ import type { Request, Response } from 'express';
 import { CookieOptions } from 'express';
 import { USER_ROLES } from '@ms360/shared';
 
-import { ConfigService } from 'src/core/config/index.js';
-import { ZodValidationPipe } from 'src/core/pipes/index.js';
-import { StaffResponseMapper } from 'src/modules/staff/interface/mappers/staff.response-mapper.js';
+import { ConfigService } from '../../../../core/config/config.service';
+import { ZodValidationPipe } from '../../../../core/pipes';
+import { StaffResponseMapper } from '../../../staff/interface/mappers/staff.response-mapper';
 
-import { LoginUseCase } from '../../application/use-cases/login.use-case.js';
-import { LogoutUseCase } from '../../application/use-cases/logout.use-case.js';
-import { RefreshSessionUseCase } from '../../application/use-cases/refresh-session.use-case.js';
-import { VerifyEmailUseCase } from '../../application/use-cases/verify-email.use-case.js';
-import { ResendVerificationUseCase } from '../../application/use-cases/resend-verification.use-case.js';
-import { RequestPasswordResetUseCase } from '../../application/use-cases/request-password-reset.use-case.js';
-import { ResetPasswordUseCase } from '../../application/use-cases/reset-password.use-case.js';
-import { ChangePasswordUseCase } from '../../application/use-cases/change-password.use-case.js';
-import { GetCurrentStaffUseCase } from '../../application/use-cases/get-current-staff.use-case.js';
-import { CurrentUser } from '../decorators/current-user.decorator.js';
-import { Roles } from '../decorators/roles.decorator.js';
-import { JwtAuthGuard } from '../guards/jwt-auth.guard.js';
-import { RolesGuard } from '../guards/roles.guard.js';
+import { LoginUseCase } from '../../application/use-cases/login.use-case';
+import { LogoutUseCase } from '../../application/use-cases/logout.use-case';
+import { RefreshSessionUseCase } from '../../application/use-cases/refresh-session.use-case';
+import { VerifyEmailUseCase } from '../../application/use-cases/verify-email.use-case';
+import { ResendVerificationUseCase } from '../../application/use-cases/resend-verification.use-case';
+import { RequestPasswordResetUseCase } from '../../application/use-cases/request-password-reset.use-case';
+import { ResetPasswordUseCase } from '../../application/use-cases/reset-password.use-case';
+import { ChangePasswordUseCase } from '../../application/use-cases/change-password.use-case';
+import { GetCurrentStaffUseCase } from '../../application/use-cases/get-current-staff.use-case';
+import { CurrentUser } from '../decorators/current-user.decorator';
+import { Roles } from '../decorators/roles.decorator';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard';
+import { RolesGuard } from '../guards/roles.guard';
 import {
   loginStaffSchema,
   verifyEmailSchema,
@@ -44,8 +45,8 @@ import {
   type RequestPasswordResetDto,
   type ResetPasswordDto,
   type ChangePasswordDto,
-} from '../dtos/auth.dto.js';
-import type { AccessTokenPayload } from '../../domain/services/jwt-token.service.js';
+} from '../dtos/auth.dto';
+import type { AccessTokenPayload } from '../../domain/services/jwt-token.service';
 
 @Controller('auth')
 export class AuthController {
@@ -53,7 +54,7 @@ export class AuthController {
   private readonly refreshCookieOptions: CookieOptions;
 
   constructor(
-    private readonly configService: ConfigService,
+    @Inject(ConfigService) private readonly configService: ConfigService,
     private readonly loginUseCase: LoginUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly refreshSessionUseCase: RefreshSessionUseCase,

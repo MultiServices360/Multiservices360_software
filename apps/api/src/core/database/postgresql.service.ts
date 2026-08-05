@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   OnModuleDestroy,
   OnModuleInit,
@@ -6,14 +7,16 @@ import {
 import type { Prisma } from '@ms360/database';
 import { DatabaseFactory, PrismaClient } from '@ms360/database';
 
-import { ConfigService } from '../config/index.js';
+import { ConfigService } from '../config/config.service';
 
 @Injectable()
 export class PostgresqlService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(readonly configService: ConfigService) {
+  constructor(
+    @Inject(ConfigService) readonly configService: ConfigService,
+  ) {
     super(
       DatabaseFactory.getConfig({
         connectionString: configService.databaseUrl,

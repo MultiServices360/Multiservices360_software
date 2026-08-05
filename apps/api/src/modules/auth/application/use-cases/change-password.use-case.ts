@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { ChangePasswordDto } from '@ms360/shared';
 
-import { StaffRepository } from 'src/modules/staff/domain/repositories/staff.repository.js';
-import { StaffNotFoundError } from 'src/modules/staff/domain/errors/staff.errors.js';
+import { StaffRepository } from '../../../staff/domain/repositories/staff.repository';
+import { StaffNotFoundError } from '../../../staff/domain/errors/staff.errors';
 
-import { InvalidCurrentPasswordError } from '../../domain/errors/auth.errors.js';
-import { RefreshTokenRepository } from '../../domain/repositories/refresh-token.repository.js';
-import { PasswordHasher } from '../../domain/services/password-hasher.js';
+import { InvalidCurrentPasswordError } from '../../domain/errors/auth.errors';
+import { RefreshTokenRepository } from '../../domain/repositories/refresh-token.repository';
+import { PasswordHasher } from '../../domain/services/password-hasher';
 
 @Injectable()
 export class ChangePasswordUseCase {

@@ -1,6 +1,7 @@
 import { Module, Global } from '@nestjs/common';
-import { ENV_CONFIG } from './config.constant.js';
-import { ConfigService, envConfigSchema } from './index.js';
+import { ENV_CONFIG } from './config.constant';
+import { envConfigSchema } from './config.schema';
+import { ConfigService } from './config.service';
 
 @Global()
 @Module({

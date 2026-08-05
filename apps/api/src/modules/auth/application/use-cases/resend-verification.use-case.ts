@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { ResendVerificationDto } from '@ms360/shared';
 
-import { StaffRepository } from 'src/modules/staff/domain/repositories/staff.repository.js';
+import { StaffRepository } from '../../../staff/domain/repositories/staff.repository';
 
-import { EnqueueEmailVerificationUseCase } from './enqueue-email-verification.use-case.js';
+import { EnqueueEmailVerificationUseCase } from './enqueue-email-verification.use-case';
 
 @Injectable()
 export class ResendVerificationUseCase {

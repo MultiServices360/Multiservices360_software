@@ -1,1 +1,1 @@
-export * from './staff.dto.js';
+export * from './staff.dto';

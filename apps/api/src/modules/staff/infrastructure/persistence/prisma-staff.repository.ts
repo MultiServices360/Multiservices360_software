@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@ms360/database';
 
-import { PostgresqlService } from 'src/core/database/index.js';
-import { Staff } from '../../domain/entities/staff.entity.js';
-import { StaffRepository } from '../../domain/repositories/staff.repository.js';
-import { StaffNotFoundError } from '../../domain/errors/staff.errors.js';
+import { PostgresqlService } from '../../../../core/database';
+import { Staff } from '../../domain/entities/staff.entity';
+import { StaffRepository } from '../../domain/repositories/staff.repository';
+import { StaffNotFoundError } from '../../domain/errors/staff.errors';
 
 type PrismaUser = Prisma.UserGetPayload<object>;
 

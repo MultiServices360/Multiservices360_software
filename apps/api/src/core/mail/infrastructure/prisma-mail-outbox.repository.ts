@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@ms360/database';
 
-import { PostgresqlService } from '../../database/index.js';
+import { PostgresqlService } from '../../database/index';
 import {
   MailOutboxRepository,
   type CreateMailOutboxInput,
   type MailOutboxPayload,
   type MailOutboxRecord,
-} from '../domain/mail-outbox.repository.js';
+} from '../domain/mail-outbox.repository';
 
 type PrismaMailOutbox = Prisma.MailOutboxGetPayload<object>;
 

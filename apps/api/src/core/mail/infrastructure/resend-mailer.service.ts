@@ -1,15 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Resend } from 'resend';
 
-import { ConfigService } from '../../config/index.js';
-import { Mailer, type MailMessage } from '../domain/mailer.js';
+import { ConfigService } from '../../config/config.service';
+import { Mailer, type MailMessage } from '../domain/mailer';
 
 @Injectable()
 export class ResendMailer extends Mailer {
   private readonly client: Resend | null;
   private readonly from: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    @Inject(ConfigService) private readonly configService: ConfigService,
+  ) {
     super();
     const apiKey = this.configService.mailerApiKey;
     this.client = apiKey ? new Resend(apiKey) : null;

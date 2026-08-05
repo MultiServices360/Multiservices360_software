@@ -9,7 +9,7 @@ import type { Request } from 'express';
 import {
   JwtTokenService,
   type AccessTokenPayload,
-} from '../../domain/services/jwt-token.service.js';
+} from '../../domain/services/jwt-token.service';
 
 export type AuthenticatedRequest = Request & { user: AccessTokenPayload };
 
