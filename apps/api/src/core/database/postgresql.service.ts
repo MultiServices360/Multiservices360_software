@@ -1,9 +1,18 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '../config/index.js';
+import {
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import type { Prisma } from '@ms360/database';
 import { DatabaseFactory, PrismaClient } from '@ms360/database';
 
+import { ConfigService } from '../config/index.js';
+
 @Injectable()
-export class PostgresqlService extends PrismaClient {
+export class PostgresqlService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   constructor(readonly configService: ConfigService) {
     super(
       DatabaseFactory.getConfig({
@@ -21,5 +30,11 @@ export class PostgresqlService extends PrismaClient {
 
   async onModuleDestroy() {
     await this.$disconnect();
+  }
+
+  async runInTransaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.$transaction(fn);
   }
 }

@@ -45,6 +45,10 @@ export class ConfigService {
     return this.config.JWT_SECRET_KEY;
   }
 
+  get jwtExpirationTimeRaw(): string {
+    return this.config.JWT_EXPIRATION_TIME;
+  }
+
   get jwtExpirationMilliseconds(): number {
     return this.parseDurationToMilliseconds(this.config.JWT_EXPIRATION_TIME);
   }
