@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { EnvConfig } from './config.schema.js';
-import { DatabaseProvider, MailerProvider } from '../types/index.js';
-import { ENV_CONFIG } from './config.constant.js';
+import type { EnvConfig } from './config.schema';
+import { DatabaseProvider, MailerProvider } from '../types/index';
+import { ENV_CONFIG } from './config.constant';
 
 interface CorsSettings {
   origin: boolean | string[];
@@ -43,6 +43,10 @@ export class ConfigService {
 
   get jwtSecretKey(): string {
     return this.config.JWT_SECRET_KEY;
+  }
+
+  get jwtExpirationTimeRaw(): string {
+    return this.config.JWT_EXPIRATION_TIME;
   }
 
   get jwtExpirationMilliseconds(): number {

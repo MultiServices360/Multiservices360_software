@@ -5,7 +5,7 @@
 export class StaffAlreadyExistsError extends Error {
   readonly httpStatus = 409 as const;
 
-  constructor(field: 'email' | 'username' | 'whatsapp') {
+  constructor(field: 'correo electrónico' | 'usuario' | 'whatsapp') {
     super(`Ya existe un miembro del staff con ese ${field}`);
     this.name = 'StaffAlreadyExistsError';
   }

@@ -1,3 +1,3 @@
-export * from './database.type.js';
-export * from './node-environment.type.js';
-export * from './mailer.type.js';
+export * from './database.type';
+export * from './node-environment.type';
+export * from './mailer.type';

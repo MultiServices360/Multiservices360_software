@@ -1,30 +1,35 @@
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import type { CreateStaffDto } from '@ms360/shared';
+import { randomUUID } from 'node:crypto';
 
-import { Staff } from '../../domain/entities/staff.entity.js';
-import { StaffRepository } from '../../domain/repositories/staff.repository.js';
-import { StaffAlreadyExistsError } from '../../domain/errors/staff.errors.js';
+import { EnqueueEmailVerificationUseCase } from '../../../auth/application/use-cases/enqueue-email-verification.use-case';
+
+import { Staff } from '../../domain/entities/staff.entity';
+import { StaffAlreadyExistsError } from '../../domain/errors/staff.errors';
+import { StaffRepository } from '../../domain/repositories/staff.repository';
 
 /**
- * Creates a staff member without an initial password (auth flow B).
- * The staff sets their password later via the email verification link.
+ * Creates a staff member without an initial password (auth flow B)
+ * and enqueues the email verification message in the outbox.
  */
 @Injectable()
 export class CreateStaffUseCase {
-  constructor(private readonly staffRepository: StaffRepository) {}
+  constructor(
+    private readonly staffRepository: StaffRepository,
+    private readonly enqueueEmailVerification: EnqueueEmailVerificationUseCase,
+  ) {}
 
   async execute(dto: CreateStaffDto): Promise<Staff> {
     const existingByEmail = await this.staffRepository.findByEmail(dto.email);
     if (existingByEmail) {
-      throw new StaffAlreadyExistsError('email');
+      throw new StaffAlreadyExistsError('correo electrónico');
     }
 
     const existingByUsername = await this.staffRepository.findByUsername(
       dto.username,
     );
     if (existingByUsername) {
-      throw new StaffAlreadyExistsError('username');
+      throw new StaffAlreadyExistsError('usuario');
     }
 
     const existingByWhatsapp = await this.staffRepository.findByWhatsapp(
@@ -44,7 +49,6 @@ export class CreateStaffUseCase {
         role: dto.role,
         country: dto.country,
         isActive: dto.isActive,
-        // Flow B: password is always null at creation; set via verification link.
         password: null,
         profilePicture: dto.profilePicture ?? null,
       },
@@ -52,6 +56,8 @@ export class CreateStaffUseCase {
     );
 
     await this.staffRepository.save(staff);
+    await this.enqueueEmailVerification.execute(staff);
+
     return staff;
   }
 }

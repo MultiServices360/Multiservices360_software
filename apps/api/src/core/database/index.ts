@@ -1,2 +1,2 @@
-export * from './database.module.js';
-export * from './postgresql.service.js';
+export * from './database.module';
+export * from './postgresql.service';

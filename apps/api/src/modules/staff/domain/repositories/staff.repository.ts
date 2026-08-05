@@ -1,4 +1,4 @@
-import { Staff } from '../entities/staff.entity.js';
+import { Staff } from '../entities/staff.entity';
 
 /**
  * Port (contract) for the Staff repository.
