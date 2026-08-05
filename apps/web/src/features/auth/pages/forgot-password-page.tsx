@@ -1,7 +1,10 @@
 import { FormEvent, useState } from 'react';
+import { ZodError } from 'zod';
 
-import { apiFetch } from '../api/client';
-import { AuthShell, Field } from './login-page';
+import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { requestPasswordReset } from '../api/auth-api';
+import { AuthShell } from '../ui/auth-shell';
+import { Field } from '../ui/field';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -12,13 +15,16 @@ export function ForgotPasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await apiFetch('/auth/request-password-reset', {
-        method: 'POST',
-        body: JSON.stringify({ email }),
-      });
+      await requestPasswordReset({ email });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al solicitar reset');
+      if (err instanceof ZodError) {
+        setError(firstZodErrorMessage(err));
+      } else {
+        setError(
+          err instanceof Error ? err.message : 'Error al solicitar reset',
+        );
+      }
     }
   }
 

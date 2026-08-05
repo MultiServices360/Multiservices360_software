@@ -1,7 +1,10 @@
 import { FormEvent, useState } from 'react';
+import { ZodError } from 'zod';
 
-import { apiFetch } from '../api/client';
-import { AuthShell, Field } from './login-page';
+import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { changePassword } from '../api/auth-api';
+import { AuthShell } from '../ui/auth-shell';
+import { Field } from '../ui/field';
 
 export function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -13,13 +16,14 @@ export function ChangePasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await apiFetch('/auth/change-password', {
-        method: 'POST',
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
+      await changePassword({ currentPassword, newPassword });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cambiar');
+      if (err instanceof ZodError) {
+        setError(firstZodErrorMessage(err));
+      } else {
+        setError(err instanceof Error ? err.message : 'No se pudo cambiar');
+      }
     }
   }
 

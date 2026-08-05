@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ZodError } from 'zod';
 
-import { apiFetch } from '../api/client';
+import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { logoutStaff, resendVerification } from '../api/auth-api';
 import { useAuthSocket } from '../hooks/use-auth-socket';
-import { useAuthStore } from '../stores/auth-store';
+import { useAuthStore } from '../store/auth-store';
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -14,22 +16,25 @@ export function DashboardPage() {
   useAuthSocket(Boolean(user));
 
   async function logout() {
-    await apiFetch('/auth/logout', { method: 'POST' });
+    await logoutStaff();
     setUser(null);
     navigate('/login');
   }
 
-  async function resendVerification() {
+  async function onResendVerification() {
     if (!user?.email) return;
     setResendMsg(null);
     try {
-      await apiFetch('/auth/resend-verification', {
-        method: 'POST',
-        body: JSON.stringify({ email: user.email }),
-      });
+      await resendVerification({ email: user.email });
       setResendMsg('Si el correo aplica, reenviamos la verificación.');
     } catch (err) {
-      setResendMsg(err instanceof Error ? err.message : 'Error al reenviar');
+      if (err instanceof ZodError) {
+        setResendMsg(firstZodErrorMessage(err));
+      } else {
+        setResendMsg(
+          err instanceof Error ? err.message : 'Error al reenviar',
+        );
+      }
     }
   }
 
@@ -60,7 +65,7 @@ export function DashboardPage() {
             <button
               type="button"
               title="Verificación de correo pendiente"
-              onClick={resendVerification}
+              onClick={onResendVerification}
               className="relative rounded-full border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900"
             >
               Mensaje pendiente

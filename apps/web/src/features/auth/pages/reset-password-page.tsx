@@ -1,8 +1,11 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ZodError } from 'zod';
 
-import { apiFetch } from '../api/client';
-import { AuthShell, Field } from './login-page';
+import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { resetPassword } from '../api/auth-api';
+import { AuthShell } from '../ui/auth-shell';
+import { Field } from '../ui/field';
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams();
@@ -15,13 +18,16 @@ export function ResetPasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await apiFetch('/auth/reset-password', {
-        method: 'POST',
-        body: JSON.stringify({ token, newPassword }),
-      });
+      await resetPassword({ token, newPassword });
       navigate('/login');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo restablecer');
+      if (err instanceof ZodError) {
+        setError(firstZodErrorMessage(err));
+      } else {
+        setError(
+          err instanceof Error ? err.message : 'No se pudo restablecer',
+        );
+      }
     }
   }
 

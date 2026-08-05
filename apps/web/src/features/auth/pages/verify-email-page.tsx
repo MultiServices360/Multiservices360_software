@@ -1,8 +1,11 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ZodError } from 'zod';
 
-import { apiFetch } from '../api/client';
-import { AuthShell, Field } from './login-page';
+import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { verifyEmail } from '../api/auth-api';
+import { AuthShell } from '../ui/auth-shell';
+import { Field } from '../ui/field';
 
 export function VerifyEmailPage() {
   const [params] = useSearchParams();
@@ -14,20 +17,17 @@ export function VerifyEmailPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!token) {
-      setError('Falta el token de verificación en el enlace');
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      await apiFetch('/auth/verify-email', {
-        method: 'POST',
-        body: JSON.stringify({ token, password }),
-      });
+      await verifyEmail({ token, password });
       navigate('/login');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo verificar');
+      if (err instanceof ZodError) {
+        setError(firstZodErrorMessage(err));
+      } else {
+        setError(err instanceof Error ? err.message : 'No se pudo verificar');
+      }
     } finally {
       setLoading(false);
     }

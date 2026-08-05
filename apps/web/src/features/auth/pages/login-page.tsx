@@ -1,8 +1,12 @@
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ZodError } from 'zod';
 
-import { apiFetch } from '../api/client';
-import { useAuthStore, type AuthUser } from '../stores/auth-store';
+import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { fetchCurrentStaff, loginStaff } from '../api/auth-api';
+import { useAuthStore } from '../store/auth-store';
+import { AuthShell } from '../ui/auth-shell';
+import { Field } from '../ui/field';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -17,15 +21,18 @@ export function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      await apiFetch('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ username, password }),
-      });
-      const me = await apiFetch<{ user: AuthUser }>('/auth/me');
-      setUser(me.user);
+      await loginStaff({ username, password });
+      const user = await fetchCurrentStaff();
+      setUser(user);
       navigate('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión');
+      if (err instanceof ZodError) {
+        setError(firstZodErrorMessage(err));
+      } else {
+        setError(
+          err instanceof Error ? err.message : 'No se pudo iniciar sesión',
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -64,48 +71,3 @@ export function LoginPage() {
     </AuthShell>
   );
 }
-
-function AuthShell({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">{title}</h1>
-      {children}
-    </main>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = 'text',
-  autoComplete,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <label className="block space-y-1 text-sm">
-      <span className="font-medium text-slate-700">{label}</span>
-      <input
-        className="w-full rounded border border-slate-300 px-3 py-2"
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        required
-      />
-    </label>
-  );
-}
-
-export { AuthShell, Field };

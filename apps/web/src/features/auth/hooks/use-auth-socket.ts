@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
 
-import { useAuthStore } from '../stores/auth-store';
+import { useAuthStore } from '../store/auth-store';
 
 /**
  * Connects to /realtime when the user is logged in.

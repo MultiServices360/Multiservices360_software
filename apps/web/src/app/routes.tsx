@@ -1,13 +1,15 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
-import { ChangePasswordPage } from './pages/change-password-page';
-import { DashboardPage } from './pages/dashboard-page';
-import { ForgotPasswordPage } from './pages/forgot-password-page';
-import { LoginPage } from './pages/login-page';
-import { ResetPasswordPage } from './pages/reset-password-page';
-import { VerifyEmailPage } from './pages/verify-email-page';
+import {
+  ChangePasswordPage,
+  DashboardPage,
+  ForgotPasswordPage,
+  LoginPage,
+  ResetPasswordPage,
+  VerifyEmailPage,
+} from '../features/auth';
 
-export function App() {
+export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />

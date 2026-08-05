@@ -4,6 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    include: ['@ms360/shared'],
+  },
+  build: {
+    commonjsOptions: {
+      include: [/node_modules/, /packages\/shared/],
+    },
+  },
   server: {
     port: 5173,
     proxy: {
