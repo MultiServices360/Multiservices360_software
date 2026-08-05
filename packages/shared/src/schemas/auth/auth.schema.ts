@@ -13,10 +13,20 @@ export const loginStaffSchema = z.object({
   password: z.string({ error: "La contraseña es requerida" }),
 });
 
-// * Verify email — el token llega por link en el correo, no lo escribe el usuario
+// * Verify email + set password (flow B)
 
 export const verifyEmailSchema = z.object({
   token: z.string({ error: "El token de verificación es requerido" }),
+  password: passwordSchema,
+});
+
+// * Resend verification — by email (public, rate-limited at controller)
+
+export const resendVerificationSchema = z.object({
+  email: z
+    .email({ error: "El correo electrónico no es válido" })
+    .trim()
+    .toLowerCase(),
 });
 
 // * Request password reset — el usuario solo da su email, se le envía el link
@@ -49,6 +59,7 @@ export const changePasswordSchema = z
 
 export type LoginStaffDto = z.infer<typeof loginStaffSchema>;
 export type VerifyEmailDto = z.infer<typeof verifyEmailSchema>;
+export type ResendVerificationDto = z.infer<typeof resendVerificationSchema>;
 export type RequestPasswordResetDto = z.infer<
   typeof requestPasswordResetSchema
 >;
