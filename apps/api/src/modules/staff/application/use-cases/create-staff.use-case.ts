@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { CreateStaffDto } from '@ms360/shared';
 
+// * Domain
+import type { CreateStaffDto } from '@ms360/shared';
 import { Staff } from '../../domain/entities/staff.entity.js';
 import { StaffRepository } from '../../domain/repositories/staff.repository.js';
 import { StaffAlreadyExistsError } from '../../domain/errors/staff.errors.js';
@@ -17,14 +18,14 @@ export class CreateStaffUseCase {
   async execute(dto: CreateStaffDto): Promise<Staff> {
     const existingByEmail = await this.staffRepository.findByEmail(dto.email);
     if (existingByEmail) {
-      throw new StaffAlreadyExistsError('email');
+      throw new StaffAlreadyExistsError('correo electrónico');
     }
 
     const existingByUsername = await this.staffRepository.findByUsername(
       dto.username,
     );
     if (existingByUsername) {
-      throw new StaffAlreadyExistsError('username');
+      throw new StaffAlreadyExistsError('usuario');
     }
 
     const existingByWhatsapp = await this.staffRepository.findByWhatsapp(
@@ -44,7 +45,6 @@ export class CreateStaffUseCase {
         role: dto.role,
         country: dto.country,
         isActive: dto.isActive,
-        // Flow B: password is always null at creation; set via verification link.
         password: null,
         profilePicture: dto.profilePicture ?? null,
       },
