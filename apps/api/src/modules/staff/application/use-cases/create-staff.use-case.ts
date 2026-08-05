@@ -1,19 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import type { CreateStaffDto } from '@ms360/shared';
 import { randomUUID } from 'node:crypto';
 
-// * Domain
-import type { CreateStaffDto } from '@ms360/shared';
+import { EnqueueEmailVerificationUseCase } from 'src/modules/auth/application/use-cases/enqueue-email-verification.use-case.js';
+
 import { Staff } from '../../domain/entities/staff.entity.js';
-import { StaffRepository } from '../../domain/repositories/staff.repository.js';
 import { StaffAlreadyExistsError } from '../../domain/errors/staff.errors.js';
+import { StaffRepository } from '../../domain/repositories/staff.repository.js';
 
 /**
- * Creates a staff member without an initial password (auth flow B).
- * The staff sets their password later via the email verification link.
+ * Creates a staff member without an initial password (auth flow B)
+ * and enqueues the email verification message in the outbox.
  */
 @Injectable()
 export class CreateStaffUseCase {
-  constructor(private readonly staffRepository: StaffRepository) {}
+  constructor(
+    private readonly staffRepository: StaffRepository,
+    private readonly enqueueEmailVerification: EnqueueEmailVerificationUseCase,
+  ) {}
 
   async execute(dto: CreateStaffDto): Promise<Staff> {
     const existingByEmail = await this.staffRepository.findByEmail(dto.email);
@@ -52,6 +56,8 @@ export class CreateStaffUseCase {
     );
 
     await this.staffRepository.save(staff);
+    await this.enqueueEmailVerification.execute(staff);
+
     return staff;
   }
 }
