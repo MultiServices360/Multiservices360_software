@@ -1,0 +1,92 @@
+import type { GamingAccount } from '../../domain/entities/gaming-account.entity';
+import type {
+  AssignSlotResult,
+  LookupResult,
+  MigratePayersResult,
+  RenewKeyResult,
+} from '../../domain/repositories/gaming-account.repository';
+
+function marginOf(account: GamingAccount) {
+  const revenue = account.devices
+    .filter((d) => d.status === 'OCCUPIED' && d.pricePaid != null)
+    .reduce((sum, d) => sum + (d.pricePaid ?? 0), 0);
+  const costPrice = account.costPrice;
+  const profit = revenue - costPrice;
+  return {
+    costPrice,
+    revenue,
+    profit,
+    underfunded: revenue < costPrice,
+  };
+}
+
+export class GamingResponseMapper {
+  static toAccountResponse(account: GamingAccount) {
+    const availableSlots = account.availableSlots();
+    return {
+      id: account.id,
+      accountId: account.accountId,
+      pgsharpKey: account.pgsharpKey,
+      platform: account.platform,
+      groupLabel: account.groupLabel,
+      email: account.email,
+      maxDevices: account.maxDevices,
+      accountStartDate: account.accountStartDate,
+      accountEndDate: account.accountEndDate,
+      costPrice: account.costPrice,
+      notes: account.notes,
+      isActive: account.isActive,
+      availableSlots,
+      hasEmptySlots: availableSlots > 0,
+      margin: marginOf(account),
+      createdAt: account.createdAt,
+      updatedAt: account.updatedAt,
+      devices: account.devices.map((device) => ({
+        id: device.id,
+        deviceLabel: device.deviceLabel,
+        status: device.status,
+        customerId: device.customerId,
+        customerWhatsapp: device.customerWhatsapp,
+        clientStartDate: device.clientStartDate,
+        pricePaid: device.pricePaid,
+        notes: device.notes,
+        createdAt: device.createdAt,
+        updatedAt: device.updatedAt,
+      })),
+    };
+  }
+
+  static toAssignResponse(result: AssignSlotResult) {
+    return {
+      saleId: result.saleId,
+      claimId: result.claimId,
+      customerId: result.customerId,
+      deviceId: result.deviceId,
+      account: this.toAccountResponse(result.account),
+    };
+  }
+
+  static toRenewResponse(result: RenewKeyResult) {
+    return {
+      account: this.toAccountResponse(result.account),
+      claimIds: result.claimIds,
+    };
+  }
+
+  static toMigrateResponse(result: MigratePayersResult) {
+    return {
+      oldAccount: this.toAccountResponse(result.oldAccount),
+      newAccount: this.toAccountResponse(result.newAccount),
+      claimIds: result.claimIds,
+    };
+  }
+
+  static toLookupResponse(result: LookupResult) {
+    return {
+      matchedBy: result.matchedBy,
+      claimId: result.claimId,
+      deviceId: result.deviceId,
+      account: this.toAccountResponse(result.account),
+    };
+  }
+}

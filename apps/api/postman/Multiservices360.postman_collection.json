@@ -1,0 +1,361 @@
+{
+  "info": {
+    "_postman_id": "ms360-auth-staff-2026-08-05",
+    "name": "Multiservices360 API",
+    "description": "Auth + Staff + Gaming endpoints (api/v1).\n\nCookies HttpOnly: login/refresh setean `access_token` y `refresh_token`. En Postman activá Cookie jar (Settings → Cookies) para que me/logout/change-password manden cookies solos.\n\nPassword rules: min 8, 1 mayúscula, 1 minúscula, 1 número, 1 especial.\n\nStaff create: bootstrap solo si no hay users; luego requiere ADMIN.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "staffId",
+      "value": ""
+    },
+    {
+      "key": "verifyToken",
+      "value": ""
+    },
+    {
+      "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "gamingAccountId",
+      "value": ""
+    },
+    {
+      "key": "gamingDeviceId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "staff",
+      "item": [
+        {
+          "name": "POST create staff (bootstrap)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin01\",\n  \"email\": \"admin01@example.com\",\n  \"name\": \"Admin\",\n  \"whatsapp\": \"+59170000001\",\n  \"country\": \"bo\",\n  \"role\": \"ADMIN\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/staff",
+            "description": "Sin auth solo si la tabla users está vacía (bootstrap). Luego requiere cookie ADMIN. Flow B: password null → encola mail de verificación.\nCopiá el `id` de la respuesta a la variable `staffId`."
+          },
+          "response": []
+        },
+        {
+          "name": "GET list staff (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff",
+            "description": "Requiere cookie `access_token` + rol ADMIN. Lista real de staff."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH update staff (ADMIN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"OPERATOR\",\n  \"isActive\": true,\n  \"name\": \"Admin\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/staff/{{staffId}}",
+            "description": "ADMIN. Actualiza campos parciales incluyendo role e isActive."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE deactivate staff (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/{{staffId}}",
+            "description": "ADMIN. Soft-delete (isActive=false). 204."
+          },
+          "response": []
+        },
+        {
+          "name": "POST admin request password reset",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/{{staffId}}/request-password-reset",
+            "description": "ADMIN. Encola mail de reset para el staff indicado. 204."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "gaming",
+      "item": [
+        {
+          "name": "GET metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gaming/metrics",
+            "description": "ADMIN/OPERATOR. Slots libres/ocupados y cuentas por vencer."
+          },
+          "response": []
+        },
+        {
+          "name": "POST create gaming product (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PGSharp slot\",\n  \"platform\": \"pgsharp\",\n  \"costPrice\": 10,\n  \"salePrice\": 25\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/gaming/products",
+            "description": "ADMIN. Crea producto GAMING para snapshot de ventas. Guardá `id` en productId."
+          },
+          "response": []
+        },
+        {
+          "name": "GET gaming products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gaming/products"
+          },
+          "response": []
+        },
+        {
+          "name": "POST create gaming account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"pg-001\",\n  \"pgsharpKey\": \"KEY-DEMO\",\n  \"email\": \"cuenta@gmail.com\",\n  \"password\": \"GmailSecret1!\",\n  \"maxDevices\": 3,\n  \"accountStartDate\": \"2026-08-01T00:00:00.000Z\",\n  \"accountEndDate\": \"2026-09-01T00:00:00.000Z\",\n  \"costPrice\": 30,\n  \"platform\": \"pgsharp\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/gaming/accounts",
+            "description": "Crea cuenta + N slots AVAILABLE. Password se cifra at rest. Guardá id → gamingAccountId y un device.id → gamingDeviceId."
+          },
+          "response": []
+        },
+        {
+          "name": "GET list gaming accounts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gaming/accounts"
+          },
+          "response": []
+        },
+        {
+          "name": "GET gaming account detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gaming/accounts/{{gamingAccountId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "POST assign slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Cliente Demo\",\n  \"customerWhatsapp\": \"+59170009999\",\n  \"pricePaid\": 25,\n  \"productId\": \"{{productId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/gaming/devices/{{gamingDeviceId}}/assign",
+            "description": "Serializable TX: OCCUPIED + history + customer upsert + Sale con gamingDeviceId."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "POST verify email + set password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{verifyToken}}\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/verify-email",
+            "description": "Público. Token del mail (`/verify-email?token=...`). Password: min 8 + mayúscula + minúscula + número + especial. 204."
+          },
+          "response": []
+        },
+        {
+          "name": "POST resend verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin01@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/resend-verification",
+            "description": "Público. Reenvía verificación si aplica. 204."
+          },
+          "response": []
+        },
+        {
+          "name": "POST login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin01\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Setea cookies HttpOnly `access_token` + `refresh_token`. 200 + user."
+          },
+          "response": []
+        },
+        {
+          "name": "GET me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/me",
+            "description": "Requiere cookie `access_token`."
+          },
+          "response": []
+        },
+        {
+          "name": "POST refresh",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/refresh",
+            "description": "Usa cookie `refresh_token` y rota cookies. 200."
+          },
+          "response": []
+        },
+        {
+          "name": "POST change password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Admin123!\",\n  \"newPassword\": \"Admin456!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "Auth + ADMIN|OPERATOR. 204."
+          },
+          "response": []
+        },
+        {
+          "name": "POST request password reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin01@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/request-password-reset",
+            "description": "Público. Si el user existe y está verificado, encola mail. 204 siempre (no leak)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST reset password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"Admin789!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/reset-password",
+            "description": "Público. Token del mail (`/reset-password?token=...`). 204."
+          },
+          "response": []
+        },
+        {
+          "name": "POST logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "description": "Invalida refresh + limpia cookies. 204."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

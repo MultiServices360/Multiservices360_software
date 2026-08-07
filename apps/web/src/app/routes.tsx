@@ -2,12 +2,17 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 import {
   ChangePasswordPage,
-  DashboardPage,
   ForgotPasswordPage,
   LoginPage,
   ResetPasswordPage,
   VerifyEmailPage,
 } from '../features/auth';
+import { StaffPage } from '../features/staff';
+import { PgsharpRoutes } from '../features/pgsharp';
+
+import { AdminShell } from './layout/admin-shell';
+import { ProtectedRoute } from './layout/protected-route';
+import { HomePage } from './pages/home-page';
 
 export function AppRoutes() {
   return (
@@ -18,7 +23,17 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/dashboard" element={<Navigate to="/app" replace />} />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/app" element={<AdminShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="pgsharp/*" element={<PgsharpRoutes />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
   );
 }

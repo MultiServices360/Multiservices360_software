@@ -9,8 +9,10 @@ export const createStaffSchema = userBaseSchema.extend({
   role: z.enum(UserRoleList).default(USER_ROLES.OPERATOR),
 });
 
-// * Update staff schema
-export const updateStaffSchema = userBaseSchema.partial();
+// * Update staff schema (role editable by admin; password never via this path)
+export const updateStaffSchema = userBaseSchema.partial().extend({
+  role: z.enum(UserRoleList).optional(),
+});
 
 // * Id schema
 export const idSchema = z.object({

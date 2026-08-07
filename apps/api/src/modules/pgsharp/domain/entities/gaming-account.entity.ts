@@ -1,0 +1,116 @@
+export interface GamingDeviceProps {
+  id: string;
+  gamingAccountId: string;
+  customerId: string | null;
+  customerWhatsapp: string | null;
+  deviceLabel: string;
+  status: 'AVAILABLE' | 'OCCUPIED';
+  clientStartDate: Date | null;
+  pricePaid: number | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface GamingAccountProps {
+  id: string;
+  accountId: string;
+  pgsharpKey: string;
+  platform: string;
+  groupLabel: string | null;
+  email: string;
+  /** Encrypted at rest — never expose in HTTP responses. */
+  password: string;
+  maxDevices: number;
+  accountStartDate: Date;
+  accountEndDate: Date;
+  costPrice: number;
+  notes: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  devices: GamingDeviceProps[];
+}
+
+export class GamingAccount {
+  private constructor(private readonly props: GamingAccountProps) {}
+
+  static reconstitute(props: GamingAccountProps): GamingAccount {
+    return new GamingAccount(props);
+  }
+
+  get id(): string {
+    return this.props.id;
+  }
+
+  get accountId(): string {
+    return this.props.accountId;
+  }
+
+  get pgsharpKey(): string {
+    return this.props.pgsharpKey;
+  }
+
+  get platform(): string {
+    return this.props.platform;
+  }
+
+  get groupLabel(): string | null {
+    return this.props.groupLabel;
+  }
+
+  get email(): string {
+    return this.props.email;
+  }
+
+  get password(): string {
+    return this.props.password;
+  }
+
+  get maxDevices(): number {
+    return this.props.maxDevices;
+  }
+
+  get accountStartDate(): Date {
+    return this.props.accountStartDate;
+  }
+
+  get accountEndDate(): Date {
+    return this.props.accountEndDate;
+  }
+
+  get costPrice(): number {
+    return this.props.costPrice;
+  }
+
+  get notes(): string | null {
+    return this.props.notes;
+  }
+
+  get isActive(): boolean {
+    return this.props.isActive;
+  }
+
+  get createdAt(): Date {
+    return this.props.createdAt;
+  }
+
+  get updatedAt(): Date {
+    return this.props.updatedAt;
+  }
+
+  get devices(): GamingDeviceProps[] {
+    return this.props.devices;
+  }
+
+  availableSlots(): number {
+    return this.props.devices.filter((d) => d.status === 'AVAILABLE').length;
+  }
+
+  toPlainObject(): GamingAccountProps {
+    return {
+      ...this.props,
+      devices: this.props.devices.map((d) => ({ ...d })),
+    };
+  }
+}

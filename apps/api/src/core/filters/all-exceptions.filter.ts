@@ -18,6 +18,26 @@ function isDomainHttpError(exception: unknown): exception is DomainHttpError {
   );
 }
 
+/** Flatten Nest HttpException.getResponse() into a user-facing string. */
+function normalizeMessage(raw: unknown): string {
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw;
+  }
+
+  if (Array.isArray(raw)) {
+    const parts = raw.filter((item): item is string => typeof item === 'string');
+    if (parts.length > 0) {
+      return parts.join('; ');
+    }
+  }
+
+  if (typeof raw === 'object' && raw !== null && 'message' in raw) {
+    return normalizeMessage((raw as { message: unknown }).message);
+  }
+
+  return 'Error interno';
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -28,17 +48,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     let status: number;
-    let message: string | object;
+    let message: string;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      message = exception.getResponse();
+      message = normalizeMessage(exception.getResponse());
     } else if (isDomainHttpError(exception)) {
       status = exception.httpStatus;
       message = exception.message;
     } else {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
-      message = 'Internal server error';
+      message = 'Error interno del servidor';
     }
 
     this.logger.error(

@@ -169,22 +169,27 @@ model Product {
 
 //* Registro inmutable de cada venta — snapshot de precios en el momento
 model Sale {
-  id            String   @id @default(cuid())
-  customerId    String?  @map("customer_id") // null para ventas sin cliente registrado
-  productId     String   @map("product_id")
-  quantity      Int      @default(1)
-  unitCostPrice Decimal  @map("unit_cost_price") // snapshot del costo unitario al vender
-  unitSalePrice Decimal  @map("unit_sale_price") // snapshot del precio de venta unitario
-  totalCost     Decimal  @map("total_cost") // unitCostPrice × quantity
-  totalRevenue  Decimal  @map("total_revenue") // unitSalePrice × quantity
-  profit        Decimal // totalRevenue - totalCost
-  notes         String?
-  soldAt        DateTime @default(now()) @map("sold_at")
-  createdAt     DateTime @default(now()) @map("created_at")
+  id             String   @id @default(cuid())
+  customerId     String?  @map("customer_id") // null para ventas sin cliente registrado
+  productId      String   @map("product_id")
+  gamingDeviceId String?  @map("gaming_device_id") // slot PGSharp vendido (nullable)
+  claimId        String   @unique @map("claim_id") // ID de reclamos — never reused
+  quantity       Int      @default(1)
+  unitCostPrice  Decimal  @map("unit_cost_price") // snapshot del costo unitario al vender
+  unitSalePrice  Decimal  @map("unit_sale_price") // snapshot del precio de venta unitario
+  totalCost      Decimal  @map("total_cost") // unitCostPrice × quantity
+  totalRevenue   Decimal  @map("total_revenue") // unitSalePrice × quantity
+  profit         Decimal // totalRevenue - totalCost
+  notes          String?
+  soldAt         DateTime @default(now()) @map("sold_at")
+  createdAt      DateTime @default(now()) @map("created_at")
 
-  customer Customer? @relation(fields: [customerId], references: [id])
-  product  Product   @relation(fields: [productId], references: [id])
+  customer     Customer?     @relation(fields: [customerId], references: [id])
+  product      Product       @relation(fields: [productId], references: [id])
+  gamingDevice GamingDevice? @relation(fields: [gamingDeviceId], references: [id])
 
+  @@index([gamingDeviceId])
+  @@index([claimId])
   @@map("sales")
 }
 
@@ -229,8 +234,8 @@ model Customer {
 //* Si vence el 18/06 y entra un cliente el 28/05, ese cliente tiene hasta el 18/06.
 model GamingAccount {
   id               String   @id @default(cuid())
-  accountId        String   @unique @map("account_id")
-  pgsharpKey       String   @map("pgsharp_key")
+  accountId        String   @unique @map("account_id") // synced to pgsharpKey on create
+  pgsharpKey       String   @unique @map("pgsharp_key")
   platform         String   // "pgsharp" — extensible a otros juegos
   groupLabel       String?  @map("group_label")
   email            String
@@ -247,6 +252,9 @@ model GamingAccount {
   devices GamingDevice[]
 
   @@index([accountId])
+  @@index([pgsharpKey])
+  @@index([accountEndDate])
+  @@index([email])
   @@map("gaming_accounts")
 }
 
@@ -264,9 +272,10 @@ model GamingDevice {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  gamingAccount GamingAccount        @relation(fields: [gamingAccountId], references: [id])
-  customer      Customer?            @relation(fields: [customerId], references: [id])
+  gamingAccount GamingAccount         @relation(fields: [gamingAccountId], references: [id])
+  customer      Customer?             @relation(fields: [customerId], references: [id])
   history       GamingDeviceHistory[]
+  sales         Sale[]
 
   @@map("gaming_devices")
 }

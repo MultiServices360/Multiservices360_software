@@ -1,0 +1,181 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { USER_ROLES } from '@ms360/shared';
+import { z } from 'zod';
+
+import { ZodValidationPipe } from '../../../../core/pipes';
+import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../auth/interface/guards/roles.guard';
+import { Roles } from '../../../auth/interface/decorators/roles.decorator';
+
+import { AssignGamingSlotUseCase } from '../../application/use-cases/assign-gaming-slot.use-case';
+import { CreateGamingAccountUseCase } from '../../application/use-cases/create-gaming-account.use-case';
+import { CreateGamingProductUseCase } from '../../application/use-cases/create-gaming-product.use-case';
+import { GetGamingAccountUseCase } from '../../application/use-cases/get-gaming-account.use-case';
+import { GetGamingMetricsUseCase } from '../../application/use-cases/get-gaming-metrics.use-case';
+import { ListGamingAccountsUseCase } from '../../application/use-cases/list-gaming-accounts.use-case';
+import { ListGamingProductsUseCase } from '../../application/use-cases/list-gaming-products.use-case';
+import { ListRenewalsBoardUseCase } from '../../application/use-cases/list-renewals-board.use-case';
+import { LookupGamingUseCase } from '../../application/use-cases/lookup-gaming.use-case';
+import { MigratePayersToNewKeyUseCase } from '../../application/use-cases/migrate-payers-to-new-key.use-case';
+import { RenewGamingKeyUseCase } from '../../application/use-cases/renew-gaming-key.use-case';
+import {
+  assignGamingSlotSchema,
+  createGamingAccountSchema,
+  createGamingProductSchema,
+  gamingAccountIdSchema,
+  gamingLookupQuerySchema,
+  migratePayersToNewKeySchema,
+  renewalsBoardQuerySchema,
+  renewGamingKeySchema,
+  type AssignGamingSlotDto,
+  type CreateGamingAccountDto,
+  type CreateGamingProductDto,
+  type GamingAccountIdDto,
+  type GamingLookupQueryDto,
+  type MigratePayersToNewKeyDto,
+  type RenewalsBoardQueryDto,
+  type RenewGamingKeyDto,
+} from '../dto/pgsharp.dto';
+import { GamingResponseMapper } from '../mappers/gaming.response-mapper';
+
+const deviceIdSchema = z.object({
+  id: z.string().min(1),
+});
+
+@Controller('gaming')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class PgsharpController {
+  constructor(
+    private readonly createGamingAccount: CreateGamingAccountUseCase,
+    private readonly listGamingAccounts: ListGamingAccountsUseCase,
+    private readonly getGamingAccount: GetGamingAccountUseCase,
+    private readonly assignGamingSlot: AssignGamingSlotUseCase,
+    private readonly getGamingMetrics: GetGamingMetricsUseCase,
+    private readonly listGamingProducts: ListGamingProductsUseCase,
+    private readonly createGamingProduct: CreateGamingProductUseCase,
+    private readonly listRenewalsBoard: ListRenewalsBoardUseCase,
+    private readonly lookupGaming: LookupGamingUseCase,
+    private readonly renewGamingKey: RenewGamingKeyUseCase,
+    private readonly migratePayersToNewKey: MigratePayersToNewKeyUseCase,
+  ) {}
+
+  @Get('metrics')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async metrics() {
+    return this.getGamingMetrics.execute();
+  }
+
+  @Get('renewals')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async renewals(
+    @Query(new ZodValidationPipe(renewalsBoardQuerySchema))
+    query: RenewalsBoardQueryDto,
+  ) {
+    const accounts = await this.listRenewalsBoard.execute(query);
+    return accounts.map((account) =>
+      GamingResponseMapper.toAccountResponse(account),
+    );
+  }
+
+  @Get('lookup')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async lookup(
+    @Query(new ZodValidationPipe(gamingLookupQuerySchema))
+    query: GamingLookupQueryDto,
+  ) {
+    const result = await this.lookupGaming.execute(query);
+    return GamingResponseMapper.toLookupResponse(result);
+  }
+
+  @Get('products')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async products() {
+    return this.listGamingProducts.execute();
+  }
+
+  @Post('products')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(USER_ROLES.ADMIN)
+  async createProduct(
+    @Body(new ZodValidationPipe(createGamingProductSchema))
+    dto: CreateGamingProductDto,
+  ) {
+    return this.createGamingProduct.execute(dto);
+  }
+
+  @Get('accounts')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async listAccounts() {
+    const accounts = await this.listGamingAccounts.execute();
+    return accounts.map((account) =>
+      GamingResponseMapper.toAccountResponse(account),
+    );
+  }
+
+  @Post('accounts')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async createAccount(
+    @Body(new ZodValidationPipe(createGamingAccountSchema))
+    dto: CreateGamingAccountDto,
+  ) {
+    const account = await this.createGamingAccount.execute(dto);
+    return GamingResponseMapper.toAccountResponse(account);
+  }
+
+  @Get('accounts/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async getAccount(
+    @Param(new ZodValidationPipe(gamingAccountIdSchema))
+    params: GamingAccountIdDto,
+  ) {
+    const account = await this.getGamingAccount.execute(params.id);
+    return GamingResponseMapper.toAccountResponse(account);
+  }
+
+  @Post('accounts/:id/renew')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async renew(
+    @Param(new ZodValidationPipe(gamingAccountIdSchema))
+    params: GamingAccountIdDto,
+    @Body(new ZodValidationPipe(renewGamingKeySchema)) dto: RenewGamingKeyDto,
+  ) {
+    const result = await this.renewGamingKey.execute(params.id, dto);
+    return GamingResponseMapper.toRenewResponse(result);
+  }
+
+  @Post('accounts/:id/migrate')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async migrate(
+    @Param(new ZodValidationPipe(gamingAccountIdSchema))
+    params: GamingAccountIdDto,
+    @Body(new ZodValidationPipe(migratePayersToNewKeySchema))
+    dto: MigratePayersToNewKeyDto,
+  ) {
+    const result = await this.migratePayersToNewKey.execute(params.id, dto);
+    return GamingResponseMapper.toMigrateResponse(result);
+  }
+
+  @Post('devices/:id/assign')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async assign(
+    @Param(new ZodValidationPipe(deviceIdSchema)) params: { id: string },
+    @Body(new ZodValidationPipe(assignGamingSlotSchema))
+    dto: AssignGamingSlotDto,
+  ) {
+    const result = await this.assignGamingSlot.execute(params.id, dto);
+    return GamingResponseMapper.toAssignResponse(result);
+  }
+}
