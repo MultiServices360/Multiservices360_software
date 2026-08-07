@@ -31,6 +31,22 @@ async function bootstrap() {
   await app.listen(port);
 
   console.log(`Api running on port http://localhost:${port}/api/v1`);
+
+  // Nest + ScheduleModule/Socket.IO can keep the event loop alive after SIGINT
+  // under turbo/nest --watch on Windows. Force-exit after a short grace period.
+  if (!configService.isProduction) {
+    const forceExitMs = 4_000;
+    const onSignal = (signal: NodeJS.Signals) => {
+      setTimeout(() => {
+        console.warn(
+          `Dev shutdown timed out after ${forceExitMs}ms (${signal}); forcing exit`,
+        );
+        process.exit(0);
+      }, forceExitMs).unref();
+    };
+    process.once('SIGINT', () => onSignal('SIGINT'));
+    process.once('SIGTERM', () => onSignal('SIGTERM'));
+  }
 }
 
 bootstrap().catch((error: unknown) => {
