@@ -57,6 +57,12 @@ export function AdminShell() {
               Staff
             </NavLink>
           ) : null}
+          <NavLink to="/app/pgsharp" className={navClass}>
+            PGSharp
+          </NavLink>
+          <NavLink to="/app/pgsharp/renovaciones" className={navClass}>
+            Renovaciones
+          </NavLink>
         </nav>
       </aside>
 
