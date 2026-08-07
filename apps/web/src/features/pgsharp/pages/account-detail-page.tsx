@@ -1,14 +1,12 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ZodError } from 'zod';
 import {
   addCalendarMonth,
   buildPgsharpWhatsAppTemplate,
 } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
-import { ApiError } from '../../../shared/api/client';
-import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
   assignGamingSlot,
   createGamingProduct,
@@ -61,11 +59,7 @@ export function AccountDetailPage() {
         await reload();
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : 'No se pudo cargar la cuenta',
-          );
+          setError(getErrorMessage(err, 'No se pudo cargar la cuenta'));
         }
       }
     })();
@@ -133,13 +127,7 @@ export function AccountDetailPage() {
         }),
       );
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(
-          err instanceof Error ? err.message : 'No se pudo asignar el slot',
-        );
-      }
+      setError(getErrorMessage(err, 'No se pudo asignar el slot'));
     } finally {
       setSaving(false);
     }
@@ -160,7 +148,7 @@ export function AccountDetailPage() {
       );
       setSelected([]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo renovar');
+      setError(getErrorMessage(err, 'No se pudo renovar'));
     } finally {
       setSaving(false);
     }
@@ -195,11 +183,7 @@ export function AccountDetailPage() {
       }
       navigate(`/app/pgsharp/${result.newAccount.id}`);
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(err instanceof Error ? err.message : 'No se pudo migrar');
-      }
+      setError(getErrorMessage(err, 'No se pudo migrar'));
     } finally {
       setSaving(false);
     }

@@ -14,10 +14,11 @@ import {
 } from '@ms360/shared';
 
 import { apiFetch } from '../../../shared/api/client';
+import { parseClient } from '../../../shared/lib/zod-client';
 import type { AuthUser } from '../store/auth-store';
 
 export async function loginStaff(dto: LoginStaffDto): Promise<void> {
-  const parsed = loginStaffSchema.parse(dto);
+  const parsed = parseClient(loginStaffSchema, dto);
   await apiFetch('/auth/login', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -34,7 +35,7 @@ export async function logoutStaff(): Promise<void> {
 }
 
 export async function verifyEmail(dto: VerifyEmailDto): Promise<void> {
-  const parsed = verifyEmailSchema.parse(dto);
+  const parsed = parseClient(verifyEmailSchema, dto);
   await apiFetch('/auth/verify-email', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -44,7 +45,7 @@ export async function verifyEmail(dto: VerifyEmailDto): Promise<void> {
 export async function resendVerification(
   dto: ResendVerificationDto,
 ): Promise<void> {
-  const parsed = resendVerificationSchema.parse(dto);
+  const parsed = parseClient(resendVerificationSchema, dto);
   await apiFetch('/auth/resend-verification', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -54,7 +55,7 @@ export async function resendVerification(
 export async function requestPasswordReset(
   dto: RequestPasswordResetDto,
 ): Promise<void> {
-  const parsed = requestPasswordResetSchema.parse(dto);
+  const parsed = parseClient(requestPasswordResetSchema, dto);
   await apiFetch('/auth/request-password-reset', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -62,7 +63,7 @@ export async function requestPasswordReset(
 }
 
 export async function resetPassword(dto: ResetPasswordDto): Promise<void> {
-  const parsed = resetPasswordSchema.parse(dto);
+  const parsed = parseClient(resetPasswordSchema, dto);
   await apiFetch('/auth/reset-password', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -70,7 +71,7 @@ export async function resetPassword(dto: ResetPasswordDto): Promise<void> {
 }
 
 export async function changePassword(dto: ChangePasswordDto): Promise<void> {
-  const parsed = changePasswordSchema.parse(dto);
+  const parsed = parseClient(changePasswordSchema, dto);
   await apiFetch('/auth/change-password', {
     method: 'POST',
     body: JSON.stringify(parsed),

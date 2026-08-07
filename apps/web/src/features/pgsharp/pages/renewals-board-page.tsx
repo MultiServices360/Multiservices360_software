@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError } from '../../../shared/api/client';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
   listRenewalsBoard,
   type GamingAccount,
@@ -32,11 +32,7 @@ export function RenewalsBoardPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : 'No se pudo cargar renovaciones',
-          );
+          setError(getErrorMessage(err, 'No se pudo cargar renovaciones'));
         }
       } finally {
         if (!cancelled) setLoading(false);

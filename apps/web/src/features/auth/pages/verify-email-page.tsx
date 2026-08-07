@@ -1,8 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ZodError } from 'zod';
 
-import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { verifyEmail } from '../api/auth-api';
 import { AuthShell } from '../ui/auth-shell';
 import { Field } from '../ui/field';
@@ -23,11 +22,7 @@ export function VerifyEmailPage() {
       await verifyEmail({ token, password });
       navigate('/login');
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(err instanceof Error ? err.message : 'No se pudo verificar');
-      }
+      setError(getErrorMessage(err, 'No se pudo verificar'));
     } finally {
       setLoading(false);
     }

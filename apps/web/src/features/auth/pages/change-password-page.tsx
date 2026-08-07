@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react';
-import { ZodError } from 'zod';
 
-import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { changePassword } from '../api/auth-api';
 import { AuthShell } from '../ui/auth-shell';
 import { Field } from '../ui/field';
@@ -19,11 +18,7 @@ export function ChangePasswordPage() {
       await changePassword({ currentPassword, newPassword });
       setDone(true);
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(err instanceof Error ? err.message : 'No se pudo cambiar');
-      }
+      setError(getErrorMessage(err, 'No se pudo cambiar'));
     }
   }
 
