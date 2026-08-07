@@ -1,8 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ZodError } from 'zod';
 
-import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { fetchCurrentStaff, loginStaff } from '../api/auth-api';
 import { useAuthStore } from '../store/auth-store';
 import { AuthShell } from '../ui/auth-shell';
@@ -26,13 +25,7 @@ export function LoginPage() {
       setUser(user);
       navigate('/app');
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(
-          err instanceof Error ? err.message : 'No se pudo iniciar sesión',
-        );
-      }
+      setError(getErrorMessage(err, 'No se pudo iniciar sesión'));
     } finally {
       setLoading(false);
     }

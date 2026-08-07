@@ -2,7 +2,9 @@ import {
   assignGamingSlotSchema,
   createGamingAccountSchema,
   createGamingProductSchema,
+  gamingLookupQuerySchema,
   migratePayersToNewKeySchema,
+  renewalsBoardQuerySchema,
   renewGamingKeySchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
@@ -12,6 +14,7 @@ import {
 } from '@ms360/shared';
 
 import { apiFetch } from '../../../shared/api/client';
+import { parseClient } from '../../../shared/lib/zod-client';
 
 export type GamingDevice = {
   id: string;
@@ -84,16 +87,18 @@ export async function listGamingAccounts(): Promise<GamingAccount[]> {
 export async function listRenewalsBoard(
   status: RenewalsStatus,
 ): Promise<GamingAccount[]> {
-  return apiFetch<GamingAccount[]>(`/gaming/renewals?status=${status}`);
+  const query = parseClient(renewalsBoardQuerySchema, { status });
+  return apiFetch<GamingAccount[]>(`/gaming/renewals?status=${query.status}`);
 }
 
 export async function lookupGaming(q: string) {
+  const query = parseClient(gamingLookupQuerySchema, { q });
   return apiFetch<{
     matchedBy: 'key' | 'claimId';
     claimId: string | null;
     deviceId: string | null;
     account: GamingAccount;
-  }>(`/gaming/lookup?q=${encodeURIComponent(q)}`);
+  }>(`/gaming/lookup?q=${encodeURIComponent(query.q)}`);
 }
 
 export async function getGamingAccount(id: string): Promise<GamingAccount> {
@@ -103,7 +108,7 @@ export async function getGamingAccount(id: string): Promise<GamingAccount> {
 export async function createGamingAccount(
   dto: CreateGamingAccountDto,
 ): Promise<GamingAccount> {
-  const parsed = createGamingAccountSchema.parse(dto);
+  const parsed = parseClient(createGamingAccountSchema, dto);
   return apiFetch<GamingAccount>('/gaming/accounts', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -111,7 +116,7 @@ export async function createGamingAccount(
 }
 
 export async function renewGamingKey(id: string, dto: RenewGamingKeyDto) {
-  const parsed = renewGamingKeySchema.parse(dto);
+  const parsed = parseClient(renewGamingKeySchema, dto);
   return apiFetch<{ account: GamingAccount; claimIds: string[] }>(
     `/gaming/accounts/${id}/renew`,
     { method: 'POST', body: JSON.stringify(parsed) },
@@ -122,7 +127,7 @@ export async function migratePayersToNewKey(
   id: string,
   dto: MigratePayersToNewKeyDto,
 ) {
-  const parsed = migratePayersToNewKeySchema.parse(dto);
+  const parsed = parseClient(migratePayersToNewKeySchema, dto);
   return apiFetch<{
     oldAccount: GamingAccount;
     newAccount: GamingAccount;
@@ -137,7 +142,7 @@ export async function assignGamingSlot(
   deviceId: string,
   dto: AssignGamingSlotDto,
 ) {
-  const parsed = assignGamingSlotSchema.parse(dto);
+  const parsed = parseClient(assignGamingSlotSchema, dto);
   return apiFetch<{
     saleId: string;
     claimId: string;
@@ -157,7 +162,7 @@ export async function listGamingProducts(): Promise<GamingProduct[]> {
 export async function createGamingProduct(
   dto: CreateGamingProductDto,
 ): Promise<GamingProduct> {
-  const parsed = createGamingProductSchema.parse(dto);
+  const parsed = parseClient(createGamingProductSchema, dto);
   return apiFetch<GamingProduct>('/gaming/products', {
     method: 'POST',
     body: JSON.stringify(parsed),

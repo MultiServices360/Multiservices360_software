@@ -6,6 +6,7 @@ import { MailOutboxRepository } from '../domain/mail-outbox.repository';
 
 const MAX_RETRIES = 8;
 const BATCH_SIZE = 20;
+const POLL_MS = 20_000;
 
 @Injectable()
 export class MailOutboxWorker {
@@ -17,7 +18,7 @@ export class MailOutboxWorker {
     private readonly mailer: Mailer,
   ) {}
 
-  @Interval(10_000)
+  @Interval(POLL_MS)
   async processDue(): Promise<void> {
     if (this.running) return;
     this.running = true;

@@ -1,11 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { ZodError } from 'zod';
 import { USER_ROLES } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
-import { ApiError } from '../../../shared/api/client';
-import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
   createStaff,
   deactivateStaff,
@@ -67,11 +65,7 @@ export function StaffPage() {
     try {
       setStaff(await listStaff());
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'No se pudo cargar el listado de staff',
-      );
+      setError(getErrorMessage(err, 'No se pudo cargar el listado de staff'));
     } finally {
       setLoading(false);
     }
@@ -128,13 +122,7 @@ export function StaffPage() {
       }
       await reload();
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(
-          err instanceof Error ? err.message : 'No se pudo guardar el staff',
-        );
-      }
+      setError(getErrorMessage(err, 'No se pudo guardar el staff'));
     } finally {
       setSaving(false);
     }
@@ -149,9 +137,7 @@ export function StaffPage() {
       if (editingId === id) startCreate();
       await reload();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo desactivar',
-      );
+      setError(getErrorMessage(err, 'No se pudo desactivar'));
     }
   }
 
@@ -161,9 +147,7 @@ export function StaffPage() {
       await requestStaffPasswordReset(id);
       setMessage('Se encoló el correo de restablecimiento.');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo pedir el reset',
-      );
+      setError(getErrorMessage(err, 'No se pudo pedir el reset'));
     }
   }
 

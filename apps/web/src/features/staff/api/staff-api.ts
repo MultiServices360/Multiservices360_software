@@ -6,6 +6,7 @@ import {
 } from '@ms360/shared';
 
 import { apiFetch } from '../../../shared/api/client';
+import { parseClient } from '../../../shared/lib/zod-client';
 
 export type StaffMember = {
   id: string;
@@ -29,7 +30,7 @@ export async function listStaff(): Promise<StaffMember[]> {
 }
 
 export async function createStaff(dto: CreateStaffDto): Promise<StaffMember> {
-  const parsed = createStaffSchema.parse(dto);
+  const parsed = parseClient(createStaffSchema, dto);
   return apiFetch<StaffMember>('/staff', {
     method: 'POST',
     body: JSON.stringify(parsed),
@@ -40,7 +41,7 @@ export async function updateStaff(
   id: string,
   dto: UpdateStaffDto,
 ): Promise<StaffMember> {
-  const parsed = updateStaffSchema.parse(dto);
+  const parsed = parseClient(updateStaffSchema, dto);
   return apiFetch<StaffMember>(`/staff/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(parsed),

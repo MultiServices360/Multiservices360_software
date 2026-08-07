@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError } from '../../../shared/api/client';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
   fetchGamingMetrics,
   listGamingAccounts,
@@ -29,11 +29,7 @@ export function AccountsListPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : 'No se pudieron cargar las cuentas',
-          );
+          setError(getErrorMessage(err, 'No se pudieron cargar las cuentas'));
         }
       } finally {
         if (!cancelled) setLoading(false);

@@ -1,9 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ZodError } from 'zod';
 import { addCalendarMonth } from '@ms360/shared';
 
-import { firstZodErrorMessage } from '../../../shared/lib/zod-error';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { createGamingAccount } from '../api/pgsharp-api';
 
 export function CreateAccountPage() {
@@ -46,13 +45,7 @@ export function CreateAccountPage() {
       });
       navigate(`/app/pgsharp/${account.id}`);
     } catch (err) {
-      if (err instanceof ZodError) {
-        setError(firstZodErrorMessage(err));
-      } else {
-        setError(
-          err instanceof Error ? err.message : 'No se pudo crear la cuenta',
-        );
-      }
+      setError(getErrorMessage(err, 'No se pudo crear la cuenta'));
     } finally {
       setSaving(false);
     }

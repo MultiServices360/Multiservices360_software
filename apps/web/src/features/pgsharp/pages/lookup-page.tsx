@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { ApiError } from '../../../shared/api/client';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { lookupGaming, type GamingAccount } from '../api/pgsharp-api';
 
 export function LookupPage() {
@@ -23,9 +23,7 @@ export function LookupPage() {
       const data = await lookupGaming(q);
       setResult(data);
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : 'No se encontró el reclamo',
-      );
+      setError(getErrorMessage(err, 'No se encontró el reclamo'));
     } finally {
       setLoading(false);
     }
