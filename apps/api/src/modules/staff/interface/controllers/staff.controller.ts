@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -17,30 +19,45 @@ import { Roles } from '../../../auth/interface/decorators/roles.decorator';
 import { AdminRequestPasswordResetUseCase } from '../../../auth/application/use-cases/admin-request-password-reset.use-case';
 
 import { CreateStaffUseCase } from '../../application/use-cases/create-staff.use-case';
-import { createStaffSchema, type CreateStaffDto } from '../dto/index';
+import { DeactivateStaffUseCase } from '../../application/use-cases/deactivate-staff.use-case';
+import { ListStaffUseCase } from '../../application/use-cases/list-staff.use-case';
+import { UpdateStaffUseCase } from '../../application/use-cases/update-staff.use-case';
+import {
+  createStaffSchema,
+  idSchema,
+  updateStaffSchema,
+  type CreateStaffDto,
+  type IdDto,
+  type UpdateStaffDto,
+} from '../dto/index';
+import { AdminOrBootstrapGuard } from '../guards/admin-or-bootstrap.guard';
 import { StaffResponseMapper } from '../mappers/staff.response-mapper';
 
 @Controller('staff')
 export class StaffController {
   constructor(
     private readonly createStaffUseCase: CreateStaffUseCase,
+    private readonly listStaffUseCase: ListStaffUseCase,
+    private readonly updateStaffUseCase: UpdateStaffUseCase,
+    private readonly deactivateStaffUseCase: DeactivateStaffUseCase,
     private readonly adminRequestPasswordReset: AdminRequestPasswordResetUseCase,
   ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(USER_ROLES.ADMIN)
-  getStaff() {
-    return { message: 'Listado pendiente — usá create por ahora' };
+  async getStaff() {
+    const staff = await this.listStaffUseCase.execute();
+    return staff.map((member) => StaffResponseMapper.toResponse(member));
   }
 
   /**
-   * Bootstrap: first staff can be created without auth.
-   * After that, protect with ADMIN (seed or first operator should be ADMIN).
-   * TODO: switch to @UseGuards(JwtAuthGuard, RolesGuard) @Roles(ADMIN) once seeded.
+   * Bootstrap: first staff can be created without auth when the table is empty.
+   * After that, only ADMIN can create.
    */
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @UseGuards(AdminOrBootstrapGuard)
   async createStaff(
     @Body(new ZodValidationPipe(createStaffSchema)) dto: CreateStaffDto,
   ) {
@@ -48,11 +65,34 @@ export class StaffController {
     return StaffResponseMapper.toResponse(staff);
   }
 
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(USER_ROLES.ADMIN)
+  async updateStaff(
+    @Param(new ZodValidationPipe(idSchema)) params: IdDto,
+    @Body(new ZodValidationPipe(updateStaffSchema)) dto: UpdateStaffDto,
+  ) {
+    const staff = await this.updateStaffUseCase.execute(params.id, dto);
+    return StaffResponseMapper.toResponse(staff);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(USER_ROLES.ADMIN)
+  async deactivateStaff(
+    @Param(new ZodValidationPipe(idSchema)) params: IdDto,
+  ) {
+    await this.deactivateStaffUseCase.execute(params.id);
+  }
+
   @Post(':id/request-password-reset')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(USER_ROLES.ADMIN)
-  async requestPasswordReset(@Param('id') id: string) {
-    await this.adminRequestPasswordReset.execute(id);
+  async requestPasswordReset(
+    @Param(new ZodValidationPipe(idSchema)) params: IdDto,
+  ) {
+    await this.adminRequestPasswordReset.execute(params.id);
   }
 }

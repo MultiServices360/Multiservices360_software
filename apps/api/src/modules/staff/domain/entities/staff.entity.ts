@@ -123,10 +123,12 @@ export class Staff {
   // * Domain behavior
 
   /**
-   * Updates mutable fields. Email/username/unique fields are not
-   * touched here; those require explicit invariants in the application layer.
+   * Updates mutable fields. Uniqueness of email/username/whatsapp must be
+   * enforced in the application layer before calling this.
    */
   update(props: Partial<StaffProps>): void {
+    if (props.username !== undefined) this.props.username = props.username;
+    if (props.email !== undefined) this.props.email = props.email;
     if (props.name !== undefined) this.props.name = props.name;
     if (props.lastName !== undefined) this.props.lastName = props.lastName;
     if (props.whatsapp !== undefined) this.props.whatsapp = props.whatsapp;
