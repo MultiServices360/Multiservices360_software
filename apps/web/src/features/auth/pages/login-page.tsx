@@ -24,7 +24,7 @@ export function LoginPage() {
       await loginStaff({ username, password });
       const user = await fetchCurrentStaff();
       setUser(user);
-      navigate('/dashboard');
+      navigate('/app');
     } catch (err) {
       if (err instanceof ZodError) {
         setError(firstZodErrorMessage(err));
