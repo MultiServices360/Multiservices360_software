@@ -22,6 +22,7 @@ export interface GamingAccountProps {
   /** Encrypted at rest — never expose in HTTP responses. */
   password: string;
   maxDevices: number;
+  billingCycle: 'MONTHLY' | 'QUARTERLY';
   accountStartDate: Date;
   accountEndDate: Date;
   costPrice: number;
@@ -71,6 +72,10 @@ export class GamingAccount {
 
   get maxDevices(): number {
     return this.props.maxDevices;
+  }
+
+  get billingCycle(): 'MONTHLY' | 'QUARTERLY' {
+    return this.props.billingCycle;
   }
 
   get accountStartDate(): Date {

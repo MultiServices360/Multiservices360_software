@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { addCalendarMonth, type RenewGamingKeyDto } from '@ms360/shared';
+import {
+  addCalendarMonths,
+  PGSHARP_RENEW_MONTHS,
+  type RenewGamingKeyDto,
+} from '@ms360/shared';
 
 import {
   GamingAccountNotFoundError,
@@ -25,7 +29,8 @@ export class RenewGamingKeyUseCase {
       throw new GamingAccountNotFoundError(accountId);
     }
 
-    const suggested = addCalendarMonth(account.accountEndDate);
+    const months = PGSHARP_RENEW_MONTHS[account.billingCycle] ?? 1;
+    const suggested = addCalendarMonths(account.accountEndDate, months);
     const newEnd = dto.accountEndDate ?? suggested;
     if (newEnd <= account.accountStartDate) {
       throw new InvalidRenewEndDateError();

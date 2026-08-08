@@ -34,6 +34,7 @@ import {
   createGamingProductSchema,
   gamingAccountIdSchema,
   gamingLookupQuerySchema,
+  listGamingAccountsQuerySchema,
   migratePayersToNewKeySchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
@@ -42,6 +43,7 @@ import {
   type CreateGamingProductDto,
   type GamingAccountIdDto,
   type GamingLookupQueryDto,
+  type ListGamingAccountsQueryDto,
   type MigratePayersToNewKeyDto,
   type RenewalsBoardQueryDto,
   type RenewGamingKeyDto,
@@ -115,8 +117,11 @@ export class PgsharpController {
 
   @Get('accounts')
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
-  async listAccounts() {
-    const accounts = await this.listGamingAccounts.execute();
+  async listAccounts(
+    @Query(new ZodValidationPipe(listGamingAccountsQuerySchema))
+    query: ListGamingAccountsQueryDto,
+  ) {
+    const accounts = await this.listGamingAccounts.execute(query);
     return accounts.map((account) =>
       GamingResponseMapper.toAccountResponse(account),
     );

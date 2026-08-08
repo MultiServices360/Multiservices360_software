@@ -68,6 +68,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         email: dto.email,
         password: encryptedPassword,
         maxDevices,
+        billingCycle: dto.billingCycle ?? 'MONTHLY',
         accountStartDate: dto.accountStartDate,
         accountEndDate: dto.accountEndDate,
         costPrice: dto.costPrice,
@@ -88,11 +89,19 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     return this.toDomain(row);
   }
 
-  async findAll(): Promise<GamingAccount[]> {
-    const rows = await this.db.gamingAccount.findMany({
-      include: { devices: true },
-      orderBy: { accountEndDate: 'asc' },
-    });
+  async findAll(filter?: {
+    billingCycle?: 'MONTHLY' | 'QUARTERLY';
+  }): Promise<GamingAccount[]> {
+    const rows = filter?.billingCycle
+      ? await this.db.gamingAccount.findMany({
+          where: { billingCycle: filter.billingCycle },
+          include: { devices: true },
+          orderBy: { accountEndDate: 'asc' },
+        })
+      : await this.db.gamingAccount.findMany({
+          include: { devices: true },
+          orderBy: { accountEndDate: 'asc' },
+        });
     return rows.map((row) => this.toDomain(row));
   }
 
@@ -342,6 +351,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             email,
             password: encryptedPassword,
             maxDevices,
+            billingCycle: dto.billingCycle ?? old.billingCycle,
             accountStartDate: dto.accountStartDate,
             accountEndDate: dto.accountEndDate,
             costPrice: dto.costPrice,
@@ -471,6 +481,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
   async listRenewalsBoard(
     status: RenewalsBoardStatus,
     expiringWithinDays: number,
+    billingCycle?: 'MONTHLY' | 'QUARTERLY',
   ): Promise<GamingAccount[]> {
     const now = new Date();
     const soon = new Date(now);
@@ -493,6 +504,10 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         isActive: true,
         accountEndDate: { gt: soon },
       };
+    }
+
+    if (billingCycle) {
+      where = { ...where, billingCycle };
     }
 
     const rows = await this.db.gamingAccount.findMany({
@@ -648,6 +663,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       email: row.email,
       password: row.password,
       maxDevices: row.maxDevices,
+      billingCycle: row.billingCycle,
       accountStartDate: row.accountStartDate,
       accountEndDate: row.accountEndDate,
       costPrice: Number(row.costPrice),

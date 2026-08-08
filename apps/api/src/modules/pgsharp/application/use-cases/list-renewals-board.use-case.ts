@@ -14,6 +14,7 @@ export class ListRenewalsBoardUseCase {
     return this.gamingAccountRepository.listRenewalsBoard(
       query.status,
       EXPIRING_SOON_DAYS,
+      query.billingCycle,
     );
   }
 }

@@ -31,6 +31,7 @@ export class GamingResponseMapper {
       groupLabel: account.groupLabel,
       email: account.email,
       maxDevices: account.maxDevices,
+      billingCycle: account.billingCycle,
       accountStartDate: account.accountStartDate,
       accountEndDate: account.accountEndDate,
       costPrice: account.costPrice,

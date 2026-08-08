@@ -75,7 +75,9 @@ export abstract class GamingAccountRepository {
     id: string,
   ): Promise<GamingAccount>;
 
-  abstract findAll(): Promise<GamingAccount[]>;
+  abstract findAll(filter?: {
+    billingCycle?: 'MONTHLY' | 'QUARTERLY';
+  }): Promise<GamingAccount[]>;
 
   abstract findById(id: string): Promise<GamingAccount | null>;
 
@@ -101,6 +103,7 @@ export abstract class GamingAccountRepository {
   abstract listRenewalsBoard(
     status: RenewalsBoardStatus,
     expiringWithinDays: number,
+    billingCycle?: 'MONTHLY' | 'QUARTERLY',
   ): Promise<GamingAccount[]>;
 
   abstract lookup(q: string): Promise<LookupResult | null>;
