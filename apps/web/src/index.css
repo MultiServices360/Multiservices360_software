@@ -5,6 +5,7 @@
   --color-brand-soft: var(--brand-soft);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-sidebar: var(--sidebar);
   --color-border: var(--border);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
@@ -18,10 +19,12 @@
   --brand: #eb0309;
   --brand-soft: #fde8e9;
   --surface: #ffffff;
-  --surface-2: #f4f4f4;
-  --border: #e0e0e0;
-  --fg: #1a1a1a;
-  --fg-muted: #757575;
+  --surface-2: #f7f2f2;
+  /* Warm off-white from Figma sidebar / dashboard */
+  --sidebar: #fcf5f5;
+  --border: #e8dede;
+  --fg: #2a1416;
+  --fg-muted: #6b5c5c;
 }
 
 .dark {
@@ -31,6 +34,7 @@
   --brand-soft: color-mix(in srgb, #eb0309 24%, #170304);
   --surface: #1c080a;
   --surface-2: #170304;
+  --sidebar: #1a0608;
   --border: #3a1215;
   --fg: #f8f4f4;
   --fg-muted: #c4a8aa;

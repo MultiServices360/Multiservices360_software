@@ -1,11 +1,12 @@
-import { FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { FormEvent, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { lookupGaming, type GamingAccount } from '../api/pgsharp-api';
 
 export function LookupPage() {
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [result, setResult] = useState<{
     matchedBy: string;
     claimId: string | null;
@@ -14,19 +15,30 @@ export function LookupPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function runLookup(query: string) {
     setLoading(true);
     setError(null);
     setResult(null);
     try {
-      const data = await lookupGaming(q);
+      const data = await lookupGaming(query);
       setResult(data);
     } catch (err) {
       setError(getErrorMessage(err, 'No se encontró el reclamo'));
     } finally {
       setLoading(false);
     }
+  }
+
+  useEffect(() => {
+    const initial = params.get('q')?.trim();
+    if (!initial) return;
+    void runLookup(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on mount / q param
+  }, [params]);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    await runLookup(q);
   }
 
   return (
