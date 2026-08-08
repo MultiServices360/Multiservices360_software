@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  GAMING_BILLING_CYCLES,
+  GamingBillingCycleList,
+} from "../../constants/gaming";
 import { whatsappSchema } from "../fields/whatsapp.schema";
 
 const pgsharpKeySchema = z
@@ -16,6 +20,10 @@ const keyCostFields = {
   }),
 };
 
+const billingCycleSchema = z
+  .enum(GamingBillingCycleList)
+  .default(GAMING_BILLING_CYCLES.MONTHLY);
+
 export const createGamingAccountSchema = z
   .object({
     pgsharpKey: pgsharpKeySchema,
@@ -23,6 +31,7 @@ export const createGamingAccountSchema = z
     accountId: z.string().trim().min(1).max(80).optional(),
     platform: z.string().trim().min(1).max(40).default("pgsharp"),
     groupLabel: z.string().trim().max(80).optional(),
+    billingCycle: billingCycleSchema,
     email: z
       .email({ error: "El correo de la cuenta no es válido" })
       .trim()
@@ -59,8 +68,13 @@ export const gamingAccountIdSchema = z.object({
   id: z.string().min(1),
 });
 
+export const listGamingAccountsQuerySchema = z.object({
+  billingCycle: z.enum(GamingBillingCycleList).optional(),
+});
+
 export const renewalsBoardQuerySchema = z.object({
   status: z.enum(["expiring", "expired", "active"]).default("expiring"),
+  billingCycle: z.enum(GamingBillingCycleList).optional(),
 });
 
 export const gamingLookupQuerySchema = z.object({
@@ -85,6 +99,7 @@ export const migratePayersToNewKeySchema = z
     email: z.email().trim().toLowerCase().optional(),
     password: z.string().min(1).max(200),
     maxDevices: z.number().int().min(1).max(20).default(3),
+    billingCycle: z.enum(GamingBillingCycleList).optional(),
     accountStartDate: z.coerce.date(),
     accountEndDate: z.coerce.date(),
     productId: z.uuid({ error: "productId inválido" }),
@@ -100,6 +115,9 @@ export const migratePayersToNewKeySchema = z
 export type CreateGamingAccountDto = z.infer<typeof createGamingAccountSchema>;
 export type AssignGamingSlotDto = z.infer<typeof assignGamingSlotSchema>;
 export type GamingAccountIdDto = z.infer<typeof gamingAccountIdSchema>;
+export type ListGamingAccountsQueryDto = z.infer<
+  typeof listGamingAccountsQuerySchema
+>;
 export type RenewalsBoardQueryDto = z.infer<typeof renewalsBoardQuerySchema>;
 export type GamingLookupQueryDto = z.infer<typeof gamingLookupQuerySchema>;
 export type RenewGamingKeyDto = z.infer<typeof renewGamingKeySchema>;
