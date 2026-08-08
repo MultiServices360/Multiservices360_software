@@ -6,7 +6,10 @@ import {
 } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
+import { getAppSettings } from '../../settings/api/settings-api';
+import { computeKeyCostBs } from '../../../shared/lib/key-cost';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { WhatsappPhoneInput } from '../../../shared/ui/whatsapp-phone-input';
 import {
   assignGamingSlot,
   createGamingProduct,
@@ -30,8 +33,9 @@ export function AccountDetailPage() {
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [customerName, setCustomerName] = useState('');
-  const [customerWhatsapp, setCustomerWhatsapp] = useState('+');
+  const [customerWhatsapp, setCustomerWhatsapp] = useState('');
   const [pricePaid, setPricePaid] = useState('22');
+  const [defaultSlotPrice, setDefaultSlotPrice] = useState(22);
   const [productId, setProductId] = useState('');
   const [saving, setSaving] = useState(false);
   const [migrateOpen, setMigrateOpen] = useState(false);
@@ -39,7 +43,10 @@ export function AccountDetailPage() {
   const [newPassword, setNewPassword] = useState('');
   const [newStart, setNewStart] = useState('');
   const [newEnd, setNewEnd] = useState('');
-  const [newCost, setNewCost] = useState('66');
+  const [newCostUsd, setNewCostUsd] = useState('5');
+  const [newRate, setNewRate] = useState('');
+  const [newCost, setNewCost] = useState('');
+  const [newCostManual, setNewCostManual] = useState(false);
 
   async function reload() {
     if (!id) return;
@@ -51,6 +58,45 @@ export function AccountDetailPage() {
     setProducts(prods);
     if (!productId && prods[0]) setProductId(prods[0].id);
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const settings = await getAppSettings();
+        if (cancelled) return;
+        setDefaultSlotPrice(settings.defaultSlotSalePriceBs);
+        setPricePaid(String(settings.defaultSlotSalePriceBs));
+        setNewCostUsd(String(settings.defaultKeyCostUsd));
+        setNewRate(String(settings.usdBolivianoRate));
+        if (settings.usdBolivianoRate > 0) {
+          setNewCost(
+            String(
+              computeKeyCostBs(
+                settings.defaultKeyCostUsd,
+                settings.usdBolivianoRate,
+              ),
+            ),
+          );
+        }
+      } catch {
+        // Prefill best-effort
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (newCostManual) return;
+    const usd = Number(newCostUsd);
+    const rate = Number(newRate);
+    if (!Number.isFinite(usd) || !Number.isFinite(rate) || usd <= 0 || rate <= 0) {
+      return;
+    }
+    setNewCost(String(computeKeyCostBs(usd, rate)));
+  }, [newCostUsd, newRate, newCostManual]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,8 +137,8 @@ export function AccountDetailPage() {
     const created = await createGamingProduct({
       name: 'PGSharp slot',
       platform: 'pgsharp',
-      costPrice: account?.costPrice ?? 22,
-      salePrice: Number(pricePaid) || 22,
+      costPrice: account?.costPrice ?? defaultSlotPrice,
+      salePrice: Number(pricePaid) || defaultSlotPrice,
     });
     setProducts([created]);
     setProductId(created.id);
@@ -116,8 +162,8 @@ export function AccountDetailPage() {
       setAccount(result.account);
       setDeviceId(null);
       setCustomerName('');
-      setCustomerWhatsapp('+');
-      setPricePaid('22');
+      setCustomerWhatsapp('');
+      setPricePaid(String(defaultSlotPrice));
       setMessage(`Slot asignado. Claim ${result.claimId}`);
       setWaCopy(
         buildPgsharpWhatsAppTemplate({
@@ -167,6 +213,8 @@ export function AccountDetailPage() {
         password: newPassword,
         accountStartDate: new Date(newStart),
         accountEndDate: new Date(newEnd),
+        costUsd: Number(newCostUsd),
+        exchangeRateBs: Number(newRate),
         costPrice: Number(newCost),
         productId: resolvedProductId,
         maxDevices: 3,
@@ -221,30 +269,42 @@ export function AccountDetailPage() {
       ) : null}
 
       {account.margin ? (
-        <div className="grid gap-3 sm:grid-cols-4 rounded border border-slate-200 bg-white p-4 text-sm">
-          <div>
-            <p className="text-xs uppercase text-slate-500">Costo</p>
-            <p className="font-semibold tabular-nums">
-              {account.margin.costPrice} Bs
+        <div className="space-y-2 rounded border border-slate-200 bg-white p-4 text-sm">
+          {account.costUsd != null && account.exchangeRateBs != null ? (
+            <p className="text-slate-600">
+              Comprada a ${account.costUsd} · tasa {account.exchangeRateBs} · ={' '}
+              {account.costPrice} Bs
             </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Cobrado</p>
-            <p className="font-semibold tabular-nums">
-              {account.margin.revenue} Bs
+          ) : (
+            <p className="text-slate-600">
+              Costo histórico: {account.costPrice} Bs (sin snapshot USD/tasa)
             </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Ganancia</p>
-            <p className="font-semibold tabular-nums">
-              {account.margin.profit} Bs
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Estado</p>
-            <p className="font-semibold">
-              {account.margin.underfunded ? 'Bajo costo' : 'OK'}
-            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <p className="text-xs uppercase text-slate-500">Costo</p>
+              <p className="font-semibold tabular-nums">
+                {account.margin.costPrice} Bs
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-slate-500">Cobrado</p>
+              <p className="font-semibold tabular-nums">
+                {account.margin.revenue} Bs
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-slate-500">Ganancia</p>
+              <p className="font-semibold tabular-nums">
+                {account.margin.profit} Bs
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase text-slate-500">Estado</p>
+              <p className="font-semibold">
+                {account.margin.underfunded ? 'Bajo costo' : 'OK'}
+              </p>
+            </div>
           </div>
         </div>
       ) : null}
@@ -353,17 +413,20 @@ export function AccountDetailPage() {
               className="w-full rounded border border-slate-300 px-3 py-2"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Juan"
               required
             />
           </label>
           <label className="block space-y-1 text-sm">
             <span className="font-medium">WhatsApp</span>
-            <input
-              className="w-full rounded border border-slate-300 px-3 py-2"
+            <WhatsappPhoneInput
               value={customerWhatsapp}
-              onChange={(e) => setCustomerWhatsapp(e.target.value)}
-              required
+              onChange={setCustomerWhatsapp}
             />
+            <span className="text-xs text-slate-500">
+              Elegí el país (bandera) y anotá solo el número. Se guarda como
+              +591…
+            </span>
           </label>
           <label className="block space-y-1 text-sm">
             <span className="font-medium">Precio cobrado (Bs)</span>
@@ -459,16 +522,53 @@ export function AccountDetailPage() {
               required
             />
           </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Costo KEY (Bs)</span>
-            <input
-              type="number"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newCost}
-              onChange={(e) => setNewCost(e.target.value)}
-              required
-            />
-          </label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">Costo USD</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="w-full rounded border border-slate-300 px-3 py-2"
+                value={newCostUsd}
+                onChange={(e) => {
+                  setNewCostManual(false);
+                  setNewCostUsd(e.target.value);
+                }}
+                required
+              />
+            </label>
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">Tasa Bs/USD</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="w-full rounded border border-slate-300 px-3 py-2"
+                value={newRate}
+                onChange={(e) => {
+                  setNewCostManual(false);
+                  setNewRate(e.target.value);
+                }}
+                required
+              />
+            </label>
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">Costo Bs</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                className="w-full rounded border border-slate-300 px-3 py-2"
+                value={newCost}
+                onChange={(e) => {
+                  setNewCostManual(true);
+                  setNewCost(e.target.value);
+                }}
+                required
+              />
+            </label>
+          </div>
           <div className="flex gap-2">
             <button
               type="submit"

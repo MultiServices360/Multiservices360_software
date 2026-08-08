@@ -4,6 +4,7 @@ import { USER_ROLES } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { WhatsappPhoneInput } from '../../../shared/ui/whatsapp-phone-input';
 import {
   createStaff,
   deactivateStaff,
@@ -155,17 +156,19 @@ export function StaffPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+            Staff
+          </h1>
+          <p className="mt-1 text-sm text-fg-muted">
             Crear, editar, desactivar y pedir reset de contraseña.
           </p>
         </div>
         <button
           type="button"
           onClick={startCreate}
-          className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+          className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white"
         >
-          Nuevo staff
+          + Nuevo miembro
         </button>
       </div>
 
@@ -256,7 +259,6 @@ export function StaffPage() {
               [
                 ['username', 'Usuario'],
                 ['email', 'Correo'],
-                ['whatsapp', 'WhatsApp'],
                 ['name', 'Nombre'],
                 ['lastName', 'Apellido'],
                 ['country', 'País'],
@@ -273,6 +275,20 @@ export function StaffPage() {
                 />
               </label>
             ))}
+
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-slate-700">WhatsApp</span>
+              <WhatsappPhoneInput
+                value={form.whatsapp}
+                onChange={(whatsapp) =>
+                  setForm((prev) => ({ ...prev, whatsapp }))
+                }
+              />
+              <span className="text-xs text-slate-500">
+                Elegí el país y anotá solo el número. Se guarda en formato
+                internacional.
+              </span>
+            </label>
 
             <label className="block space-y-1 text-sm">
               <span className="font-medium text-slate-700">Rol</span>

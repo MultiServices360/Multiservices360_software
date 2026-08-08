@@ -47,6 +47,8 @@ export type GamingAccount = {
   accountStartDate: string;
   accountEndDate: string;
   costPrice: number;
+  costUsd: number | null;
+  exchangeRateBs: number | null;
   notes: string | null;
   isActive: boolean;
   availableSlots: number;

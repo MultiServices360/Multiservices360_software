@@ -2,8 +2,35 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { addCalendarMonth } from '@ms360/shared';
 
+import { getAppSettings } from '../../settings/api/settings-api';
+import { computeKeyCostBs } from '../../../shared/lib/key-cost';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { createGamingAccount } from '../api/pgsharp-api';
+
+/** Parse `YYYY-MM-DD` as UTC noon (avoids local TZ shifting the calendar day). */
+function parseDateInput(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function formatDateInput(date: Date): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 export function CreateAccountPage() {
   const navigate = useNavigate();
@@ -12,7 +39,12 @@ export function CreateAccountPage() {
   const [password, setPassword] = useState('');
   const [groupLabel, setGroupLabel] = useState('');
   const [maxDevices, setMaxDevices] = useState('3');
-  const [costPrice, setCostPrice] = useState('66');
+  const [costUsd, setCostUsd] = useState('5');
+  const [exchangeRateBs, setExchangeRateBs] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+  const [costBsManual, setCostBsManual] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [missingRate, setMissingRate] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -20,10 +52,50 @@ export function CreateAccountPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const settings = await getAppSettings();
+        if (cancelled) return;
+        setCostUsd(String(settings.defaultKeyCostUsd));
+        const rate = settings.usdBolivianoRate;
+        setMissingRate(!(rate > 0));
+        setExchangeRateBs(rate > 0 ? String(rate) : '');
+        if (rate > 0) {
+          setCostPrice(
+            String(computeKeyCostBs(settings.defaultKeyCostUsd, rate)),
+          );
+        }
+        setSettingsReady(true);
+      } catch {
+        setSettingsReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (costBsManual) return;
+    const usd = Number(costUsd);
+    const rate = Number(exchangeRateBs);
+    if (!Number.isFinite(usd) || !Number.isFinite(rate) || usd <= 0 || rate <= 0) {
+      return;
+    }
+    setCostPrice(String(computeKeyCostBs(usd, rate)));
+  }, [costUsd, exchangeRateBs, costBsManual]);
+
+  // When Inicio changes, suggest Fin = +1 calendar month (editable).
+  useEffect(() => {
     if (!startDate) return;
-    const start = new Date(startDate);
-    if (Number.isNaN(start.getTime())) return;
-    setEndDate(addCalendarMonth(start).toISOString().slice(0, 10));
+    try {
+      const start = parseDateInput(startDate);
+      if (!start) return;
+      setEndDate(formatDateInput(addCalendarMonth(start)));
+    } catch {
+      // Never white-screen the page if date math fails.
+    }
   }, [startDate]);
 
   async function onSubmit(event: FormEvent) {
@@ -31,15 +103,24 @@ export function CreateAccountPage() {
     setSaving(true);
     setError(null);
     try {
+      const accountStartDate = parseDateInput(startDate);
+      const accountEndDate = parseDateInput(endDate);
+      if (!accountStartDate || !accountEndDate) {
+        setError('Revisá las fechas de inicio y fin');
+        return;
+      }
+
       const account = await createGamingAccount({
         pgsharpKey,
         email,
         password,
         groupLabel: groupLabel || undefined,
         maxDevices: Number(maxDevices),
+        costUsd: Number(costUsd),
+        exchangeRateBs: Number(exchangeRateBs),
         costPrice: Number(costPrice),
-        accountStartDate: new Date(startDate),
-        accountEndDate: new Date(endDate),
+        accountStartDate,
+        accountEndDate,
         notes: notes || undefined,
         platform: 'pgsharp',
       });
@@ -61,7 +142,8 @@ export function CreateAccountPage() {
           Nueva KEY PGSharp
         </h1>
         <p className="text-sm text-slate-600">
-          La KEY es la identidad. Costo típico ~66 Bs · 3 slots.
+          Los defaults vienen de Configuración; al crear se congelan en esta KEY
+          (si mañana cambia la tasa, esta KEY no se mueve).
         </p>
       </div>
 
@@ -76,7 +158,6 @@ export function CreateAccountPage() {
             ['password', 'Password Gmail', password, setPassword, 'password'],
             ['groupLabel', 'Grupo (opcional)', groupLabel, setGroupLabel, 'text'],
             ['maxDevices', 'Máx. dispositivos', maxDevices, setMaxDevices, 'number'],
-            ['costPrice', 'Costo KEY (Bs)', costPrice, setCostPrice, 'number'],
             ['startDate', 'Inicio', startDate, setStartDate, 'date'],
             ['endDate', 'Fin (+1 mes sugerido)', endDate, setEndDate, 'date'],
           ] as const
@@ -92,6 +173,79 @@ export function CreateAccountPage() {
             />
           </label>
         ))}
+
+        <div className="space-y-2 rounded border border-slate-100 bg-slate-50 p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm font-medium text-slate-800">
+              Costo de esta KEY (snapshot)
+            </p>
+            <Link
+              to="/app/settings/costos"
+              className="text-xs text-slate-600 underline"
+            >
+              Editar defaults globales
+            </Link>
+          </div>
+          <p className="text-xs text-slate-500">
+            No es un error: Configuración solo rellena. Acá podés ajustar si esta
+            KEY salió distinta (ej. promo). El margen usa el Costo Bs congelado.
+          </p>
+          {settingsReady && missingRate ? (
+            <p className="text-xs text-amber-800">
+              Todavía no hay tasa del día en Configuración. Cargala ahí o
+              escribila acá antes de crear.
+            </p>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-slate-700">Costo USD</span>
+              <input
+                className="w-full rounded border border-slate-300 bg-white px-3 py-2"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={costUsd}
+                onChange={(e) => {
+                  setCostBsManual(false);
+                  setCostUsd(e.target.value);
+                }}
+                required
+              />
+            </label>
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-slate-700">Tasa Bs/USD</span>
+              <input
+                className="w-full rounded border border-slate-300 bg-white px-3 py-2"
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={exchangeRateBs}
+                onChange={(e) => {
+                  setCostBsManual(false);
+                  setExchangeRateBs(e.target.value);
+                  setMissingRate(false);
+                }}
+                placeholder="ej. 11.86"
+                required
+              />
+            </label>
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-slate-700">Costo Bs</span>
+              <input
+                className="w-full rounded border border-slate-300 bg-white px-3 py-2"
+                type="number"
+                step="0.01"
+                min="0"
+                value={costPrice}
+                onChange={(e) => {
+                  setCostBsManual(true);
+                  setCostPrice(e.target.value);
+                }}
+                required
+              />
+            </label>
+          </div>
+        </div>
 
         <label className="block space-y-1 text-sm">
           <span className="font-medium text-slate-700">Notas</span>
