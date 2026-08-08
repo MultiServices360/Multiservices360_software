@@ -3,7 +3,11 @@ import type { Prisma } from '@ms360/database';
 
 import { PostgresqlService } from '../../../../core/database';
 import { Staff } from '../../domain/entities/staff.entity';
-import { StaffRepository } from '../../domain/repositories/staff.repository';
+import {
+  StaffRepository,
+  type StaffPageQuery,
+  type StaffPageResult,
+} from '../../domain/repositories/staff.repository';
 import { StaffNotFoundError } from '../../domain/errors/staff.errors';
 
 type PrismaUser = Prisma.UserGetPayload<object>;
@@ -39,6 +43,25 @@ export class PrismaStaffRepository extends StaffRepository {
       orderBy: { createdAt: 'desc' },
     });
     return rows.map((row) => this.toDomain(row));
+  }
+
+  async findPage(query: StaffPageQuery): Promise<StaffPageResult> {
+    const where = this.buildListWhere(query);
+
+    const [rows, total] = await Promise.all([
+      this.db.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: query.skip,
+        take: query.take,
+      }),
+      this.db.user.count({ where }),
+    ]);
+
+    return {
+      items: rows.map((row) => this.toDomain(row)),
+      total,
+    };
   }
 
   async save(staff: Staff): Promise<void> {
@@ -93,6 +116,34 @@ export class PrismaStaffRepository extends StaffRepository {
 
     staff.deactivate();
     await this.update(staff);
+  }
+
+  private buildListWhere(query: StaffPageQuery): Prisma.UserWhereInput {
+    const parts: Prisma.UserWhereInput[] = [];
+
+    if (query.status === 'active') {
+      parts.push({ isActive: true });
+    } else if (query.status === 'inactive') {
+      parts.push({ isActive: false });
+    } else if (query.status === 'mail_pending') {
+      parts.push({ isEmailVerified: false });
+    }
+
+    const q = query.q.trim();
+    if (q) {
+      parts.push({
+        OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { lastName: { contains: q, mode: 'insensitive' } },
+          { username: { contains: q, mode: 'insensitive' } },
+          { email: { contains: q, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    if (parts.length === 0) return {};
+    if (parts.length === 1) return parts[0]!;
+    return { AND: parts };
   }
 
   private toDomain(row: PrismaUser): Staff {
