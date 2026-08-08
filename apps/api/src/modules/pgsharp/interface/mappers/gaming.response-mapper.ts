@@ -34,6 +34,8 @@ export class GamingResponseMapper {
       accountStartDate: account.accountStartDate,
       accountEndDate: account.accountEndDate,
       costPrice: account.costPrice,
+      costUsd: account.costUsd,
+      exchangeRateBs: account.exchangeRateBs,
       notes: account.notes,
       isActive: account.isActive,
       availableSlots,

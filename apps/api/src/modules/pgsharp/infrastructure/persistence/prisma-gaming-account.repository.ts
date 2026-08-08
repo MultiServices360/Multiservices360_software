@@ -71,6 +71,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         accountStartDate: dto.accountStartDate,
         accountEndDate: dto.accountEndDate,
         costPrice: dto.costPrice,
+        costUsd: dto.costUsd ?? null,
+        exchangeRateBs: dto.exchangeRateBs ?? null,
         notes: dto.notes ?? null,
         devices: {
           create: Array.from({ length: maxDevices }, (_, index) => ({
@@ -343,6 +345,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             accountStartDate: dto.accountStartDate,
             accountEndDate: dto.accountEndDate,
             costPrice: dto.costPrice,
+            costUsd: dto.costUsd ?? null,
+            exchangeRateBs: dto.exchangeRateBs ?? null,
             notes: dto.notes ?? null,
             devices: {
               create: Array.from({ length: maxDevices }, (_, index) => ({
@@ -647,6 +651,9 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       accountStartDate: row.accountStartDate,
       accountEndDate: row.accountEndDate,
       costPrice: Number(row.costPrice),
+      costUsd: row.costUsd == null ? null : Number(row.costUsd),
+      exchangeRateBs:
+        row.exchangeRateBs == null ? null : Number(row.exchangeRateBs),
       notes: row.notes,
       isActive: row.isActive,
       createdAt: row.createdAt,

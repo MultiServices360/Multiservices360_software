@@ -7,6 +7,15 @@ const pgsharpKeySchema = z
   .min(1)
   .max(500);
 
+/** Historical KEY cost snapshot (Bs required; USD + rate optional). */
+const keyCostFields = {
+  costUsd: z.number().positive().optional(),
+  exchangeRateBs: z.number().positive().optional(),
+  costPrice: z.number().nonnegative({
+    error: "Indicá el costo de la KEY en Bs",
+  }),
+};
+
 export const createGamingAccountSchema = z
   .object({
     pgsharpKey: pgsharpKeySchema,
@@ -25,8 +34,8 @@ export const createGamingAccountSchema = z
     maxDevices: z.number().int().min(1).max(20).default(3),
     accountStartDate: z.coerce.date(),
     accountEndDate: z.coerce.date(),
-    costPrice: z.number().nonnegative().default(66),
     notes: z.string().max(1000).optional(),
+    ...keyCostFields,
   })
   .refine((data) => data.accountEndDate > data.accountStartDate, {
     message: "La fecha de fin debe ser posterior a la de inicio",
@@ -78,10 +87,10 @@ export const migratePayersToNewKeySchema = z
     maxDevices: z.number().int().min(1).max(20).default(3),
     accountStartDate: z.coerce.date(),
     accountEndDate: z.coerce.date(),
-    costPrice: z.number().nonnegative().default(66),
     productId: z.uuid({ error: "productId inválido" }),
     notes: z.string().max(1000).optional(),
     groupLabel: z.string().trim().max(80).optional(),
+    ...keyCostFields,
   })
   .refine((data) => data.accountEndDate > data.accountStartDate, {
     message: "La fecha de fin debe ser posterior a la de inicio",

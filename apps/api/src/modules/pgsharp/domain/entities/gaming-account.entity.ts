@@ -25,6 +25,8 @@ export interface GamingAccountProps {
   accountStartDate: Date;
   accountEndDate: Date;
   costPrice: number;
+  costUsd: number | null;
+  exchangeRateBs: number | null;
   notes: string | null;
   isActive: boolean;
   createdAt: Date;
@@ -81,6 +83,14 @@ export class GamingAccount {
 
   get costPrice(): number {
     return this.props.costPrice;
+  }
+
+  get costUsd(): number | null {
+    return this.props.costUsd;
+  }
+
+  get exchangeRateBs(): number | null {
+    return this.props.exchangeRateBs;
   }
 
   get notes(): string | null {
