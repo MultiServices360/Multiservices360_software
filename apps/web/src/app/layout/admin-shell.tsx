@@ -351,7 +351,7 @@ function UserFooter({
   if (collapsed) {
     return (
       <div className="border-t border-border p-2">
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-1.5">
           <div
             className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-display text-sm font-bold text-white"
             title={`${name} · ${roleLabel(role)}`}
@@ -362,7 +362,7 @@ function UserFooter({
           <button
             type="button"
             onClick={onLogout}
-            className="rounded-md p-1.5 text-fg-muted transition hover:bg-brand-soft hover:text-brand"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted transition hover:bg-brand-soft hover:text-brand"
             aria-label="Cerrar sesión"
             title="Salir"
           >
@@ -522,8 +522,10 @@ export function AdminShell() {
             onResendVerification={() => void onResendVerification()}
           />
         </div>
-        <main className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-8">
-          <Outlet />
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-4 sm:px-6 sm:py-5 lg:px-8">
+          <div className="mx-auto w-full min-w-0 max-w-full">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

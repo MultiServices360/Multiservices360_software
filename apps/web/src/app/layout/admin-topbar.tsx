@@ -138,12 +138,16 @@ export function AdminTopBar({
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (window.matchMedia('(max-width: 1023px)').matches) {
+          navigate('/app/pgsharp/buscar');
+          return;
+        }
         document.getElementById(searchId)?.focus();
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [searchId]);
+  }, [searchId, navigate]);
 
   useEffect(() => {
     if (!notifyOpen && !userOpen) return;
@@ -171,39 +175,50 @@ export function AdminTopBar({
   }
 
   const iconBtn =
-    'relative flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-fg-muted shadow-sm transition hover:border-brand/30 hover:text-brand';
+    'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-fg-muted shadow-sm transition hover:border-brand/30 hover:text-brand sm:h-10 sm:w-10';
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 lg:px-8">
-      <nav aria-label="Breadcrumb" className="text-[13px] text-fg-muted">
-        <ol className="flex items-center gap-1.5">
-          <li>
+    <div className="flex min-w-0 max-w-full items-center gap-1.5 px-2.5 pt-4 sm:gap-2.5 sm:px-6 sm:pt-5 lg:gap-3 lg:px-8">
+      <nav
+        aria-label="Breadcrumb"
+        className="min-w-0 flex-1 truncate text-[12px] text-fg-muted sm:text-[13px]"
+      >
+        <ol className="flex min-w-0 items-center gap-1.5">
+          <li className="hidden min-[420px]:block">
             <Link to="/app" className="font-medium text-fg/80 hover:text-brand">
               MS360 Admin
             </Link>
           </li>
-          <li aria-hidden className="text-fg-muted/70">
+          <li aria-hidden className="hidden text-fg-muted/70 min-[420px]:block">
             /
           </li>
-          <li className="font-medium text-fg">{page}</li>
+          <li className="truncate font-medium text-fg">{page}</li>
         </ol>
       </nav>
 
-      <div className="flex items-center gap-2.5">
-        <form onSubmit={onSearchSubmit} className="relative">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <form onSubmit={onSearchSubmit} className="relative hidden lg:block">
           <IconSearch className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-muted" />
           <input
             id={searchId}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar"
-            className="h-10 w-[180px] rounded-full border border-border bg-surface pr-14 pl-9 text-sm text-fg shadow-sm outline-none transition placeholder:text-fg-muted focus:border-brand/40 focus:ring-2 focus:ring-brand/15 sm:w-[220px]"
+            className="h-10 w-[160px] rounded-full border border-border bg-surface pr-14 pl-9 text-sm text-fg shadow-sm outline-none transition placeholder:text-fg-muted focus:border-brand/40 focus:ring-2 focus:ring-brand/15 xl:w-[220px]"
           />
           <kbd className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-border bg-sidebar px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
             ⌘K
           </kbd>
         </form>
 
+        <button
+          type="button"
+          onClick={() => navigate('/app/pgsharp/buscar')}
+          className={`${iconBtn} lg:hidden`}
+          aria-label="Buscar"
+        >
+          <IconSearch className="h-4 w-4" />
+        </button>
         <div className="relative" ref={notifyRef}>
           <button
             type="button"
@@ -281,21 +296,19 @@ export function AdminTopBar({
           )}
         </button>
 
-        <div className="relative" ref={userRef}>
+        <div className="relative shrink-0" ref={userRef}>
           <button
             type="button"
             onClick={() => {
               setUserOpen((v) => !v);
               setNotifyOpen(false);
             }}
-            className={iconBtn}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-[12px] font-bold text-white shadow-sm ring-2 ring-surface transition hover:brightness-110 sm:h-10 sm:w-10 sm:text-[13px]"
             aria-label="Menú de usuario"
             aria-expanded={userOpen}
             aria-haspopup="menu"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
-              {initial}
-            </span>
+            {initial}
           </button>
 
           {userOpen ? (
