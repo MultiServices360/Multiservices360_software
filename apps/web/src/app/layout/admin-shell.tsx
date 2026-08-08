@@ -1,21 +1,123 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { logoutStaff, resendVerification } from '../../features/auth/api/auth-api';
 import { useAuthSocket } from '../../features/auth/hooks/use-auth-socket';
 import { useAuthStore } from '../../features/auth/store/auth-store';
+import { useThemeStore } from '../../shared/lib/theme-store';
+import { Button } from '../../shared/ui/button';
+import logoUrl from '../../assets/brand/ms360_logo.png';
 
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  [
-    'block rounded px-3 py-2 text-sm',
+function navClass({ isActive }: { isActive: boolean }) {
+  return [
+    'block rounded-r-lg border-l-[3px] px-3 py-2.5 text-sm transition',
     isActive
-      ? 'bg-slate-900 text-white'
-      : 'text-slate-700 hover:bg-slate-200',
+      ? 'border-brand bg-brand-soft font-semibold text-fg'
+      : 'border-transparent font-medium text-fg-muted hover:bg-brand-soft/70 hover:text-fg',
   ].join(' ');
+}
+
+function isPgsharpSection(pathname: string): boolean {
+  if (!pathname.startsWith('/app/pgsharp')) return false;
+  if (pathname.startsWith('/app/pgsharp/renovaciones')) return false;
+  if (pathname.startsWith('/app/pgsharp/buscar')) return false;
+  return true;
+}
+
+function BrandMark() {
+  return (
+    <Link to="/app" className="flex items-center gap-3">
+      <span className="relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full bg-black shadow-sm ring-1 ring-black/10">
+        <img
+          src={logoUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full scale-[1.08] object-cover"
+        />
+      </span>
+      <div className="min-w-0 leading-tight">
+        <p className="truncate font-display text-[15px] font-semibold tracking-wide text-fg">
+          MultiServices360
+        </p>
+        <p className="text-[11px] text-fg-muted">Admin Panel</p>
+      </div>
+    </Link>
+  );
+}
+
+function SidebarNav({ isAdmin }: { isAdmin: boolean }) {
+  const location = useLocation();
+
+  return (
+    <nav className="flex flex-1 flex-col gap-0.5 px-2 py-3" aria-label="Principal">
+      <NavLink to="/app" end className={navClass}>
+        Dashboard
+      </NavLink>
+      {isAdmin ? (
+        <NavLink to="/app/staff" className={navClass}>
+          Staff
+        </NavLink>
+      ) : null}
+      <NavLink
+        to="/app/pgsharp"
+        className={() =>
+          navClass({ isActive: isPgsharpSection(location.pathname) })
+        }
+      >
+        PGSharp
+      </NavLink>
+      <NavLink to="/app/pgsharp/renovaciones" className={navClass}>
+        Renovaciones
+      </NavLink>
+      <NavLink to="/app/settings" className={navClass}>
+        Configuración
+      </NavLink>
+    </nav>
+  );
+}
+
+function UserFooter({
+  name,
+  role,
+  onLogout,
+}: {
+  name: string;
+  role: string;
+  onLogout: () => void;
+}) {
+  const initial = name.trim().charAt(0).toUpperCase() || '?';
+
+  return (
+    <div className="border-t border-border p-3">
+      <div className="flex items-center gap-2.5 rounded-lg bg-surface-2 px-2.5 py-2">
+        <div
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand font-display text-sm font-bold text-white"
+          aria-hidden
+        >
+          {initial}
+        </div>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-sm font-semibold text-fg">{name}</p>
+          <p className="truncate text-[11px] uppercase tracking-wide text-fg-muted">
+            {role}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          className="!rounded-md !px-2.5 !py-1 text-xs"
+          onClick={onLogout}
+        >
+          Salir
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export function AdminShell() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
   useAuthSocket(Boolean(user));
 
@@ -30,7 +132,7 @@ export function AdminShell() {
     try {
       await resendVerification({ email: user.email });
     } catch {
-      // silent — user can retry from home banner
+      // silent
     }
   }
 
@@ -40,64 +142,54 @@ export function AdminShell() {
   const isAdmin = user.role === 'ADMIN';
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-slate-900">
-      <aside className="flex w-56 flex-col border-r border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-4 py-5">
-          <Link to="/app" className="text-sm font-semibold tracking-tight">
-            Multiservices360
-          </Link>
-          <p className="mt-1 text-xs text-slate-500">Panel operativo</p>
+    <div className="flex min-h-screen bg-surface-2 text-fg">
+      <aside className="flex w-[232px] shrink-0 flex-col border-r border-border bg-surface">
+        <div className="px-4 py-5">
+          <BrandMark />
         </div>
-        <nav className="flex flex-1 flex-col gap-1 p-3">
-          <NavLink to="/app" end className={navClass}>
-            Inicio
-          </NavLink>
-          {isAdmin ? (
-            <NavLink to="/app/staff" className={navClass}>
-              Staff
-            </NavLink>
-          ) : null}
-          <NavLink to="/app/pgsharp" className={navClass}>
-            PGSharp
-          </NavLink>
-          <NavLink to="/app/pgsharp/renovaciones" className={navClass}>
-            Renovaciones
-          </NavLink>
-        </nav>
+        <SidebarNav isAdmin={isAdmin} />
+        <UserFooter
+          name={user.name}
+          role={user.role}
+          onLogout={() => void logout()}
+        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">
+        <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-surface px-6">
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-sm font-semibold text-fg">
               {user.name} · {user.username}
             </p>
-            <p className="text-xs text-slate-500">{user.role}</p>
+            <p className="text-[11px] uppercase tracking-wide text-fg-muted">
+              {user.role}
+            </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {pending ? (
               <button
                 type="button"
                 title="Verificación de correo pendiente"
                 onClick={() => void onResendVerification()}
-                className="rounded border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
+                className="rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-1.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"
               >
                 Mensaje pendiente
               </button>
             ) : null}
+            <Button
+              variant="outlineBrand"
+              className="!rounded-full !px-4 !py-1.5"
+              onClick={toggleTheme}
+              aria-pressed={theme === 'dark'}
+            >
+              {theme === 'dark' ? 'Claro' : 'Oscuro'}
+            </Button>
             <Link
-              className="text-sm text-slate-600 underline"
+              className="text-sm text-fg-muted hover:text-fg"
               to="/change-password"
             >
               Cambiar contraseña
             </Link>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white"
-            >
-              Salir
-            </button>
           </div>
         </header>
 

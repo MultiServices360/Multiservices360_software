@@ -41,30 +41,32 @@ export function AccountsListPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">PGSharp</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="font-display text-[28px] font-semibold leading-none tracking-tight text-fg">
+            PGSharp
+          </h1>
+          <p className="mt-1.5 text-sm text-fg-muted">
             Cuentas, keys y slots disponibles.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/app/pgsharp/renovaciones"
-            className="rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-brand-soft"
           >
             Renovaciones
           </Link>
           <Link
             to="/app/pgsharp/buscar"
-            className="rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-surface-2"
           >
             Buscar
           </Link>
           <Link
             to="/app/pgsharp/nueva"
-            className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:brightness-110"
           >
             Nueva KEY
           </Link>
@@ -78,79 +80,100 @@ export function AccountsListPage() {
               ['Slots libres', metrics.availableSlots],
               ['Slots ocupados', metrics.occupiedSlots],
               ['Cuentas activas', metrics.activeAccounts],
-              ['Por vencer (7d)', metrics.accountsExpiringSoon],
+              ['Por vencer (4d)', metrics.accountsExpiringSoon],
             ] as const
           ).map(([label, value]) => (
             <div
               key={label}
-              className="rounded border border-slate-200 bg-white p-4"
+              className="rounded-xl border border-border bg-surface px-4 py-3.5"
             >
-              <p className="text-xs uppercase tracking-wide text-slate-500">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
                 {label}
               </p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+              <p className="mt-1.5 font-display text-[28px] font-semibold leading-none tabular-nums text-fg">
+                {value}
+              </p>
             </div>
           ))}
         </div>
       ) : null}
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-brand">{error}</p> : null}
 
-      <section className="overflow-hidden rounded border border-slate-200 bg-white">
+      <section className="overflow-hidden rounded-xl border border-border bg-surface">
         {loading ? (
-          <p className="p-4 text-sm text-slate-600">Cargando…</p>
+          <p className="p-4 text-sm text-fg-muted">Cargando…</p>
         ) : accounts.length === 0 ? (
-          <p className="p-4 text-sm text-slate-600">
+          <p className="p-4 text-sm text-fg-muted">
             No hay cuentas todavía.{' '}
-            <Link className="underline" to="/app/pgsharp/nueva">
+            <Link className="font-medium text-brand underline" to="/app/pgsharp/nueva">
               Crear la primera
             </Link>
           </p>
         ) : (
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-3 py-2 font-medium">KEY</th>
-                <th className="px-3 py-2 font-medium">Email</th>
-                <th className="px-3 py-2 font-medium">Vence</th>
-                <th className="px-3 py-2 font-medium">Slots libres</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.map((account) => (
-                <tr
-                  key={account.id}
-                  className="border-b border-slate-100 last:border-0"
-                >
-                  <td className="px-3 py-2">
-                    <Link
-                      className="font-mono text-xs font-medium underline"
-                      to={`/app/pgsharp/${account.id}`}
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  {(
+                    [
+                      'KEY',
+                      'EMAIL',
+                      'VENCE',
+                      'SLOTS LIBRES',
+                    ] as const
+                  ).map((heading) => (
+                    <th
+                      key={heading}
+                      className="px-4 py-3 text-[11px] font-medium uppercase tracking-wider text-fg-muted"
                     >
-                      {account.pgsharpKey}
-                    </Link>
-                    {account.hasEmptySlots ? (
-                      <div className="text-xs text-amber-700">
-                        Slot pendiente
-                      </div>
-                    ) : null}
-                    {account.groupLabel ? (
-                      <div className="text-xs text-slate-500">
-                        {account.groupLabel}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-2">{account.email}</td>
-                  <td className="px-3 py-2">
-                    {new Date(account.accountEndDate).toLocaleDateString()}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
-                    {account.availableSlots}/{account.maxDevices}
-                  </td>
+                      {heading}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {accounts.map((account) => (
+                  <tr
+                    key={account.id}
+                    className="border-b border-border last:border-0"
+                  >
+                    <td className="px-4 py-3 align-top">
+                      <Link
+                        className="font-mono text-xs font-medium text-fg underline decoration-fg/30 underline-offset-2 hover:text-brand"
+                        to={`/app/pgsharp/${account.id}`}
+                      >
+                        {account.pgsharpKey}
+                      </Link>
+                      {account.hasEmptySlots ? (
+                        <div className="mt-1 space-y-0.5">
+                          <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                            Slot pendiente
+                          </div>
+                          <div className="text-xs tabular-nums text-fg-muted">
+                            {account.availableSlots}
+                          </div>
+                        </div>
+                      ) : account.groupLabel ? (
+                        <div className="mt-1 text-xs text-fg-muted">
+                          {account.groupLabel}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 align-top text-fg">
+                      {account.email}
+                    </td>
+                    <td className="px-4 py-3 align-top tabular-nums text-fg">
+                      {new Date(account.accountEndDate).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 align-top tabular-nums text-fg">
+                      {account.availableSlots}/{account.maxDevices}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

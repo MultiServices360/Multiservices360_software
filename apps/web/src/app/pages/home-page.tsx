@@ -47,18 +47,25 @@ export function HomePage() {
   if (!user) return null;
 
   const pending = !user.isEmailVerified;
+  const today = new Date().toLocaleDateString('es-BO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Inicio</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Bienvenido, {user.name}. Operá desde el menú lateral.
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+          Panel de Control
+        </h1>
+        <p className="mt-1 text-sm text-fg-muted">
+          Resumen general — {today}. Bienvenido, {user.name}.
         </p>
       </div>
 
       {pending ? (
-        <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div className="rounded-lg border border-amber-400/50 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
           Tu correo todavía no está verificado. Revisá tu bandeja o usá
           &quot;Mensaje pendiente&quot; en el encabezado.
         </div>
@@ -68,15 +75,15 @@ export function HomePage() {
         {user.role === 'ADMIN' ? (
           <Link
             to="/app/staff"
-            className="rounded border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-400"
+            className="rounded-xl border border-border bg-surface p-4 shadow-sm transition hover:border-brand/40"
           >
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">
               Staff activos
             </p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums">
+            <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-fg">
               {activeStaff ?? '…'}
             </p>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-fg-muted">
               Gestionar operadores y admins
             </p>
           </Link>
@@ -84,31 +91,33 @@ export function HomePage() {
 
         <Link
           to="/app/pgsharp"
-          className="rounded border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-400"
+          className="rounded-xl border border-border bg-surface p-4 shadow-sm transition hover:border-brand/40"
         >
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">
             Slots libres
           </p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums">
+          <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-fg">
             {availableSlots ?? '…'}
           </p>
-          <p className="mt-2 text-sm text-slate-600">
-            Cuentas por vencer (7d): {expiringSoon ?? '…'}
+          <p className="mt-2 text-sm text-fg-muted">
+            Cuentas por vencer (4d): {expiringSoon ?? '…'}
           </p>
         </Link>
 
-        <div className="rounded border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">
             Sesión
           </p>
-          <p className="mt-2 text-lg font-semibold">{user.role}</p>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 font-display text-lg font-semibold text-fg">
+            {user.role}
+          </p>
+          <p className="mt-2 text-sm text-fg-muted">
             {pending ? 'Correo pendiente' : 'Correo verificado'}
           </p>
         </div>
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-brand">{error}</p> : null}
     </div>
   );
 }
