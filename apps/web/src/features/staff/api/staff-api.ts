@@ -1,7 +1,12 @@
 import {
   createStaffSchema,
+  listStaffQuerySchema,
+  listStaffResponseSchema,
   updateStaffSchema,
+  staffMemberResponseSchema,
   type CreateStaffDto,
+  type ListStaffQueryDto,
+  type ListStaffResponseDto,
   type UpdateStaffDto,
 } from '@ms360/shared';
 
@@ -25,16 +30,75 @@ export type StaffMember = {
   updatedAt: string;
 };
 
-export async function listStaff(): Promise<StaffMember[]> {
-  return apiFetch<StaffMember[]>('/staff');
+function toIso(value: string | Date | null | undefined): string | null {
+  if (value == null) return null;
+  if (typeof value === 'string') return value;
+  return value.toISOString();
+}
+
+function normalizeMember(raw: unknown): StaffMember {
+  const m = parseClient(staffMemberResponseSchema, raw);
+  return {
+    id: m.id,
+    username: m.username,
+    whatsapp: m.whatsapp,
+    email: m.email,
+    name: m.name,
+    lastName: m.lastName,
+    role: m.role,
+    profilePicture: m.profilePicture,
+    country: m.country,
+    isEmailVerified: m.isEmailVerified,
+    isActive: m.isActive,
+    lastLoginAt: toIso(m.lastLoginAt),
+    createdAt: toIso(m.createdAt) ?? '',
+    updatedAt: toIso(m.updatedAt) ?? '',
+  };
+}
+
+export type ListStaffParams = Partial<ListStaffQueryDto>;
+
+export type StaffListPage = {
+  items: StaffMember[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export async function listStaff(
+  params: ListStaffParams = {},
+): Promise<StaffListPage> {
+  const query = parseClient(listStaffQuerySchema, params);
+  const search = new URLSearchParams();
+  search.set('page', String(query.page));
+  search.set('pageSize', String(query.pageSize));
+  if (query.q) search.set('q', query.q);
+  if (query.status && query.status !== 'all') search.set('status', query.status);
+
+  const raw = await apiFetch<ListStaffResponseDto>(
+    `/staff?${search.toString()}`,
+  );
+  const parsed = parseClient(listStaffResponseSchema, raw);
+  return {
+    items: parsed.items.map((item) => normalizeMember(item)),
+    total: parsed.total,
+    page: parsed.page,
+    pageSize: parsed.pageSize,
+  };
+}
+
+export async function getStaff(id: string): Promise<StaffMember> {
+  const raw = await apiFetch<unknown>(`/staff/${id}`);
+  return normalizeMember(raw);
 }
 
 export async function createStaff(dto: CreateStaffDto): Promise<StaffMember> {
   const parsed = parseClient(createStaffSchema, dto);
-  return apiFetch<StaffMember>('/staff', {
+  const raw = await apiFetch<unknown>('/staff', {
     method: 'POST',
     body: JSON.stringify(parsed),
   });
+  return normalizeMember(raw);
 }
 
 export async function updateStaff(
@@ -42,10 +106,11 @@ export async function updateStaff(
   dto: UpdateStaffDto,
 ): Promise<StaffMember> {
   const parsed = parseClient(updateStaffSchema, dto);
-  return apiFetch<StaffMember>(`/staff/${id}`, {
+  const raw = await apiFetch<unknown>(`/staff/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(parsed),
   });
+  return normalizeMember(raw);
 }
 
 export async function deactivateStaff(id: string): Promise<void> {
