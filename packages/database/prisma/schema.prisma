@@ -33,6 +33,12 @@ enum GamingAccountSlotModel {
   INDEPENDENT   //? Reservado para futuros juegos con fecha por dispositivo
 }
 
+//* PGSharp KEY purchase cycle from vendor (monthly $5 / quarterly $15)
+enum GamingBillingCycle {
+  MONTHLY
+  QUARTERLY
+}
+
 enum UserRole {
   ADMIN    //? Full access — manages everything
   OPERATOR //? Day-to-day operations — sells, assigns slots, manages stock
@@ -241,6 +247,7 @@ model GamingAccount {
   email            String
   password         String   // encriptado
   maxDevices       Int      @default(3) @map("max_devices")
+  billingCycle     GamingBillingCycle @default(MONTHLY) @map("billing_cycle")
   accountStartDate DateTime @map("account_start_date")
   accountEndDate   DateTime @map("account_end_date")
   costPrice        Decimal  @map("cost_price") // Bs snapshot (margen)
@@ -256,6 +263,7 @@ model GamingAccount {
   @@index([accountId])
   @@index([pgsharpKey])
   @@index([accountEndDate])
+  @@index([billingCycle])
   @@index([email])
   @@map("gaming_accounts")
 }
