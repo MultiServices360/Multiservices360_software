@@ -1,19 +1,33 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { GAMING_BILLING_CYCLES } from '@ms360/shared';
 
 import { AccountDetailPage } from './account-detail-page';
 import { AccountsListPage } from './accounts-list-page';
 import { CreateAccountPage } from './create-account-page';
 import { LookupPage } from './lookup-page';
+import { PlansHubPage } from './plans-hub-page';
 import { RenewalsBoardPage } from './renewals-board-page';
 
 export function PgsharpPlaceholderPage() {
-  return <AccountsListPage />;
+  return <PlansHubPage />;
 }
 
 export function PgsharpRoutes() {
   return (
     <Routes>
-      <Route index element={<AccountsListPage />} />
+      <Route index element={<PlansHubPage />} />
+      <Route
+        path="mensual"
+        element={
+          <AccountsListPage billingCycle={GAMING_BILLING_CYCLES.MONTHLY} />
+        }
+      />
+      <Route
+        path="trimestral"
+        element={
+          <AccountsListPage billingCycle={GAMING_BILLING_CYCLES.QUARTERLY} />
+        }
+      />
       <Route path="nueva" element={<CreateAccountPage />} />
       <Route path="renovaciones" element={<RenewalsBoardPage />} />
       <Route path="buscar" element={<LookupPage />} />

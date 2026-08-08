@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  GAMING_BILLING_CYCLES,
+  type GamingBillingCycle,
+} from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
@@ -14,7 +18,17 @@ const TABS: { id: RenewalsStatus; label: string }[] = [
   { id: 'active', label: 'Activas' },
 ];
 
+function parsePlan(raw: string | null): GamingBillingCycle | undefined {
+  if (raw === GAMING_BILLING_CYCLES.MONTHLY) return GAMING_BILLING_CYCLES.MONTHLY;
+  if (raw === GAMING_BILLING_CYCLES.QUARTERLY) {
+    return GAMING_BILLING_CYCLES.QUARTERLY;
+  }
+  return undefined;
+}
+
 export function RenewalsBoardPage() {
+  const [params] = useSearchParams();
+  const billingCycle = parsePlan(params.get('plan'));
   const [status, setStatus] = useState<RenewalsStatus>('expiring');
   const [accounts, setAccounts] = useState<GamingAccount[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +39,7 @@ export function RenewalsBoardPage() {
     void (async () => {
       setLoading(true);
       try {
-        const rows = await listRenewalsBoard(status);
+        const rows = await listRenewalsBoard(status, billingCycle);
         if (!cancelled) {
           setAccounts(rows);
           setError(null);
@@ -41,23 +55,34 @@ export function RenewalsBoardPage() {
     return () => {
       cancelled = true;
     };
-  }, [status]);
+  }, [status, billingCycle]);
+
+  const planLabel =
+    billingCycle === 'MONTHLY'
+      ? ' · Mensual'
+      : billingCycle === 'QUARTERLY'
+        ? ' · Trimestral'
+        : '';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Renovaciones</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Keys por vencer, vencidas y activas. Aviso si queda slot libre.
+          <Link to="/app/pgsharp" className="text-sm font-medium text-brand">
+            ← Planes
+          </Link>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+            Renovaciones{planLabel}
+          </h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            {billingCycle
+              ? 'Filtrado por el plan seleccionado. Keys por vencer, vencidas y activas.'
+              : 'Todas las KEY (mensual y trimestral). Keys por vencer, vencidas y activas.'}
           </p>
         </div>
         <div className="flex gap-2 text-sm">
-          <Link className="underline" to="/app/pgsharp">
-            Todas
-          </Link>
           <Link className="underline" to="/app/pgsharp/buscar">
-            Buscar
+            Buscar global
           </Link>
         </div>
       </div>

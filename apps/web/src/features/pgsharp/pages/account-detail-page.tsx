@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  addCalendarMonth,
+  addCalendarMonths,
   buildPgsharpWhatsAppTemplate,
+  PGSHARP_RENEW_MONTHS,
 } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
@@ -245,7 +246,11 @@ export function AccountDetailPage() {
     return <p className="text-sm text-red-600">{error}</p>;
   }
 
-  const suggestedEnd = addCalendarMonth(new Date(account.accountEndDate));
+  const renewMonths = PGSHARP_RENEW_MONTHS[account.billingCycle] ?? 1;
+  const suggestedEnd = addCalendarMonths(
+    new Date(account.accountEndDate),
+    renewMonths,
+  );
 
   return (
     <div className="space-y-6">
@@ -393,7 +398,9 @@ export function AccountDetailPage() {
             setMigrateOpen(true);
             const start = new Date();
             setNewStart(start.toISOString().slice(0, 10));
-            setNewEnd(addCalendarMonth(start).toISOString().slice(0, 10));
+            setNewEnd(
+              addCalendarMonths(start, renewMonths).toISOString().slice(0, 10),
+            );
           }}
           className="rounded bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-40"
         >

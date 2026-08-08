@@ -44,6 +44,7 @@ export type GamingAccount = {
   groupLabel: string | null;
   email: string;
   maxDevices: number;
+  billingCycle: 'MONTHLY' | 'QUARTERLY';
   accountStartDate: string;
   accountEndDate: string;
   costPrice: number;
@@ -82,15 +83,21 @@ export async function fetchGamingMetrics(): Promise<GamingMetrics> {
   return apiFetch<GamingMetrics>('/gaming/metrics');
 }
 
-export async function listGamingAccounts(): Promise<GamingAccount[]> {
-  return apiFetch<GamingAccount[]>('/gaming/accounts');
+export async function listGamingAccounts(
+  billingCycle?: 'MONTHLY' | 'QUARTERLY',
+): Promise<GamingAccount[]> {
+  const qs = billingCycle ? `?billingCycle=${billingCycle}` : '';
+  return apiFetch<GamingAccount[]>(`/gaming/accounts${qs}`);
 }
 
 export async function listRenewalsBoard(
   status: RenewalsStatus,
+  billingCycle?: 'MONTHLY' | 'QUARTERLY',
 ): Promise<GamingAccount[]> {
-  const query = parseClient(renewalsBoardQuerySchema, { status });
-  return apiFetch<GamingAccount[]>(`/gaming/renewals?status=${query.status}`);
+  const query = parseClient(renewalsBoardQuerySchema, { status, billingCycle });
+  const params = new URLSearchParams({ status: query.status });
+  if (query.billingCycle) params.set('billingCycle', query.billingCycle);
+  return apiFetch<GamingAccount[]>(`/gaming/renewals?${params.toString()}`);
 }
 
 export async function lookupGaming(q: string) {
