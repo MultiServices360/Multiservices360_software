@@ -30,8 +30,9 @@ export function Button({
     <button
       type={type}
       className={[
-        'inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition',
+        'inline-flex cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        'disabled:cursor-not-allowed',
         variantClass[variant],
         className,
       ]
