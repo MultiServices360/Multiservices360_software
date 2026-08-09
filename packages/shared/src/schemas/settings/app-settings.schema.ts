@@ -18,13 +18,14 @@ export const updateAppSettingsSchema = z
     { message: "Indicá al menos un campo para actualizar" },
   );
 
-export type UpdateAppSettingsDto = z.infer<typeof updateAppSettingsSchema>;
+export const appSettingsSchema = z.object({
+  companyName: z.string().nullable(),
+  logoUrl: z.string().nullable(),
+  usdBolivianoRate: z.number().nonnegative(),
+  defaultKeyCostUsd: z.number().positive(),
+  defaultSlotSalePriceBs: z.number().positive(),
+  updatedAt: z.coerce.date(),
+});
 
-export type AppSettingsDto = {
-  companyName: string | null;
-  logoUrl: string | null;
-  usdBolivianoRate: number;
-  defaultKeyCostUsd: number;
-  defaultSlotSalePriceBs: number;
-  updatedAt: Date | string;
-};
+export type UpdateAppSettingsDto = z.infer<typeof updateAppSettingsSchema>;
+export type AppSettingsDto = z.infer<typeof appSettingsSchema>;

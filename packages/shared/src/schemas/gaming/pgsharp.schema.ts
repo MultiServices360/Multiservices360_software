@@ -68,6 +68,10 @@ export const gamingAccountIdSchema = z.object({
   id: z.string().min(1),
 });
 
+export const gamingDeviceIdSchema = z.object({
+  id: z.string().min(1),
+});
+
 export const listGamingAccountsQuerySchema = z.object({
   billingCycle: z.enum(GamingBillingCycleList).optional(),
 });
@@ -115,6 +119,7 @@ export const migratePayersToNewKeySchema = z
 export type CreateGamingAccountDto = z.infer<typeof createGamingAccountSchema>;
 export type AssignGamingSlotDto = z.infer<typeof assignGamingSlotSchema>;
 export type GamingAccountIdDto = z.infer<typeof gamingAccountIdSchema>;
+export type GamingDeviceIdDto = z.infer<typeof gamingDeviceIdSchema>;
 export type ListGamingAccountsQueryDto = z.infer<
   typeof listGamingAccountsQuerySchema
 >;
@@ -124,3 +129,70 @@ export type RenewGamingKeyDto = z.infer<typeof renewGamingKeySchema>;
 export type MigratePayersToNewKeyDto = z.infer<
   typeof migratePayersToNewKeySchema
 >;
+
+export const gamingDeviceResponseSchema = z.object({
+  id: z.string().min(1),
+  deviceLabel: z.string(),
+  status: z.enum(["AVAILABLE", "OCCUPIED"]),
+  customerId: z.string().nullable(),
+  customerWhatsapp: z.string().nullable(),
+  clientStartDate: z.coerce.date().nullable(),
+  pricePaid: z.number().nullable(),
+  notes: z.string().nullable(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export const gamingMarginResponseSchema = z.object({
+  costPrice: z.number(),
+  revenue: z.number(),
+  profit: z.number(),
+  underfunded: z.boolean(),
+});
+
+export const gamingAccountResponseSchema = z.object({
+  id: z.string().min(1),
+  accountId: z.string(),
+  pgsharpKey: z.string(),
+  platform: z.string(),
+  groupLabel: z.string().nullable(),
+  email: z.string(),
+  maxDevices: z.number().int(),
+  billingCycle: z.enum(GamingBillingCycleList),
+  accountStartDate: z.coerce.date(),
+  accountEndDate: z.coerce.date(),
+  costPrice: z.number(),
+  costUsd: z.number().nullable(),
+  exchangeRateBs: z.number().nullable(),
+  notes: z.string().nullable(),
+  isActive: z.boolean(),
+  availableSlots: z.number().int(),
+  hasEmptySlots: z.boolean().optional(),
+  margin: gamingMarginResponseSchema.optional(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+  devices: z.array(gamingDeviceResponseSchema),
+});
+
+export const gamingMetricsResponseSchema = z.object({
+  availableSlots: z.number().int(),
+  occupiedSlots: z.number().int(),
+  activeAccounts: z.number().int(),
+  accountsExpiringSoon: z.number().int(),
+});
+
+export const gamingLookupResponseSchema = z.object({
+  matchedBy: z.enum(["key", "claimId"]),
+  claimId: z.string().nullable(),
+  deviceId: z.string().nullable(),
+  account: gamingAccountResponseSchema,
+});
+
+export type GamingDeviceResponseDto = z.infer<typeof gamingDeviceResponseSchema>;
+export type GamingAccountResponseDto = z.infer<
+  typeof gamingAccountResponseSchema
+>;
+export type GamingMetricsResponseDto = z.infer<
+  typeof gamingMetricsResponseSchema
+>;
+export type GamingLookupResponseDto = z.infer<typeof gamingLookupResponseSchema>;
