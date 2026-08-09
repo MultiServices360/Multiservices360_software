@@ -2,17 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { EXPIRING_SOON_DAYS } from '@ms360/shared';
 
 import {
-  GamingAccountRepository,
+  GamingReadRepository,
   type GamingMetrics,
-} from '../../domain/repositories/gaming-account.repository';
+} from '../../domain/repositories/gaming-read.repository';
 
 @Injectable()
 export class GetGamingMetricsUseCase {
-  constructor(
-    private readonly gamingAccountRepository: GamingAccountRepository,
-  ) {}
+  constructor(private readonly gamingReadRepository: GamingReadRepository) {}
 
   async execute(): Promise<GamingMetrics> {
-    return this.gamingAccountRepository.getMetrics(EXPIRING_SOON_DAYS);
+    return this.gamingReadRepository.getMetrics(EXPIRING_SOON_DAYS);
   }
 }

@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 
 import {
-  GamingAccountRepository,
+  GamingProductRepository,
   type ProductSummary,
-} from '../../domain/repositories/gaming-account.repository';
+} from '../../domain/repositories/gaming-product.repository';
 
 @Injectable()
 export class ListGamingProductsUseCase {
   constructor(
-    private readonly gamingAccountRepository: GamingAccountRepository,
+    private readonly gamingProductRepository: GamingProductRepository,
   ) {}
 
   async execute(): Promise<ProductSummary[]> {
-    return this.gamingAccountRepository.listGamingProducts();
+    return this.gamingProductRepository.listGamingProducts();
   }
 }

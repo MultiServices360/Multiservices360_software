@@ -1,10 +1,10 @@
 import type { GamingAccount } from '../../domain/entities/gaming-account.entity';
 import type {
   AssignSlotResult,
-  LookupResult,
   MigratePayersResult,
   RenewKeyResult,
 } from '../../domain/repositories/gaming-account.repository';
+import type { LookupResult } from '../../domain/repositories/gaming-read.repository';
 
 function marginOf(account: GamingAccount) {
   const revenue = account.devices

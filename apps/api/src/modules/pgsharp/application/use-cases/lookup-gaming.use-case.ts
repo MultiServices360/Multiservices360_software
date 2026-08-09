@@ -3,18 +3,16 @@ import type { GamingLookupQueryDto } from '@ms360/shared';
 
 import { ClaimLookupNotFoundError } from '../../domain/errors/pgsharp.errors';
 import {
-  GamingAccountRepository,
+  GamingReadRepository,
   type LookupResult,
-} from '../../domain/repositories/gaming-account.repository';
+} from '../../domain/repositories/gaming-read.repository';
 
 @Injectable()
 export class LookupGamingUseCase {
-  constructor(
-    private readonly gamingAccountRepository: GamingAccountRepository,
-  ) {}
+  constructor(private readonly gamingReadRepository: GamingReadRepository) {}
 
   async execute(query: GamingLookupQueryDto): Promise<LookupResult> {
-    const result = await this.gamingAccountRepository.lookup(query.q);
+    const result = await this.gamingReadRepository.lookup(query.q);
     if (!result) {
       throw new ClaimLookupNotFoundError(query.q);
     }

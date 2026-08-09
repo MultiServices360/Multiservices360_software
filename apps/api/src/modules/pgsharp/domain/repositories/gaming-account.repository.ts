@@ -35,39 +35,6 @@ export type MigratePayersResult = {
   claimIds: string[];
 };
 
-export type RenewalsBoardStatus = 'expiring' | 'expired' | 'active';
-
-export type LookupResult = {
-  account: GamingAccount;
-  matchedBy: 'key' | 'claimId';
-  claimId: string | null;
-  deviceId: string | null;
-};
-
-export type GamingMetrics = {
-  availableSlots: number;
-  occupiedSlots: number;
-  activeAccounts: number;
-  accountsExpiringSoon: number;
-};
-
-export type CreateProductInput = {
-  name: string;
-  platform: string;
-  costPrice: number;
-  salePrice: number;
-};
-
-export type ProductSummary = {
-  id: string;
-  name: string;
-  category: string;
-  platform: string;
-  costPrice: number;
-  salePrice: number;
-  isActive: boolean;
-};
-
 export abstract class GamingAccountRepository {
   abstract createWithDevices(
     dto: CreateGamingAccountDto,
@@ -99,20 +66,4 @@ export abstract class GamingAccountRepository {
     encryptedPassword: string,
     newAccountId: string,
   ): Promise<MigratePayersResult>;
-
-  abstract listRenewalsBoard(
-    status: RenewalsBoardStatus,
-    expiringWithinDays: number,
-    billingCycle?: 'MONTHLY' | 'QUARTERLY',
-  ): Promise<GamingAccount[]>;
-
-  abstract lookup(q: string): Promise<LookupResult | null>;
-
-  abstract getMetrics(expiringWithinDays?: number): Promise<GamingMetrics>;
-
-  abstract listGamingProducts(): Promise<ProductSummary[]>;
-
-  abstract createGamingProduct(
-    input: CreateProductInput,
-  ): Promise<ProductSummary>;
 }

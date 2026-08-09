@@ -15,7 +15,11 @@ import { LookupGamingUseCase } from './application/use-cases/lookup-gaming.use-c
 import { MigratePayersToNewKeyUseCase } from './application/use-cases/migrate-payers-to-new-key.use-case';
 import { RenewGamingKeyUseCase } from './application/use-cases/renew-gaming-key.use-case';
 import { GamingAccountRepository } from './domain/repositories/gaming-account.repository';
+import { GamingProductRepository } from './domain/repositories/gaming-product.repository';
+import { GamingReadRepository } from './domain/repositories/gaming-read.repository';
 import { PrismaGamingAccountRepository } from './infrastructure/persistence/prisma-gaming-account.repository';
+import { PrismaGamingProductRepository } from './infrastructure/persistence/prisma-gaming-product.repository';
+import { PrismaGamingReadRepository } from './infrastructure/persistence/prisma-gaming-read.repository';
 import { PgsharpController } from './interface/controllers/pgsharp.controller';
 
 @Module({
@@ -37,6 +41,14 @@ import { PgsharpController } from './interface/controllers/pgsharp.controller';
     {
       provide: GamingAccountRepository,
       useClass: PrismaGamingAccountRepository,
+    },
+    {
+      provide: GamingProductRepository,
+      useClass: PrismaGamingProductRepository,
+    },
+    {
+      provide: GamingReadRepository,
+      useClass: PrismaGamingReadRepository,
     },
   ],
 })

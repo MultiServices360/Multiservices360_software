@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { USER_ROLES } from '@ms360/shared';
-import { z } from 'zod';
 
 import { ZodValidationPipe } from '../../../../core/pipes';
 import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
@@ -33,6 +32,7 @@ import {
   createGamingAccountSchema,
   createGamingProductSchema,
   gamingAccountIdSchema,
+  gamingDeviceIdSchema,
   gamingLookupQuerySchema,
   listGamingAccountsQuerySchema,
   migratePayersToNewKeySchema,
@@ -42,6 +42,7 @@ import {
   type CreateGamingAccountDto,
   type CreateGamingProductDto,
   type GamingAccountIdDto,
+  type GamingDeviceIdDto,
   type GamingLookupQueryDto,
   type ListGamingAccountsQueryDto,
   type MigratePayersToNewKeyDto,
@@ -49,10 +50,6 @@ import {
   type RenewGamingKeyDto,
 } from '../dto/pgsharp.dto';
 import { GamingResponseMapper } from '../mappers/gaming.response-mapper';
-
-const deviceIdSchema = z.object({
-  id: z.string().min(1),
-});
 
 @Controller('gaming')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -176,7 +173,8 @@ export class PgsharpController {
   @HttpCode(HttpStatus.CREATED)
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
   async assign(
-    @Param(new ZodValidationPipe(deviceIdSchema)) params: { id: string },
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
     @Body(new ZodValidationPipe(assignGamingSlotSchema))
     dto: AssignGamingSlotDto,
   ) {
