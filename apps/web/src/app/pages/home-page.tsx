@@ -1,7 +1,5 @@
 import {
-  useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
@@ -29,14 +27,8 @@ import {
   type AccountHealth,
 } from '../../features/dashboard/lib/dashboard-metrics';
 import { useAuthStore } from '../../features/auth/store/auth-store';
-import {
-  fetchGamingMetrics,
-  listGamingAccounts,
-  listRenewalsBoard,
-  type GamingAccount,
-  type GamingMetrics,
-} from '../../features/pgsharp/api/pgsharp-api';
-import { ApiError } from '../../shared/api/client';
+import { useDashboardHome } from '../../features/pgsharp/hooks/use-pgsharp-queries';
+import { getErrorMessage } from '../../shared/lib/zod-client';
 
 function IconUsers({ className }: { className?: string }) {
   return (
@@ -221,49 +213,22 @@ function ChartCard({
           </span>
         ) : null}
       </div>
-      <div className="h-[220px] w-full">{children}</div>
+      <div className="h-55 w-full">{children}</div>
     </section>
   );
 }
 
 export function HomePage() {
   const user = useAuthStore((s) => s.user);
+  const { data, error: queryError } = useDashboardHome();
 
-  const [metrics, setMetrics] = useState<GamingMetrics | null>(null);
-  const [accounts, setAccounts] = useState<GamingAccount[]>([]);
-  const [expiring, setExpiring] = useState<GamingAccount[]>([]);
-  const [expired, setExpired] = useState<GamingAccount[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [m, all, soon, gone] = await Promise.all([
-          fetchGamingMetrics(),
-          listGamingAccounts(),
-          listRenewalsBoard('expiring'),
-          listRenewalsBoard('expired'),
-        ]);
-        if (cancelled) return;
-        setMetrics(m);
-        setAccounts(all);
-        setExpiring(soon);
-        setExpired(gone);
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : 'No se pudieron cargar las métricas',
-          );
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const metrics = data?.metrics ?? null;
+  const accounts = data?.accounts ?? [];
+  const expiring = data?.expiring ?? [];
+  const expired = data?.expired ?? [];
+  const error = queryError
+    ? getErrorMessage(queryError, 'No se pudieron cargar las métricas')
+    : null;
 
   const monthly = useMemo(() => buildMonthlySeries(accounts), [accounts]);
   const weekly = useMemo(
@@ -333,7 +298,7 @@ export function HomePage() {
           detail={`de ${slotsTotal || '…'} totales`}
           trend={`${metrics?.activeAccounts ?? '…'} KEY activas`}
           trendUp
-          icon={<IconUsers className="h-[18px] w-[18px]" />}
+          icon={<IconUsers className="size-4.5" />}
         />
         <KpiCard
           to="/app/pgsharp"
@@ -342,7 +307,7 @@ export function HomePage() {
           detail={`proyección: ${metrics ? formatCompactBs(Math.round(revenue * 1.2)) : '…'}`}
           trend="margen neto por KEY"
           trendUp
-          icon={<IconTrend className="h-[18px] w-[18px]" />}
+          icon={<IconTrend className="size-4.5" />}
         />
         <KpiCard
           to="/app/pgsharp/renovaciones"
@@ -351,7 +316,7 @@ export function HomePage() {
           detail={`${expired.length} expiradas en tablero`}
           trend="ventana 4 días"
           trendUp={(metrics?.accountsExpiringSoon ?? 0) === 0}
-          icon={<IconRenew className="h-[18px] w-[18px]" />}
+          icon={<IconRenew className="size-4.5" />}
         />
         <KpiCard
           label="Health del sistema"
@@ -367,7 +332,7 @@ export function HomePage() {
               : 'sin degradación'
           }
           trendUp={(metrics?.accountsExpiringSoon ?? 0) === 0}
-          icon={<IconPulse className="h-[18px] w-[18px]" />}
+          icon={<IconPulse className="size-4.5" />}
         />
       </div>
 
@@ -474,7 +439,7 @@ export function HomePage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-180 text-left text-sm">
             <thead>
               <tr className="bg-[color-mix(in_srgb,var(--brand)_7%,var(--surface))] text-[11px] font-semibold tracking-wide text-fg-muted uppercase">
                 <th className="px-5 py-3 font-semibold">ID</th>

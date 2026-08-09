@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
@@ -6,11 +6,8 @@ import {
 } from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import {
-  listRenewalsBoard,
-  type GamingAccount,
-  type RenewalsStatus,
-} from '../api/pgsharp-api';
+import type { RenewalsStatus } from '../api/pgsharp-api';
+import { useRenewalsBoard } from '../hooks/use-pgsharp-queries';
 
 const TABS: { id: RenewalsStatus; label: string }[] = [
   { id: 'expiring', label: 'Por vencer (4d)' },
@@ -30,32 +27,16 @@ export function RenewalsBoardPage() {
   const [params] = useSearchParams();
   const billingCycle = parsePlan(params.get('plan'));
   const [status, setStatus] = useState<RenewalsStatus>('expiring');
-  const [accounts, setAccounts] = useState<GamingAccount[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      try {
-        const rows = await listRenewalsBoard(status, billingCycle);
-        if (!cancelled) {
-          setAccounts(rows);
-          setError(null);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudo cargar renovaciones'));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [status, billingCycle]);
+  const {
+    data: accounts = [],
+    isLoading,
+    error: queryError,
+  } = useRenewalsBoard(status, billingCycle);
+  const error = queryError
+    ? getErrorMessage(queryError, 'No se pudo cargar renovaciones')
+    : null;
+  const loading = isLoading;
 
   const planLabel =
     billingCycle === 'MONTHLY'

@@ -5,12 +5,12 @@ import { USER_ROLES } from '@ms360/shared';
 import { useAuthStore } from '../../auth/store/auth-store';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button, CountrySelect, TextField, WhatsappPhoneInput } from '../../../shared/ui';
+import type { StaffMember } from '../api/staff-api';
 import {
-  createStaff,
-  getStaff,
-  updateStaff,
-  type StaffMember,
-} from '../api/staff-api';
+  useCreateStaff,
+  useStaff,
+  useUpdateStaff,
+} from '../hooks/use-staff-queries';
 
 type FormState = {
   username: string;
@@ -58,39 +58,36 @@ export function StaffFormPage({ mode }: StaffFormPageProps) {
   const isAdmin = user?.role === 'ADMIN';
 
   const [form, setForm] = useState<FormState>(emptyForm);
-  const [loading, setLoading] = useState(mode === 'edit');
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const {
+    data: member,
+    isLoading,
+    error: loadError,
+  } = useStaff(id, mode === 'edit' && isAdmin);
+  const createMutation = useCreateStaff();
+  const updateMutation = useUpdateStaff();
+
+  const saving = createMutation.isPending || updateMutation.isPending;
+  const loading = mode === 'edit' && isLoading;
+
   useEffect(() => {
-    if (mode !== 'edit' || !id) return;
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const member = await getStaff(id);
-        if (!cancelled) setForm(toForm(member));
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudo cargar el miembro'));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, id]);
+    if (member) {
+      setForm(toForm(member));
+    }
+  }, [member]);
 
   if (!isAdmin) {
     return <Navigate to="/app" replace />;
   }
 
+  const loadErrorMessage =
+    loadError && mode === 'edit'
+      ? getErrorMessage(loadError, 'No se pudo cargar el miembro')
+      : null;
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setSaving(true);
     setError(null);
 
     const payload = {
@@ -106,15 +103,13 @@ export function StaffFormPage({ mode }: StaffFormPageProps) {
 
     try {
       if (mode === 'edit' && id) {
-        await updateStaff(id, payload);
+        await updateMutation.mutateAsync({ id, dto: payload });
       } else {
-        await createStaff(payload);
+        await createMutation.mutateAsync(payload);
       }
       navigate('/app/staff');
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo guardar el staff'));
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -222,7 +217,7 @@ export function StaffFormPage({ mode }: StaffFormPageProps) {
             <label className="flex cursor-pointer items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
-                className="cursor-pointer accent-[var(--brand)]"
+                className="cursor-pointer accent-(--brand)"
                 checked={form.isActive}
                 onChange={(e) =>
                   setForm((prev) => ({
@@ -235,6 +230,9 @@ export function StaffFormPage({ mode }: StaffFormPageProps) {
             </label>
           </div>
 
+          {loadErrorMessage ? (
+            <p className="mt-4 text-sm text-brand">{loadErrorMessage}</p>
+          ) : null}
           {error ? <p className="mt-4 text-sm text-brand">{error}</p> : null}
 
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

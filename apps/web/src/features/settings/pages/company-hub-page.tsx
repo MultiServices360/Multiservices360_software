@@ -1,15 +1,15 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { updateAppSettingsSchema } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
-import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { getErrorMessage, safeParseClient } from '../../../shared/lib/zod-client';
 import { useThemeStore } from '../../../shared/lib/theme-store';
 import { Button } from '../../../shared/ui/button';
 import {
-  getAppSettings,
-  updateAppSettings,
-  type AppSettings,
-} from '../api/settings-api';
+  useAppSettings,
+  useUpdateAppSettings,
+} from '../hooks/use-app-settings';
 
 function companyInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -24,66 +24,56 @@ export function CompanyHubPage() {
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
-  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const { data: settings, isLoading, error: loadError } = useAppSettings();
+  const updateMutation = useUpdateAppSettings();
+
   const [companyName, setCompanyName] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
-  async function reload() {
-    const data = await getAppSettings();
-    setSettings(data);
-    setCompanyName(data.companyName ?? '');
-    setLogoUrl(data.logoUrl ?? '');
-  }
+  const saving = updateMutation.isPending;
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        await reload();
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudo cargar la configuración'));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (!settings) return;
+    setCompanyName(settings.companyName ?? '');
+    setLogoUrl(settings.logoUrl ?? '');
+  }, [settings]);
 
   async function onSaveCompany(event: FormEvent) {
     event.preventDefault();
     if (!isAdmin) return;
-    setSaving(true);
     setError(null);
     setMessage(null);
+
+    const parsed = safeParseClient(updateAppSettingsSchema, {
+      companyName: companyName.trim() || null,
+      logoUrl: logoUrl.trim() || null,
+    });
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+
     try {
-      const data = await updateAppSettings({
-        companyName: companyName.trim() || null,
-        logoUrl: logoUrl.trim() || null,
-      });
-      setSettings(data);
+      const data = await updateMutation.mutateAsync(parsed.data);
       setCompanyName(data.companyName ?? '');
       setLogoUrl(data.logoUrl ?? '');
       setEditing(false);
       setMessage('Datos de la empresa guardados');
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo guardar'));
-    } finally {
-      setSaving(false);
     }
   }
 
-  if (loading) {
+  if (isLoading) {
     return <p className="text-sm text-slate-600">Cargando…</p>;
   }
+
+  const loadErrorMessage = loadError
+    ? getErrorMessage(loadError, 'No se pudo cargar la configuración')
+    : null;
 
   const displayName = settings?.companyName?.trim() || 'Tu empresa';
   const displayLogo = settings?.logoUrl?.trim() || '';
@@ -137,6 +127,9 @@ export function CompanyHubPage() {
         </div>
       </div>
 
+      {loadErrorMessage ? (
+        <p className="text-sm text-red-600">{loadErrorMessage}</p>
+      ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
 
@@ -166,7 +159,8 @@ export function CompanyHubPage() {
               onChange={(e) => setLogoUrl(e.target.value)}
               placeholder="https://…"
               maxLength={500}
-            />            <span className="text-xs text-slate-500">
+            />
+            <span className="text-xs text-slate-500">
               Por ahora solo URL; la subida de archivo llega después.
             </span>
           </label>

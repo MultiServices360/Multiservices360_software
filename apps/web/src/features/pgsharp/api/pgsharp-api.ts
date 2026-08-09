@@ -2,13 +2,18 @@ import {
   assignGamingSlotSchema,
   createGamingAccountSchema,
   createGamingProductSchema,
+  gamingAccountResponseSchema,
   gamingLookupQuerySchema,
+  gamingLookupResponseSchema,
+  gamingMetricsResponseSchema,
+  gamingProductResponseSchema,
   migratePayersToNewKeySchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
   type CreateGamingProductDto,
+  type GamingDeviceResponseDto,
   type MigratePayersToNewKeyDto,
   type RenewGamingKeyDto,
 } from '@ms360/shared';
@@ -79,15 +84,78 @@ export type GamingProduct = {
 
 export type RenewalsStatus = 'expiring' | 'expired' | 'active';
 
+function toIso(value: string | Date | null | undefined): string | null {
+  if (value == null) return null;
+  if (typeof value === 'string') return value;
+  return value.toISOString();
+}
+
+function normalizeDevice(device: GamingDeviceResponseDto): GamingDevice {
+  return {
+    id: device.id,
+    deviceLabel: device.deviceLabel,
+    status: device.status,
+    customerId: device.customerId,
+    customerWhatsapp: device.customerWhatsapp,
+    clientStartDate: toIso(device.clientStartDate),
+    pricePaid: device.pricePaid,
+    notes: device.notes,
+    createdAt: toIso(device.createdAt) ?? '',
+    updatedAt: toIso(device.updatedAt) ?? '',
+  };
+}
+
+function normalizeAccount(raw: unknown): GamingAccount {
+  const account = parseClient(gamingAccountResponseSchema, raw);
+  return {
+    id: account.id,
+    accountId: account.accountId,
+    pgsharpKey: account.pgsharpKey,
+    platform: account.platform,
+    groupLabel: account.groupLabel,
+    email: account.email,
+    maxDevices: account.maxDevices,
+    billingCycle: account.billingCycle,
+    accountStartDate: toIso(account.accountStartDate) ?? '',
+    accountEndDate: toIso(account.accountEndDate) ?? '',
+    costPrice: account.costPrice,
+    costUsd: account.costUsd,
+    exchangeRateBs: account.exchangeRateBs,
+    notes: account.notes,
+    isActive: account.isActive,
+    availableSlots: account.availableSlots,
+    hasEmptySlots: account.hasEmptySlots,
+    margin: account.margin,
+    createdAt: toIso(account.createdAt) ?? '',
+    updatedAt: toIso(account.updatedAt) ?? '',
+    devices: account.devices.map(normalizeDevice),
+  };
+}
+
+function normalizeProduct(raw: unknown): GamingProduct {
+  const product = parseClient(gamingProductResponseSchema, raw);
+  return {
+    id: product.id,
+    name: product.name,
+    category: product.category,
+    platform: product.platform,
+    costPrice: product.costPrice,
+    salePrice: product.salePrice,
+    isActive: product.isActive,
+  };
+}
+
 export async function fetchGamingMetrics(): Promise<GamingMetrics> {
-  return apiFetch<GamingMetrics>('/gaming/metrics');
+  const raw = await apiFetch<unknown>('/gaming/metrics');
+  return parseClient(gamingMetricsResponseSchema, raw);
 }
 
 export async function listGamingAccounts(
   billingCycle?: 'MONTHLY' | 'QUARTERLY',
 ): Promise<GamingAccount[]> {
   const qs = billingCycle ? `?billingCycle=${billingCycle}` : '';
-  return apiFetch<GamingAccount[]>(`/gaming/accounts${qs}`);
+  const raw = await apiFetch<unknown[]>(`/gaming/accounts${qs}`);
+  return raw.map((item) => normalizeAccount(item));
 }
 
 export async function listRenewalsBoard(
@@ -97,39 +165,50 @@ export async function listRenewalsBoard(
   const query = parseClient(renewalsBoardQuerySchema, { status, billingCycle });
   const params = new URLSearchParams({ status: query.status });
   if (query.billingCycle) params.set('billingCycle', query.billingCycle);
-  return apiFetch<GamingAccount[]>(`/gaming/renewals?${params.toString()}`);
+  const raw = await apiFetch<unknown[]>(`/gaming/renewals?${params.toString()}`);
+  return raw.map((item) => normalizeAccount(item));
 }
 
 export async function lookupGaming(q: string) {
   const query = parseClient(gamingLookupQuerySchema, { q });
-  return apiFetch<{
-    matchedBy: 'key' | 'claimId';
-    claimId: string | null;
-    deviceId: string | null;
-    account: GamingAccount;
-  }>(`/gaming/lookup?q=${encodeURIComponent(query.q)}`);
+  const raw = await apiFetch<unknown>(
+    `/gaming/lookup?q=${encodeURIComponent(query.q)}`,
+  );
+  const parsed = parseClient(gamingLookupResponseSchema, raw);
+  return {
+    matchedBy: parsed.matchedBy,
+    claimId: parsed.claimId,
+    deviceId: parsed.deviceId,
+    account: normalizeAccount(parsed.account),
+  };
 }
 
 export async function getGamingAccount(id: string): Promise<GamingAccount> {
-  return apiFetch<GamingAccount>(`/gaming/accounts/${id}`);
+  const raw = await apiFetch<unknown>(`/gaming/accounts/${id}`);
+  return normalizeAccount(raw);
 }
 
 export async function createGamingAccount(
   dto: CreateGamingAccountDto,
 ): Promise<GamingAccount> {
   const parsed = parseClient(createGamingAccountSchema, dto);
-  return apiFetch<GamingAccount>('/gaming/accounts', {
+  const raw = await apiFetch<unknown>('/gaming/accounts', {
     method: 'POST',
     body: JSON.stringify(parsed),
   });
+  return normalizeAccount(raw);
 }
 
 export async function renewGamingKey(id: string, dto: RenewGamingKeyDto) {
   const parsed = parseClient(renewGamingKeySchema, dto);
-  return apiFetch<{ account: GamingAccount; claimIds: string[] }>(
+  const raw = await apiFetch<{ account: unknown; claimIds: string[] }>(
     `/gaming/accounts/${id}/renew`,
     { method: 'POST', body: JSON.stringify(parsed) },
   );
+  return {
+    account: normalizeAccount(raw.account),
+    claimIds: raw.claimIds,
+  };
 }
 
 export async function migratePayersToNewKey(
@@ -137,14 +216,19 @@ export async function migratePayersToNewKey(
   dto: MigratePayersToNewKeyDto,
 ) {
   const parsed = parseClient(migratePayersToNewKeySchema, dto);
-  return apiFetch<{
-    oldAccount: GamingAccount;
-    newAccount: GamingAccount;
+  const raw = await apiFetch<{
+    oldAccount: unknown;
+    newAccount: unknown;
     claimIds: string[];
   }>(`/gaming/accounts/${id}/migrate`, {
     method: 'POST',
     body: JSON.stringify(parsed),
   });
+  return {
+    oldAccount: normalizeAccount(raw.oldAccount),
+    newAccount: normalizeAccount(raw.newAccount),
+    claimIds: raw.claimIds,
+  };
 }
 
 export async function assignGamingSlot(
@@ -152,28 +236,37 @@ export async function assignGamingSlot(
   dto: AssignGamingSlotDto,
 ) {
   const parsed = parseClient(assignGamingSlotSchema, dto);
-  return apiFetch<{
+  const raw = await apiFetch<{
     saleId: string;
     claimId: string;
     customerId: string;
     deviceId: string;
-    account: GamingAccount;
+    account: unknown;
   }>(`/gaming/devices/${deviceId}/assign`, {
     method: 'POST',
     body: JSON.stringify(parsed),
   });
+  return {
+    saleId: raw.saleId,
+    claimId: raw.claimId,
+    customerId: raw.customerId,
+    deviceId: raw.deviceId,
+    account: normalizeAccount(raw.account),
+  };
 }
 
 export async function listGamingProducts(): Promise<GamingProduct[]> {
-  return apiFetch<GamingProduct[]>('/gaming/products');
+  const raw = await apiFetch<unknown[]>('/gaming/products');
+  return raw.map((item) => normalizeProduct(item));
 }
 
 export async function createGamingProduct(
   dto: CreateGamingProductDto,
 ): Promise<GamingProduct> {
   const parsed = parseClient(createGamingProductSchema, dto);
-  return apiFetch<GamingProduct>('/gaming/products', {
+  const raw = await apiFetch<unknown>('/gaming/products', {
     method: 'POST',
     body: JSON.stringify(parsed),
   });
+  return normalizeProduct(raw);
 }

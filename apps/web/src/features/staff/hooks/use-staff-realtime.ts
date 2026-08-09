@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
+
+import { patchStaffEmailVerified } from './use-staff-queries';
 
 /**
  * Staff-room events: when any member verifies email, admins update the list.
  */
-export function useStaffRealtime(handlers: {
-  onEmailVerified?: (userId: string) => void;
-}) {
-  const { onEmailVerified } = handlers;
+export function useStaffRealtime() {
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const socket = io('/realtime', {
@@ -17,11 +18,13 @@ export function useStaffRealtime(handlers: {
     });
 
     socket.on('staff.email.verified', (payload: { userId?: string }) => {
-      if (payload?.userId) onEmailVerified?.(payload.userId);
+      if (payload?.userId) {
+        patchStaffEmailVerified(queryClient, payload.userId);
+      }
     });
 
     return () => {
       socket.disconnect();
     };
-  }, [onEmailVerified]);
+  }, [queryClient]);
 }

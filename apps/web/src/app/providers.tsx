@@ -4,7 +4,15 @@ import { useEffect } from 'react';
 
 import { initTheme, useThemeStore } from '../shared/lib/theme-store';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 function ThemeBoot({ children }: { children: React.ReactNode }) {
   const theme = useThemeStore((s) => s.theme);

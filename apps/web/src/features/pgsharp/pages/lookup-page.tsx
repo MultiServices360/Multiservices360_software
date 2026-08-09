@@ -57,7 +57,7 @@ export function LookupPage() {
           className="flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="KEY o claimId"
+          placeholder="KEY o ID de reclamo"
         />
         <button
           type="submit"

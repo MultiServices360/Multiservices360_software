@@ -191,7 +191,7 @@ export function PlansHubPage() {
       </div>
 
       <p className="text-[13px] text-fg-muted">
-        Tip: el buscador global (⌘K / Buscar) encuentra KEY de cualquier plan.
+        Consejo: el buscador global (⌘K / Buscar) encuentra KEY de cualquier plan.
         Dentro de cada plan, la lista y el filtro quedan scoped para no mezclar
         mensual con trimestral.
       </p>

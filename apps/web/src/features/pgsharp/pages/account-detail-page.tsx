@@ -3,32 +3,44 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   addCalendarMonths,
   buildPgsharpWhatsAppTemplate,
+  computeKeyCostBs,
   PGSHARP_RENEW_MONTHS,
 } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
-import { getAppSettings } from '../../settings/api/settings-api';
-import { computeKeyCostBs } from '../../../shared/lib/key-cost';
+import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import { WhatsappPhoneInput } from '../../../shared/ui/whatsapp-phone-input';
+import { AccountDevicesTable } from '../components/account-devices-table';
+import { AssignSlotForm } from '../components/assign-slot-form';
+import { MigrateKeyForm } from '../components/migrate-key-form';
 import {
-  assignGamingSlot,
-  createGamingProduct,
-  getGamingAccount,
-  listGamingProducts,
-  migratePayersToNewKey,
-  renewGamingKey,
-  type GamingAccount,
-  type GamingProduct,
-} from '../api/pgsharp-api';
+  useAssignGamingSlot,
+  useCreateGamingProduct,
+  useGamingAccount,
+  useGamingProducts,
+  useMigratePayers,
+  useRenewGamingKey,
+} from '../hooks/use-pgsharp-queries';
 
 export function AccountDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const [account, setAccount] = useState<GamingAccount | null>(null);
-  const [products, setProducts] = useState<GamingProduct[]>([]);
-  const [error, setError] = useState<string | null>(null);
+
+  const {
+    data: account,
+    error: accountError,
+    isLoading: accountLoading,
+  } = useGamingAccount(id);
+  const { data: products = [] } = useGamingProducts();
+  const { data: settings } = useAppSettings();
+
+  const assignMutation = useAssignGamingSlot();
+  const renewMutation = useRenewGamingKey();
+  const migrateMutation = useMigratePayers();
+  const createProductMutation = useCreateGamingProduct();
+
+  const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [waCopy, setWaCopy] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -38,7 +50,6 @@ export function AccountDetailPage() {
   const [pricePaid, setPricePaid] = useState('22');
   const [defaultSlotPrice, setDefaultSlotPrice] = useState(22);
   const [productId, setProductId] = useState('');
-  const [saving, setSaving] = useState(false);
   const [migrateOpen, setMigrateOpen] = useState(false);
   const [newKey, setNewKey] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -49,45 +60,26 @@ export function AccountDetailPage() {
   const [newCost, setNewCost] = useState('');
   const [newCostManual, setNewCostManual] = useState(false);
 
-  async function reload() {
-    if (!id) return;
-    const [acc, prods] = await Promise.all([
-      getGamingAccount(id),
-      listGamingProducts(),
-    ]);
-    setAccount(acc);
-    setProducts(prods);
-    if (!productId && prods[0]) setProductId(prods[0].id);
-  }
+  const saving =
+    assignMutation.isPending ||
+    renewMutation.isPending ||
+    migrateMutation.isPending ||
+    createProductMutation.isPending;
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const settings = await getAppSettings();
-        if (cancelled) return;
-        setDefaultSlotPrice(settings.defaultSlotSalePriceBs);
-        setPricePaid(String(settings.defaultSlotSalePriceBs));
-        setNewCostUsd(String(settings.defaultKeyCostUsd));
-        setNewRate(String(settings.usdBolivianoRate));
-        if (settings.usdBolivianoRate > 0) {
-          setNewCost(
-            String(
-              computeKeyCostBs(
-                settings.defaultKeyCostUsd,
-                settings.usdBolivianoRate,
-              ),
-            ),
-          );
-        }
-      } catch {
-        // Prefill best-effort
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (!settings) return;
+    setDefaultSlotPrice(settings.defaultSlotSalePriceBs);
+    setPricePaid(String(settings.defaultSlotSalePriceBs));
+    setNewCostUsd(String(settings.defaultKeyCostUsd));
+    setNewRate(String(settings.usdBolivianoRate));
+    if (settings.usdBolivianoRate > 0) {
+      setNewCost(
+        String(
+          computeKeyCostBs(settings.defaultKeyCostUsd, settings.usdBolivianoRate),
+        ),
+      );
+    }
+  }, [settings]);
 
   useEffect(() => {
     if (newCostManual) return;
@@ -100,21 +92,10 @@ export function AccountDetailPage() {
   }, [newCostUsd, newRate, newCostManual]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        await reload();
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudo cargar la cuenta'));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    if (!productId && products[0]) {
+      setProductId(products[0].id);
+    }
+  }, [products, productId]);
 
   const occupied = account?.devices.filter((d) => d.status === 'OCCUPIED') ?? [];
   const allOccupiedSelected =
@@ -130,18 +111,17 @@ export function AccountDetailPage() {
     );
   }
 
-  async function ensureProduct() {
+  async function ensureProduct(): Promise<string> {
     if (products.length > 0) return products[0]!.id;
     if (user?.role !== 'ADMIN') {
       throw new Error('No hay productos GAMING. Pedile a un admin que cree uno.');
     }
-    const created = await createGamingProduct({
+    const created = await createProductMutation.mutateAsync({
       name: 'PGSharp slot',
       platform: 'pgsharp',
       costPrice: account?.costPrice ?? defaultSlotPrice,
       salePrice: Number(pricePaid) || defaultSlotPrice,
     });
-    setProducts([created]);
     setProductId(created.id);
     return created.id;
   }
@@ -149,18 +129,19 @@ export function AccountDetailPage() {
   async function onAssign(event: FormEvent) {
     event.preventDefault();
     if (!deviceId || !account) return;
-    setSaving(true);
-    setError(null);
+    setActionError(null);
     setMessage(null);
     try {
       const resolvedProductId = productId || (await ensureProduct());
-      const result = await assignGamingSlot(deviceId, {
-        customerName,
-        customerWhatsapp,
-        pricePaid: Number(pricePaid),
-        productId: resolvedProductId,
+      const result = await assignMutation.mutateAsync({
+        deviceId,
+        dto: {
+          customerName,
+          customerWhatsapp,
+          pricePaid: Number(pricePaid),
+          productId: resolvedProductId,
+        },
       });
-      setAccount(result.account);
       setDeviceId(null);
       setCustomerName('');
       setCustomerWhatsapp('');
@@ -174,51 +155,50 @@ export function AccountDetailPage() {
         }),
       );
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo asignar el slot'));
-    } finally {
-      setSaving(false);
+      setActionError(getErrorMessage(err, 'No se pudo asignar el slot'));
     }
   }
 
   async function onRenew() {
     if (!account || !id) return;
-    setSaving(true);
-    setError(null);
+    setActionError(null);
     try {
-      const result = await renewGamingKey(id, {
-        renewingDeviceIds: selected,
-        redeliver: false,
+      const result = await renewMutation.mutateAsync({
+        id,
+        dto: {
+          renewingDeviceIds: selected,
+          redeliver: false,
+        },
       });
-      setAccount(result.account);
       setMessage(
         `KEY renovada hasta ${new Date(result.account.accountEndDate).toLocaleDateString()}`,
       );
       setSelected([]);
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo renovar'));
-    } finally {
-      setSaving(false);
+      setActionError(getErrorMessage(err, 'No se pudo renovar'));
     }
   }
 
   async function onMigrate(event: FormEvent) {
     event.preventDefault();
     if (!id || !account) return;
-    setSaving(true);
-    setError(null);
+    setActionError(null);
     try {
       const resolvedProductId = productId || (await ensureProduct());
-      const result = await migratePayersToNewKey(id, {
-        payerDeviceIds: selected,
-        pgsharpKey: newKey,
-        password: newPassword,
-        accountStartDate: new Date(newStart),
-        accountEndDate: new Date(newEnd),
-        costUsd: Number(newCostUsd),
-        exchangeRateBs: Number(newRate),
-        costPrice: Number(newCost),
-        productId: resolvedProductId,
-        maxDevices: 3,
+      const result = await migrateMutation.mutateAsync({
+        id,
+        dto: {
+          payerDeviceIds: selected,
+          pgsharpKey: newKey,
+          password: newPassword,
+          accountStartDate: new Date(newStart),
+          accountEndDate: new Date(newEnd),
+          costUsd: Number(newCostUsd),
+          exchangeRateBs: Number(newRate),
+          costPrice: Number(newCost),
+          productId: resolvedProductId,
+          maxDevices: 3,
+        },
       });
       setMessage(`Migrado a KEY nueva. Claims: ${result.claimIds.join(', ')}`);
       if (result.claimIds[0]) {
@@ -232,18 +212,21 @@ export function AccountDetailPage() {
       }
       navigate(`/app/pgsharp/${result.newAccount.id}`);
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo migrar'));
-    } finally {
-      setSaving(false);
+      setActionError(getErrorMessage(err, 'No se pudo migrar'));
     }
   }
 
-  if (!account && !error) {
+  const loadError = accountError
+    ? getErrorMessage(accountError, 'No se pudo cargar la cuenta')
+    : null;
+  const error = actionError ?? loadError;
+
+  if (accountLoading && !account) {
     return <p className="text-sm text-slate-600">Cargando…</p>;
   }
 
   if (!account) {
-    return <p className="text-sm text-red-600">{error}</p>;
+    return <p className="text-sm text-red-600">{error ?? 'Cuenta no encontrada'}</p>;
   }
 
   const renewMonths = PGSHARP_RENEW_MONTHS[account.billingCycle] ?? 1;
@@ -317,60 +300,12 @@ export function AccountDetailPage() {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
 
-      <section className="overflow-hidden rounded border border-slate-200 bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-3 py-2 font-medium">Sel</th>
-              <th className="px-3 py-2 font-medium">Slot</th>
-              <th className="px-3 py-2 font-medium">Estado</th>
-              <th className="px-3 py-2 font-medium">Cliente</th>
-              <th className="px-3 py-2 font-medium">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {account.devices.map((device) => (
-              <tr
-                key={device.id}
-                className="border-b border-slate-100 last:border-0"
-              >
-                <td className="px-3 py-2">
-                  {device.status === 'OCCUPIED' ? (
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(device.id)}
-                      onChange={() => toggleDevice(device.id)}
-                    />
-                  ) : null}
-                </td>
-                <td className="px-3 py-2">{device.deviceLabel}</td>
-                <td className="px-3 py-2">{device.status}</td>
-                <td className="px-3 py-2">
-                  {device.customerWhatsapp ?? '—'}
-                  {device.pricePaid != null ? (
-                    <div className="text-xs text-slate-500">
-                      Bs {device.pricePaid}
-                    </div>
-                  ) : null}
-                </td>
-                <td className="px-3 py-2">
-                  {device.status === 'AVAILABLE' ? (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => setDeviceId(device.id)}
-                    >
-                      Asignar
-                    </button>
-                  ) : (
-                    <span className="text-slate-400">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <AccountDevicesTable
+        account={account}
+        selected={selected}
+        onToggleDevice={toggleDevice}
+        onAssignClick={setDeviceId}
+      />
 
       <div className="flex flex-wrap gap-2">
         <button
@@ -409,190 +344,45 @@ export function AccountDetailPage() {
       </div>
 
       {deviceId ? (
-        <form
-          className="max-w-md space-y-3 rounded border border-slate-200 bg-white p-4"
+        <AssignSlotForm
+          customerName={customerName}
+          customerWhatsapp={customerWhatsapp}
+          pricePaid={pricePaid}
+          productId={productId}
+          products={products}
+          saving={saving}
+          onCustomerNameChange={setCustomerName}
+          onCustomerWhatsappChange={setCustomerWhatsapp}
+          onPricePaidChange={setPricePaid}
+          onProductIdChange={setProductId}
           onSubmit={(e) => void onAssign(e)}
-        >
-          <h2 className="text-lg font-semibold">Asignar slot</h2>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Nombre cliente</span>
-            <input
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Juan"
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">WhatsApp</span>
-            <WhatsappPhoneInput
-              value={customerWhatsapp}
-              onChange={setCustomerWhatsapp}
-            />
-            <span className="text-xs text-slate-500">
-              Elegí el país (bandera) y anotá solo el número. Se guarda como
-              +591…
-            </span>
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Precio cobrado (Bs)</span>
-            <input
-              type="number"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={pricePaid}
-              onChange={(e) => setPricePaid(e.target.value)}
-              required
-            />
-          </label>
-          {products.length > 0 ? (
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">Producto</span>
-              <select
-                className="w-full rounded border border-slate-300 px-3 py-2"
-                value={productId}
-                onChange={(e) => setProductId(e.target.value)}
-              >
-                {products.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} (ref {product.salePrice})
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-60"
-            >
-              {saving ? 'Asignando…' : 'Confirmar venta'}
-            </button>
-            <button
-              type="button"
-              className="rounded border border-slate-300 px-4 py-2 text-sm"
-              onClick={() => setDeviceId(null)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
+          onCancel={() => setDeviceId(null)}
+        />
       ) : null}
 
       {migrateOpen ? (
-        <form
-          className="max-w-md space-y-3 rounded border border-slate-200 bg-white p-4"
+        <MigrateKeyForm
+          selectedCount={selected.length}
+          newKey={newKey}
+          newPassword={newPassword}
+          newStart={newStart}
+          newEnd={newEnd}
+          newCostUsd={newCostUsd}
+          newRate={newRate}
+          newCost={newCost}
+          saving={saving}
+          onNewKeyChange={setNewKey}
+          onNewPasswordChange={setNewPassword}
+          onNewStartChange={setNewStart}
+          onNewEndChange={setNewEnd}
+          onNewCostUsdChange={setNewCostUsd}
+          onNewRateChange={setNewRate}
+          onNewCostChange={setNewCost}
+          onCostManualEdit={() => setNewCostManual(true)}
+          onCostAutoEdit={() => setNewCostManual(false)}
           onSubmit={(e) => void onMigrate(e)}
-        >
-          <h2 className="text-lg font-semibold">Migrar a KEY nueva</h2>
-          <p className="text-xs text-slate-600">
-            La KEY actual no se extiende. Solo pasan los slots seleccionados (
-            {selected.length}).
-          </p>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Nueva KEY</span>
-            <input
-              className="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs"
-              value={newKey}
-              onChange={(e) => setNewKey(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Password Gmail</span>
-            <input
-              type="password"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Inicio</span>
-            <input
-              type="date"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newStart}
-              onChange={(e) => setNewStart(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Fin (+1 mes sugerido)</span>
-            <input
-              type="date"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newEnd}
-              onChange={(e) => setNewEnd(e.target.value)}
-              required
-            />
-          </label>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">Costo USD</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                className="w-full rounded border border-slate-300 px-3 py-2"
-                value={newCostUsd}
-                onChange={(e) => {
-                  setNewCostManual(false);
-                  setNewCostUsd(e.target.value);
-                }}
-                required
-              />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">Tasa Bs/USD</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                className="w-full rounded border border-slate-300 px-3 py-2"
-                value={newRate}
-                onChange={(e) => {
-                  setNewCostManual(false);
-                  setNewRate(e.target.value);
-                }}
-                required
-              />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">Costo Bs</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                className="w-full rounded border border-slate-300 px-3 py-2"
-                value={newCost}
-                onChange={(e) => {
-                  setNewCostManual(true);
-                  setNewCost(e.target.value);
-                }}
-                required
-              />
-            </label>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-60"
-            >
-              {saving ? 'Migrando…' : 'Crear KEY y migrar'}
-            </button>
-            <button
-              type="button"
-              className="rounded border border-slate-300 px-4 py-2 text-sm"
-              onClick={() => setMigrateOpen(false)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
+          onCancel={() => setMigrateOpen(false)}
+        />
       ) : null}
 
       {waCopy ? (

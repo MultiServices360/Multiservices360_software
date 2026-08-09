@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
@@ -7,10 +7,7 @@ import {
 } from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import {
-  listGamingAccounts,
-  type GamingAccount,
-} from '../api/pgsharp-api';
+import { useGamingAccounts } from '../hooks/use-pgsharp-queries';
 
 type AccountsListPageProps = {
   billingCycle: GamingBillingCycle;
@@ -35,30 +32,17 @@ function planMeta(cycle: GamingBillingCycle) {
 
 export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
   const meta = planMeta(billingCycle);
-  const [accounts, setAccounts] = useState<GamingAccount[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void (async () => {
-      try {
-        const list = await listGamingAccounts(billingCycle);
-        if (!cancelled) setAccounts(list);
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudieron cargar las cuentas'));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [billingCycle]);
+  const {
+    data: accounts = [],
+    isLoading,
+    error: queryError,
+  } = useGamingAccounts(billingCycle);
+  const error = queryError
+    ? getErrorMessage(queryError, 'No se pudieron cargar las cuentas')
+    : null;
+  const loading = isLoading;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

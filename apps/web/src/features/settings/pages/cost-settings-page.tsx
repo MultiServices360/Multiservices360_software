@@ -1,63 +1,47 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { computeKeyCostBs, updateAppSettingsSchema } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
-import { computeKeyCostBs } from '../../../shared/lib/key-cost';
-import { getErrorMessage } from '../../../shared/lib/zod-client';
-import { getAppSettings, updateAppSettings } from '../api/settings-api';
-
-function parsePositive(value: string): number | null {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return n;
-}
-
-function parseNonNegative(value: string): number | null {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) return null;
-  return n;
-}
+import { getErrorMessage, safeParseClient } from '../../../shared/lib/zod-client';
+import {
+  useAppSettings,
+  useUpdateAppSettings,
+} from '../hooks/use-app-settings';
 
 export function CostSettingsPage() {
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'ADMIN';
+
+  const { data: settings, isLoading, error: loadError } = useAppSettings();
+  const updateMutation = useUpdateAppSettings();
 
   const [usdBolivianoRate, setUsdBolivianoRate] = useState('');
   const [defaultKeyCostUsd, setDefaultKeyCostUsd] = useState('5');
   const [defaultSlotSalePriceBs, setDefaultSlotSalePriceBs] = useState('22');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+
+  const saving = updateMutation.isPending;
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const settings = await getAppSettings();
-        if (cancelled) return;
-        setUsdBolivianoRate(
-          settings.usdBolivianoRate > 0 ? String(settings.usdBolivianoRate) : '',
-        );
-        setDefaultKeyCostUsd(String(settings.defaultKeyCostUsd));
-        setDefaultSlotSalePriceBs(String(settings.defaultSlotSalePriceBs));
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudo cargar los costos'));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (!settings) return;
+    setUsdBolivianoRate(
+      settings.usdBolivianoRate > 0 ? String(settings.usdBolivianoRate) : '',
+    );
+    setDefaultKeyCostUsd(String(settings.defaultKeyCostUsd));
+    setDefaultSlotSalePriceBs(String(settings.defaultSlotSalePriceBs));
+  }, [settings]);
 
-  const previewUsd = parsePositive(defaultKeyCostUsd);
-  const previewRate = parsePositive(usdBolivianoRate);
+  const previewUsd = Number(defaultKeyCostUsd);
+  const previewRate = Number(usdBolivianoRate);
   let previewBs: number | null = null;
-  if (previewUsd != null && previewRate != null) {
+  if (
+    Number.isFinite(previewUsd) &&
+    previewUsd > 0 &&
+    Number.isFinite(previewRate) &&
+    previewRate > 0
+  ) {
     try {
       previewBs = computeKeyCostBs(previewUsd, previewRate);
     } catch {
@@ -68,39 +52,39 @@ export function CostSettingsPage() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!isAdmin) return;
-    setSaving(true);
     setError(null);
     setMessage(null);
-    try {
-      const rate = parseNonNegative(usdBolivianoRate);
-      const keyUsd = parsePositive(defaultKeyCostUsd);
-      const slotBs = parsePositive(defaultSlotSalePriceBs);
-      if (rate == null || keyUsd == null || slotBs == null) {
-        setError('Revisá tasa, costo KEY (USD) y precio del slot');
-        return;
-      }
 
-      const settings = await updateAppSettings({
-        usdBolivianoRate: rate,
-        defaultKeyCostUsd: keyUsd,
-        defaultSlotSalePriceBs: slotBs,
-      });
+    const parsed = safeParseClient(updateAppSettingsSchema, {
+      usdBolivianoRate: Number(usdBolivianoRate),
+      defaultKeyCostUsd: Number(defaultKeyCostUsd),
+      defaultSlotSalePriceBs: Number(defaultSlotSalePriceBs),
+    });
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+
+    try {
+      const updated = await updateMutation.mutateAsync(parsed.data);
       setUsdBolivianoRate(
-        settings.usdBolivianoRate > 0 ? String(settings.usdBolivianoRate) : '',
+        updated.usdBolivianoRate > 0 ? String(updated.usdBolivianoRate) : '',
       );
-      setDefaultKeyCostUsd(String(settings.defaultKeyCostUsd));
-      setDefaultSlotSalePriceBs(String(settings.defaultSlotSalePriceBs));
+      setDefaultKeyCostUsd(String(updated.defaultKeyCostUsd));
+      setDefaultSlotSalePriceBs(String(updated.defaultSlotSalePriceBs));
       setMessage('Costos guardados. Las KEY nuevas usarán estos defaults.');
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo guardar'));
-    } finally {
-      setSaving(false);
     }
   }
 
-  if (loading) {
+  if (isLoading) {
     return <p className="text-sm text-slate-600">Cargando…</p>;
   }
+
+  const loadErrorMessage = loadError
+    ? getErrorMessage(loadError, 'No se pudo cargar los costos')
+    : null;
 
   return (
     <div className="space-y-6">
@@ -181,6 +165,9 @@ export function CostSettingsPage() {
           </p>
         ) : null}
 
+        {loadErrorMessage ? (
+          <p className="text-sm text-red-600">{loadErrorMessage}</p>
+        ) : null}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
 

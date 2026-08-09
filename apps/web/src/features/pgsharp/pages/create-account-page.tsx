@@ -2,16 +2,16 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   addCalendarMonths,
+  computeKeyCostBs,
   GAMING_BILLING_CYCLES,
   PGSHARP_KEY_COST_USD,
   PGSHARP_RENEW_MONTHS,
   type GamingBillingCycle,
 } from '@ms360/shared';
 
-import { getAppSettings } from '../../settings/api/settings-api';
-import { computeKeyCostBs } from '../../../shared/lib/key-cost';
+import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import { createGamingAccount } from '../api/pgsharp-api';
+import { useCreateGamingAccount } from '../hooks/use-pgsharp-queries';
 
 /** Parse `YYYY-MM-DD` as UTC noon (avoids local TZ shifting the calendar day). */
 function parseDateInput(value: string): Date | null {
@@ -48,6 +48,9 @@ function parsePlanParam(raw: string | null): GamingBillingCycle {
 export function CreateAccountPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const createMutation = useCreateGamingAccount();
+  const { data: settings, isLoading: settingsLoading } = useAppSettings();
+
   const [billingCycle, setBillingCycle] = useState<GamingBillingCycle>(() =>
     parsePlanParam(params.get('plan')),
   );
@@ -60,14 +63,14 @@ export function CreateAccountPage() {
   const [exchangeRateBs, setExchangeRateBs] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [costBsManual, setCostBsManual] = useState(false);
-  const [settingsReady, setSettingsReady] = useState(false);
   const [missingRate, setMissingRate] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
+  const saving = createMutation.isPending;
+  const settingsReady = !settingsLoading;
   const renewMonths = PGSHARP_RENEW_MONTHS[billingCycle];
 
   useEffect(() => {
@@ -75,23 +78,11 @@ export function CreateAccountPage() {
   }, [params]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const settings = await getAppSettings();
-        if (cancelled) return;
-        const rate = settings.usdBolivianoRate;
-        setMissingRate(!(rate > 0));
-        setExchangeRateBs(rate > 0 ? String(rate) : '');
-        setSettingsReady(true);
-      } catch {
-        setSettingsReady(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (!settings) return;
+    const rate = settings.usdBolivianoRate;
+    setMissingRate(!(rate > 0));
+    setExchangeRateBs(rate > 0 ? String(rate) : '');
+  }, [settings]);
 
   useEffect(() => {
     const suggestedUsd = PGSHARP_KEY_COST_USD[billingCycle];
@@ -122,7 +113,6 @@ export function CreateAccountPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setSaving(true);
     setError(null);
     try {
       const accountStartDate = parseDateInput(startDate);
@@ -132,7 +122,7 @@ export function CreateAccountPage() {
         return;
       }
 
-      const account = await createGamingAccount({
+      const account = await createMutation.mutateAsync({
         pgsharpKey,
         email,
         password,
@@ -150,8 +140,6 @@ export function CreateAccountPage() {
       navigate(`/app/pgsharp/${account.id}`);
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo crear la cuenta'));
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -200,9 +188,9 @@ export function CreateAccountPage() {
 
         {(
           [
-            ['pgsharpKey', 'Key PGSharp', pgsharpKey, setPgsharpKey, 'text'],
+            ['pgsharpKey', 'KEY PGSharp', pgsharpKey, setPgsharpKey, 'text'],
             ['email', 'Gmail', email, setEmail, 'email'],
-            ['password', 'Password Gmail', password, setPassword, 'password'],
+            ['password', 'Contraseña de Gmail', password, setPassword, 'password'],
             ['groupLabel', 'Grupo (opcional)', groupLabel, setGroupLabel, 'text'],
             ['maxDevices', 'Máx. dispositivos', maxDevices, setMaxDevices, 'number'],
             ['startDate', 'Inicio', startDate, setStartDate, 'date'],
