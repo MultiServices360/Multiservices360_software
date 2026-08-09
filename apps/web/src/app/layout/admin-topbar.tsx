@@ -204,7 +204,7 @@ export function AdminTopBar({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar"
-            className="h-10 w-[160px] rounded-full border border-border bg-surface pr-14 pl-9 text-sm text-fg shadow-sm outline-none transition placeholder:text-fg-muted focus:border-brand/40 focus:ring-2 focus:ring-brand/15 xl:w-[220px]"
+            className="h-10 w-40 rounded-full border border-border bg-surface pr-14 pl-9 text-sm text-fg shadow-sm outline-none transition placeholder:text-fg-muted focus:border-brand/40 focus:ring-2 focus:ring-brand/15 xl:w-55"
           />
           <kbd className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-border bg-sidebar px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
             ⌘K
@@ -230,7 +230,7 @@ export function AdminTopBar({
             aria-label="Notificaciones"
             aria-expanded={notifyOpen}
           >
-            <IconBell className="h-[18px] w-[18px]" />
+            <IconBell className="size-4.5" />
             {notifyCount > 0 ? (
               <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-brand ring-2 ring-surface" />
             ) : null}
@@ -290,9 +290,9 @@ export function AdminTopBar({
           title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
         >
           {theme === 'dark' ? (
-            <IconSun className="h-[18px] w-[18px]" />
+            <IconSun className="size-4.5" />
           ) : (
-            <IconMoon className="h-[18px] w-[18px]" />
+            <IconMoon className="size-4.5" />
           )}
         </button>
 

@@ -233,7 +233,7 @@ function SidebarNav({
   renewalsBadge: number;
 }) {
   const location = useLocation();
-  const iconClass = 'h-[18px] w-[18px] shrink-0';
+  const iconClass = 'size-4.5 shrink-0';
 
   return (
     <nav className="flex flex-col gap-1 px-2 py-2" aria-label="Principal">
@@ -246,7 +246,7 @@ function SidebarNav({
         {({ isActive }) => (
           <>
             {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand" />
+              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
             ) : null}
             <IconDashboard className={iconClass} />
             {collapsed ? null : <span>Dashboard</span>}
@@ -263,7 +263,7 @@ function SidebarNav({
           {({ isActive }) => (
             <>
               {isActive ? (
-                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand" />
+                <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
               ) : null}
               <IconStaff className={iconClass} />
               {collapsed ? null : <span>Staff</span>}
@@ -281,7 +281,7 @@ function SidebarNav({
       >
         <>
           {isPgsharpSection(location.pathname) ? (
-            <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand" />
+            <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
           ) : null}
           <IconBolt className={iconClass} />
           {collapsed ? null : <span>PGSharp</span>}
@@ -296,7 +296,7 @@ function SidebarNav({
         {({ isActive }) => (
           <>
             {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand" />
+              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
             ) : null}
             <IconRenew className={iconClass} />
             {collapsed ? null : (
@@ -324,7 +324,7 @@ function SidebarNav({
         {({ isActive }) => (
           <>
             {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-brand" />
+              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
             ) : null}
             <IconSettings className={iconClass} />
             {collapsed ? null : <span>Configuración</span>}
@@ -393,7 +393,7 @@ function UserFooter({
           aria-label="Cerrar sesión"
           title="Salir"
         >
-          <IconLogout className="h-[18px] w-[18px]" />
+          <IconLogout className="size-4.5" />
         </button>
       </div>
     </div>
@@ -463,7 +463,7 @@ export function AdminShell() {
       <aside
         className={[
           'flex h-full shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200',
-          collapsed ? 'w-[72px]' : 'w-[260px]',
+          collapsed ? 'w-18' : 'w-65',
         ].join(' ')}
       >
         <div className={collapsed ? 'px-2 py-5' : 'px-4 py-5'}>

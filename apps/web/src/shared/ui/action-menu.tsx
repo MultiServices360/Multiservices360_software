@@ -88,7 +88,7 @@ export function ActionMenu({
           id={menuId}
           role="menu"
           className={[
-            'absolute z-30 mt-1 min-w-[10.5rem] overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-[0_12px_32px_rgba(40,10,10,0.12)]',
+            'absolute z-30 mt-1 min-w-42 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-[0_12px_32px_rgba(40,10,10,0.12)]',
             align === 'end' ? 'right-0' : 'left-0',
           ].join(' ')}
         >
