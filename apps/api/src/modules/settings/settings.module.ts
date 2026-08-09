@@ -18,6 +18,5 @@ import { SettingsController } from './interface/controllers/settings.controller'
       useClass: PrismaAppSettingsRepository,
     },
   ],
-  exports: [AppSettingsRepository],
 })
 export class SettingsModule {}

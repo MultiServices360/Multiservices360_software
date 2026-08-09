@@ -26,8 +26,8 @@ export class AdminOrBootstrapGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const existing = await this.staffRepository.findAll();
-    if (existing.length === 0) {
+    const hasStaff = await this.staffRepository.existsAny();
+    if (!hasStaff) {
       return true;
     }
 

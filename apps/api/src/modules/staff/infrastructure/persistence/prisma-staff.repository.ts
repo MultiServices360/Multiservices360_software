@@ -45,6 +45,15 @@ export class PrismaStaffRepository extends StaffRepository {
     return rows.map((row) => this.toDomain(row));
   }
 
+  async existsAny(): Promise<boolean> {
+    const row = await this.db.user.findFirst({ select: { id: true } });
+    return row !== null;
+  }
+
+  async count(): Promise<number> {
+    return this.db.user.count();
+  }
+
   async findPage(query: StaffPageQuery): Promise<StaffPageResult> {
     const where = this.buildListWhere(query);
 

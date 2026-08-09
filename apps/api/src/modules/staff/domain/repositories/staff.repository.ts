@@ -31,6 +31,8 @@ export abstract class StaffRepository {
   abstract findByUsername(username: string): Promise<Staff | null>;
   abstract findByWhatsapp(whatsapp: string): Promise<Staff | null>;
   abstract findAll(): Promise<Staff[]>;
+  abstract existsAny(): Promise<boolean>;
+  abstract count(): Promise<number>;
   abstract findPage(query: StaffPageQuery): Promise<StaffPageResult>;
   abstract save(staff: Staff): Promise<void>;
   abstract update(staff: Staff): Promise<void>;

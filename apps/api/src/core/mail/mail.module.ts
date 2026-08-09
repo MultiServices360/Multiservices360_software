@@ -14,6 +14,6 @@ import { MailOutboxWorker } from './infrastructure/mail-outbox.worker';
     { provide: Mailer, useClass: ResendMailer },
     { provide: MailOutboxRepository, useClass: PrismaMailOutboxRepository },
   ],
-  exports: [Mailer, MailOutboxRepository],
+  exports: [MailOutboxRepository],
 })
 export class MailModule {}
