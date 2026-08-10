@@ -9,3 +9,4 @@ export { PageToolbar } from './page-toolbar';
 export { Pagination } from './pagination';
 export { CountrySelect } from './country-select';
 export { WhatsappPhoneInput } from './whatsapp-phone-input';
+export { EntityMetaRow } from './entity-meta-row';

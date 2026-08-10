@@ -4,11 +4,11 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { resendVerification } from '../../auth/api/auth-api';
 import { useAuthStore } from '../../auth/store/auth-store';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import {
   PageToolbar,
   Pagination,
   SegmentedControl,
-  type ViewMode,
 } from '../../../shared/ui';
 import type { StaffMember } from '../api/staff-api';
 import {
@@ -34,19 +34,6 @@ const STAFF_FILTER_OPTIONS = [
   { value: 'mail_pending' as const, label: 'Pendiente' },
 ] as const;
 
-function readInitialViewMode(): ViewMode {
-  try {
-    const saved = localStorage.getItem(STAFF_VIEW_KEY);
-    if (saved === 'list' || saved === 'grid') return saved;
-  } catch {
-    // ignore
-  }
-  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) {
-    return 'list';
-  }
-  return 'grid';
-}
-
 export function StaffPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -58,7 +45,7 @@ export function StaffPage() {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [staffFilter, setStaffFilter] = useState<StaffFilter>('all');
-  const [viewMode, setViewMode] = useState<ViewMode>(readInitialViewMode);
+  const [viewMode, setViewMode] = usePersistedViewMode(STAFF_VIEW_KEY);
 
   const {
     data,
@@ -84,14 +71,6 @@ export function StaffPage() {
     const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => window.clearTimeout(id);
   }, [query]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STAFF_VIEW_KEY, viewMode);
-    } catch {
-      // ignore
-    }
-  }, [viewMode]);
 
   useEffect(() => {
     setPage(1);
