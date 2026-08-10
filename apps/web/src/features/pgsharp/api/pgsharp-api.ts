@@ -1,19 +1,24 @@
 import {
   assignGamingSlotSchema,
   createGamingAccountSchema,
+  createGamingMailboxSchema,
   createGamingProductSchema,
   gamingAccountResponseSchema,
   gamingLookupQuerySchema,
   gamingLookupResponseSchema,
   gamingMetricsResponseSchema,
+  gamingMailboxResponseSchema,
   gamingProductResponseSchema,
+  listGamingMailboxesResponseSchema,
   migratePayersToNewKeySchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
+  type CreateGamingMailboxDto,
   type CreateGamingProductDto,
   type GamingDeviceResponseDto,
+  type GamingMailboxResponseDto,
   type MigratePayersToNewKeyDto,
   type RenewGamingKeyDto,
 } from '@ms360/shared';
@@ -80,6 +85,15 @@ export type GamingProduct = {
   costPrice: number;
   salePrice: number;
   isActive: boolean;
+};
+
+export type GamingMailbox = {
+  id: string;
+  email: string;
+  label: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type RenewalsStatus = 'expiring' | 'expired' | 'active';
@@ -258,6 +272,38 @@ export async function assignGamingSlot(
 export async function listGamingProducts(): Promise<GamingProduct[]> {
   const raw = await apiFetch<unknown[]>('/gaming/products');
   return raw.map((item) => normalizeProduct(item));
+}
+
+export async function listGamingMailboxes(): Promise<GamingMailbox[]> {
+  const raw = await apiFetch<unknown>('/gaming/mailboxes');
+  const parsed = parseClient(listGamingMailboxesResponseSchema, raw);
+  return parsed.items.map((item: GamingMailboxResponseDto) => ({
+    id: item.id,
+    email: item.email,
+    label: item.label,
+    isActive: item.isActive,
+    createdAt: toIso(item.createdAt) ?? '',
+    updatedAt: toIso(item.updatedAt) ?? '',
+  }));
+}
+
+export async function createGamingMailbox(
+  dto: CreateGamingMailboxDto,
+): Promise<GamingMailbox> {
+  const parsed = parseClient(createGamingMailboxSchema, dto);
+  const raw = await apiFetch<unknown>('/gaming/mailboxes', {
+    method: 'POST',
+    body: JSON.stringify(parsed),
+  });
+  const item = parseClient(gamingMailboxResponseSchema, raw);
+  return {
+    id: item.id,
+    email: item.email,
+    label: item.label,
+    isActive: item.isActive,
+    createdAt: toIso(item.createdAt) ?? '',
+    updatedAt: toIso(item.updatedAt) ?? '',
+  };
 }
 
 export async function createGamingProduct(

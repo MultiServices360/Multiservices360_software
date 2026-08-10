@@ -8,10 +8,12 @@ import type { GamingBillingCycle } from '@ms360/shared';
 import {
   assignGamingSlot,
   createGamingAccount,
+  createGamingMailbox,
   createGamingProduct,
   fetchGamingMetrics,
   getGamingAccount,
   listGamingAccounts,
+  listGamingMailboxes,
   listGamingProducts,
   listRenewalsBoard,
   migratePayersToNewKey,
@@ -56,6 +58,13 @@ export function useGamingProducts() {
   return useQuery({
     queryKey: pgsharpKeys.products(),
     queryFn: listGamingProducts,
+  });
+}
+
+export function useGamingMailboxes() {
+  return useQuery({
+    queryKey: pgsharpKeys.mailboxes(),
+    queryFn: listGamingMailboxes,
   });
 }
 
@@ -140,6 +149,16 @@ export function useMigratePayers() {
     }) => migratePayersToNewKey(id, dto),
     onSuccess: async () => {
       await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useCreateGamingMailbox() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createGamingMailbox,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: pgsharpKeys.mailboxes() });
     },
   });
 }

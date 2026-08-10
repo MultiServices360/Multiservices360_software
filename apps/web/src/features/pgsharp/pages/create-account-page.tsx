@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   addCalendarMonths,
@@ -11,7 +11,12 @@ import {
 
 import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import { useCreateGamingAccount } from '../hooks/use-pgsharp-queries';
+import {
+  useCreateGamingAccount,
+  useGamingMailboxes,
+} from '../hooks/use-pgsharp-queries';
+
+const NEW_MAILBOX = '__new__';
 
 /** Parse `YYYY-MM-DD` as UTC noon (avoids local TZ shifting the calendar day). */
 function parseDateInput(value: string): Date | null {
@@ -49,12 +54,16 @@ export function CreateAccountPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const createMutation = useCreateGamingAccount();
+  const { data: mailboxes = [], isLoading: mailboxesLoading } =
+    useGamingMailboxes();
   const { data: settings, isLoading: settingsLoading } = useAppSettings();
 
   const [billingCycle, setBillingCycle] = useState<GamingBillingCycle>(() =>
     parsePlanParam(params.get('plan')),
   );
   const [pgsharpKey, setPgsharpKey] = useState('');
+  const [mailboxChoice, setMailboxChoice] = useState(NEW_MAILBOX);
+  const mailboxInitialized = useRef(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [groupLabel, setGroupLabel] = useState('');
@@ -72,6 +81,7 @@ export function CreateAccountPage() {
   const saving = createMutation.isPending;
   const settingsReady = !settingsLoading;
   const renewMonths = PGSHARP_RENEW_MONTHS[billingCycle];
+  const isNewMailbox = mailboxChoice === NEW_MAILBOX;
 
   useEffect(() => {
     setBillingCycle(parsePlanParam(params.get('plan')));
@@ -111,6 +121,14 @@ export function CreateAccountPage() {
     }
   }, [startDate, renewMonths]);
 
+  useEffect(() => {
+    if (mailboxInitialized.current || mailboxesLoading) return;
+    mailboxInitialized.current = true;
+    if (mailboxes.length > 0) {
+      setMailboxChoice(mailboxes[0]!.id);
+    }
+  }, [mailboxes, mailboxesLoading]);
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
@@ -122,10 +140,13 @@ export function CreateAccountPage() {
         return;
       }
 
+      const gmailFields = isNewMailbox
+        ? { email, password }
+        : { mailboxId: mailboxChoice };
+
       const account = await createMutation.mutateAsync({
         pgsharpKey,
-        email,
-        password,
+        ...gmailFields,
         groupLabel: groupLabel || undefined,
         billingCycle,
         maxDevices: Number(maxDevices),
@@ -186,11 +207,65 @@ export function CreateAccountPage() {
           </select>
         </label>
 
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-slate-700">KEY PGSharp</span>
+          <input
+            className="w-full rounded border border-slate-300 px-3 py-2"
+            type="text"
+            value={pgsharpKey}
+            onChange={(e) => setPgsharpKey(e.target.value)}
+            required
+          />
+        </label>
+
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-slate-700">Cuenta Gmail</span>
+          <select
+            className="w-full rounded border border-slate-300 px-3 py-2"
+            value={mailboxChoice}
+            onChange={(e) => setMailboxChoice(e.target.value)}
+            disabled={mailboxesLoading}
+          >
+            {mailboxes.map((mailbox) => (
+              <option key={mailbox.id} value={mailbox.id}>
+                {mailbox.label
+                  ? `${mailbox.label} (${mailbox.email})`
+                  : mailbox.email}
+              </option>
+            ))}
+            <option value={NEW_MAILBOX}>Nueva cuenta Gmail…</option>
+          </select>
+        </label>
+
+        {isNewMailbox ? (
+          <>
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-slate-700">Gmail</span>
+              <input
+                className="w-full rounded border border-slate-300 px-3 py-2"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-slate-700">
+                Contraseña de Gmail
+              </span>
+              <input
+                className="w-full rounded border border-slate-300 px-3 py-2"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+          </>
+        ) : null}
+
         {(
           [
-            ['pgsharpKey', 'KEY PGSharp', pgsharpKey, setPgsharpKey, 'text'],
-            ['email', 'Gmail', email, setEmail, 'email'],
-            ['password', 'Contraseña de Gmail', password, setPassword, 'password'],
             ['groupLabel', 'Grupo (opcional)', groupLabel, setGroupLabel, 'text'],
             ['maxDevices', 'Máx. dispositivos', maxDevices, setMaxDevices, 'number'],
             ['startDate', 'Inicio', startDate, setStartDate, 'date'],

@@ -11,5 +11,6 @@ export const pgsharpKeys = {
     [...pgsharpKeys.all, 'renewals', status, billingCycle ?? 'all'] as const,
   metrics: () => [...pgsharpKeys.all, 'metrics'] as const,
   products: () => [...pgsharpKeys.all, 'products'] as const,
+  mailboxes: () => [...pgsharpKeys.all, 'mailboxes'] as const,
   dashboard: () => [...pgsharpKeys.all, 'dashboard'] as const,
 };
