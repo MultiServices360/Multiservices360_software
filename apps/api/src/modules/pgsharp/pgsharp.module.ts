@@ -5,19 +5,23 @@ import { AuthModule } from '../auth/auth.module';
 
 import { AssignGamingSlotUseCase } from './application/use-cases/assign-gaming-slot.use-case';
 import { CreateGamingAccountUseCase } from './application/use-cases/create-gaming-account.use-case';
+import { CreateGamingMailboxUseCase } from './application/use-cases/create-gaming-mailbox.use-case';
 import { CreateGamingProductUseCase } from './application/use-cases/create-gaming-product.use-case';
 import { GetGamingAccountUseCase } from './application/use-cases/get-gaming-account.use-case';
 import { GetGamingMetricsUseCase } from './application/use-cases/get-gaming-metrics.use-case';
 import { ListGamingAccountsUseCase } from './application/use-cases/list-gaming-accounts.use-case';
+import { ListGamingMailboxesUseCase } from './application/use-cases/list-gaming-mailboxes.use-case';
 import { ListGamingProductsUseCase } from './application/use-cases/list-gaming-products.use-case';
 import { ListRenewalsBoardUseCase } from './application/use-cases/list-renewals-board.use-case';
 import { LookupGamingUseCase } from './application/use-cases/lookup-gaming.use-case';
 import { MigratePayersToNewKeyUseCase } from './application/use-cases/migrate-payers-to-new-key.use-case';
 import { RenewGamingKeyUseCase } from './application/use-cases/renew-gaming-key.use-case';
 import { GamingAccountRepository } from './domain/repositories/gaming-account.repository';
+import { GamingMailboxRepository } from './domain/repositories/gaming-mailbox.repository';
 import { GamingProductRepository } from './domain/repositories/gaming-product.repository';
 import { GamingReadRepository } from './domain/repositories/gaming-read.repository';
 import { PrismaGamingAccountRepository } from './infrastructure/persistence/prisma-gaming-account.repository';
+import { PrismaGamingMailboxRepository } from './infrastructure/persistence/prisma-gaming-mailbox.repository';
 import { PrismaGamingProductRepository } from './infrastructure/persistence/prisma-gaming-product.repository';
 import { PrismaGamingReadRepository } from './infrastructure/persistence/prisma-gaming-read.repository';
 import { PgsharpController } from './interface/controllers/pgsharp.controller';
@@ -28,6 +32,8 @@ import { PgsharpController } from './interface/controllers/pgsharp.controller';
   providers: [
     FieldEncryptionService,
     CreateGamingAccountUseCase,
+    CreateGamingMailboxUseCase,
+    ListGamingMailboxesUseCase,
     ListGamingAccountsUseCase,
     GetGamingAccountUseCase,
     AssignGamingSlotUseCase,
@@ -41,6 +47,10 @@ import { PgsharpController } from './interface/controllers/pgsharp.controller';
     {
       provide: GamingAccountRepository,
       useClass: PrismaGamingAccountRepository,
+    },
+    {
+      provide: GamingMailboxRepository,
+      useClass: PrismaGamingMailboxRepository,
     },
     {
       provide: GamingProductRepository,

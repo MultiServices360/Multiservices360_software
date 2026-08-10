@@ -12,10 +12,12 @@ import {
   assertPartialMigration,
   assertValidPayerDevices,
 } from '../../domain/policies/migrate-payers.policy';
+import { resolveGmailCredentials } from '../../domain/policies/resolve-gmail-credentials';
 import {
   GamingAccountRepository,
   type MigratePayersResult,
 } from '../../domain/repositories/gaming-account.repository';
+import { GamingMailboxRepository } from '../../domain/repositories/gaming-mailbox.repository';
 import { GamingProductRepository } from '../../domain/repositories/gaming-product.repository';
 
 @Injectable()
@@ -23,6 +25,7 @@ export class MigratePayersToNewKeyUseCase {
   constructor(
     private readonly gamingAccountRepository: GamingAccountRepository,
     private readonly gamingProductRepository: GamingProductRepository,
+    private readonly gamingMailboxRepository: GamingMailboxRepository,
     private readonly fieldEncryption: FieldEncryptionService,
   ) {}
 
@@ -52,11 +55,15 @@ export class MigratePayersToNewKeyUseCase {
       throw new ProductNotFoundError(dto.productId);
     }
 
-    const encryptedPassword = this.fieldEncryption.encrypt(dto.password);
+    const credentials = await resolveGmailCredentials(
+      dto,
+      this.gamingMailboxRepository,
+      this.fieldEncryption,
+    );
     return this.gamingAccountRepository.migratePayersToNewKey(
       oldAccountId,
       dto,
-      encryptedPassword,
+      credentials,
       randomUUID(),
     );
   }

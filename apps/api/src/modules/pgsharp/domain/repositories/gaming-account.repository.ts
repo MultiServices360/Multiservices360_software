@@ -5,6 +5,7 @@ import type {
 } from '@ms360/shared';
 
 import type { GamingAccount } from '../entities/gaming-account.entity';
+import type { ResolvedGmailCredentials } from '../policies/resolve-gmail-credentials';
 
 export type AssignSlotInput = {
   deviceId: string;
@@ -38,7 +39,7 @@ export type MigratePayersResult = {
 export abstract class GamingAccountRepository {
   abstract createWithDevices(
     dto: CreateGamingAccountDto,
-    encryptedPassword: string,
+    credentials: ResolvedGmailCredentials,
     id: string,
   ): Promise<GamingAccount>;
 
@@ -63,7 +64,7 @@ export abstract class GamingAccountRepository {
   abstract migratePayersToNewKey(
     oldAccountId: string,
     dto: MigratePayersToNewKeyDto,
-    encryptedPassword: string,
+    credentials: ResolvedGmailCredentials,
     newAccountId: string,
   ): Promise<MigratePayersResult>;
 }

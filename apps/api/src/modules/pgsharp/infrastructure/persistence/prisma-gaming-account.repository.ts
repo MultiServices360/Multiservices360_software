@@ -37,7 +37,11 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
   async createWithDevices(
     dto: CreateGamingAccountDto,
-    encryptedPassword: string,
+    credentials: {
+      mailboxId: string;
+      email: string;
+      encryptedPassword: string;
+    },
     id: string,
   ): Promise<GamingAccount> {
     const key = dto.pgsharpKey;
@@ -58,8 +62,9 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         pgsharpKey: key,
         platform: dto.platform ?? 'pgsharp',
         groupLabel: dto.groupLabel ?? null,
-        email: dto.email,
-        password: encryptedPassword,
+        email: credentials.email,
+        password: credentials.encryptedPassword,
+        mailboxId: credentials.mailboxId,
         maxDevices,
         billingCycle: dto.billingCycle ?? 'MONTHLY',
         accountStartDate: dto.accountStartDate,
@@ -275,7 +280,11 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
   async migratePayersToNewKey(
     oldAccountId: string,
     dto: MigratePayersToNewKeyDto,
-    encryptedPassword: string,
+    credentials: {
+      mailboxId: string;
+      email: string;
+      encryptedPassword: string;
+    },
     newAccountRowId: string,
   ): Promise<MigratePayersResult> {
     return this.db.runInTransaction(
@@ -299,7 +308,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         }
 
         const maxDevices = dto.maxDevices ?? 3;
-        const email = dto.email ?? old.email;
 
         await tx.gamingAccount.create({
           data: {
@@ -308,8 +316,9 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             pgsharpKey: dto.pgsharpKey,
             platform: old.platform,
             groupLabel: dto.groupLabel ?? old.groupLabel,
-            email,
-            password: encryptedPassword,
+            email: credentials.email,
+            password: credentials.encryptedPassword,
+            mailboxId: credentials.mailboxId,
             maxDevices,
             billingCycle: dto.billingCycle ?? old.billingCycle,
             accountStartDate: dto.accountStartDate,
