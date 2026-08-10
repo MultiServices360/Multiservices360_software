@@ -1,6 +1,11 @@
 import { FormEvent } from 'react';
 
-import { WhatsappPhoneInput } from '../../../shared/ui/whatsapp-phone-input';
+import {
+  Button,
+  inputBaseClass,
+  TextField,
+  WhatsappPhoneInput,
+} from '../../../shared/ui';
 import type { GamingProduct } from '../api/pgsharp-api';
 
 type AssignSlotFormProps = {
@@ -34,45 +39,38 @@ export function AssignSlotForm({
 }: AssignSlotFormProps) {
   return (
     <form
-      className="max-w-md space-y-3 rounded border border-slate-200 bg-white p-4"
+      className="w-full min-w-0 space-y-4 rounded-2xl border border-border/80 bg-surface p-4 shadow-[0_8px_28px_rgba(40,10,10,0.06)] sm:p-6"
       onSubmit={onSubmit}
     >
-      <h2 className="text-lg font-semibold">Asignar slot</h2>
+      <TextField
+        label="Nombre cliente"
+        value={customerName}
+        onChange={(e) => onCustomerNameChange(e.target.value)}
+        placeholder="Juan"
+        required
+      />
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Nombre cliente</span>
-        <input
-          className="w-full rounded border border-slate-300 px-3 py-2"
-          value={customerName}
-          onChange={(e) => onCustomerNameChange(e.target.value)}
-          placeholder="Juan"
-          required
-        />
-      </label>
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">WhatsApp</span>
+        <span className="font-medium text-fg">WhatsApp</span>
         <WhatsappPhoneInput
           value={customerWhatsapp}
           onChange={onCustomerWhatsappChange}
         />
-        <span className="text-xs text-slate-500">
+        <span className="block text-[12px] text-fg-muted">
           Elegí el país (bandera) y anotá solo el número. Se guarda como +591…
         </span>
       </label>
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium">Precio cobrado (Bs)</span>
-        <input
-          type="number"
-          className="w-full rounded border border-slate-300 px-3 py-2"
-          value={pricePaid}
-          onChange={(e) => onPricePaidChange(e.target.value)}
-          required
-        />
-      </label>
+      <TextField
+        label="Precio cobrado (Bs)"
+        type="number"
+        value={pricePaid}
+        onChange={(e) => onPricePaidChange(e.target.value)}
+        required
+      />
       {products.length > 0 ? (
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">Producto</span>
+          <span className="font-medium text-fg">Producto</span>
           <select
-            className="w-full rounded border border-slate-300 px-3 py-2"
+            className={[inputBaseClass, 'h-10 px-3'].join(' ')}
             value={productId}
             onChange={(e) => onProductIdChange(e.target.value)}
           >
@@ -84,21 +82,13 @@ export function AssignSlotForm({
           </select>
         </label>
       ) : null}
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-60"
-        >
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button type="submit" disabled={saving}>
           {saving ? 'Asignando…' : 'Confirmar venta'}
-        </button>
-        <button
-          type="button"
-          className="rounded border border-slate-300 px-4 py-2 text-sm"
-          onClick={onCancel}
-        >
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
           Cancelar
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -3,8 +3,10 @@ import { GAMING_BILLING_CYCLES } from '@ms360/shared';
 
 import { AccountDetailPage } from './account-detail-page';
 import { AccountsListPage } from './accounts-list-page';
+import { AssignSlotPage } from './assign-slot-page';
 import { CreateAccountPage } from './create-account-page';
 import { LookupPage } from './lookup-page';
+import { MigrateKeyPage } from './migrate-key-page';
 import { PlansHubPage } from './plans-hub-page';
 import { RenewalsBoardPage } from './renewals-board-page';
 
@@ -31,6 +33,11 @@ export function PgsharpRoutes() {
       <Route path="nueva" element={<CreateAccountPage />} />
       <Route path="renovaciones" element={<RenewalsBoardPage />} />
       <Route path="buscar" element={<LookupPage />} />
+      <Route
+        path=":id/slots/:deviceId/asignar"
+        element={<AssignSlotPage />}
+      />
+      <Route path=":id/migrar" element={<MigrateKeyPage />} />
       <Route path=":id" element={<AccountDetailPage />} />
       <Route path="*" element={<Navigate to="/app/pgsharp" replace />} />
     </Routes>
