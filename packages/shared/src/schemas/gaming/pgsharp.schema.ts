@@ -24,6 +24,49 @@ const billingCycleSchema = z
   .enum(GamingBillingCycleList)
   .default(GAMING_BILLING_CYCLES.MONTHLY);
 
+const gmailEmailSchema = z
+  .email({ error: "El correo de la cuenta no es válido" })
+  .trim()
+  .toLowerCase();
+
+const gmailPasswordSchema = z
+  .string({ error: "La contraseña de Gmail es requerida" })
+  .min(1)
+  .max(200);
+
+export const createGamingMailboxSchema = z.object({
+  email: gmailEmailSchema,
+  password: gmailPasswordSchema,
+  label: z.string().trim().max(80).optional(),
+});
+
+export const gamingMailboxIdSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const gamingMailboxResponseSchema = z.object({
+  id: z.string().min(1),
+  email: z.string().email(),
+  label: z.string().nullable(),
+  isActive: z.boolean(),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+export const listGamingMailboxesResponseSchema = z.object({
+  items: z.array(gamingMailboxResponseSchema),
+});
+
+function hasMailboxCredentials(data: {
+  mailboxId?: string;
+  email?: string;
+  password?: string;
+}): boolean {
+  const hasMailbox = Boolean(data.mailboxId);
+  const hasPair = Boolean(data.email && data.password);
+  return hasMailbox !== hasPair;
+}
+
 export const createGamingAccountSchema = z
   .object({
     pgsharpKey: pgsharpKeySchema,
@@ -32,14 +75,9 @@ export const createGamingAccountSchema = z
     platform: z.string().trim().min(1).max(40).default("pgsharp"),
     groupLabel: z.string().trim().max(80).optional(),
     billingCycle: billingCycleSchema,
-    email: z
-      .email({ error: "El correo de la cuenta no es válido" })
-      .trim()
-      .toLowerCase(),
-    password: z
-      .string({ error: "La contraseña de Gmail es requerida" })
-      .min(1)
-      .max(200),
+    mailboxId: z.string().min(1).optional(),
+    email: gmailEmailSchema.optional(),
+    password: gmailPasswordSchema.optional(),
     maxDevices: z.number().int().min(1).max(20).default(3),
     accountStartDate: z.coerce.date(),
     accountEndDate: z.coerce.date(),
@@ -49,6 +87,10 @@ export const createGamingAccountSchema = z
   .refine((data) => data.accountEndDate > data.accountStartDate, {
     message: "La fecha de fin debe ser posterior a la de inicio",
     path: ["accountEndDate"],
+  })
+  .refine(hasMailboxCredentials, {
+    message: "Elegí una cuenta Gmail del catálogo o ingresá email y contraseña nuevos",
+    path: ["mailboxId"],
   });
 
 export const assignGamingSlotSchema = z.object({
@@ -100,8 +142,9 @@ export const migratePayersToNewKeySchema = z
       .array(z.string().min(1))
       .min(1, "Seleccioná al menos un slot que paga"),
     pgsharpKey: pgsharpKeySchema,
-    email: z.email().trim().toLowerCase().optional(),
-    password: z.string().min(1).max(200),
+    mailboxId: z.string().min(1).optional(),
+    email: gmailEmailSchema.optional(),
+    password: gmailPasswordSchema.optional(),
     maxDevices: z.number().int().min(1).max(20).default(3),
     billingCycle: z.enum(GamingBillingCycleList).optional(),
     accountStartDate: z.coerce.date(),
@@ -114,8 +157,20 @@ export const migratePayersToNewKeySchema = z
   .refine((data) => data.accountEndDate > data.accountStartDate, {
     message: "La fecha de fin debe ser posterior a la de inicio",
     path: ["accountEndDate"],
+  })
+  .refine(hasMailboxCredentials, {
+    message: "Elegí una cuenta Gmail del catálogo o ingresá email y contraseña nuevos",
+    path: ["mailboxId"],
   });
 
+export type CreateGamingMailboxDto = z.infer<typeof createGamingMailboxSchema>;
+export type GamingMailboxIdDto = z.infer<typeof gamingMailboxIdSchema>;
+export type GamingMailboxResponseDto = z.infer<
+  typeof gamingMailboxResponseSchema
+>;
+export type ListGamingMailboxesResponseDto = z.infer<
+  typeof listGamingMailboxesResponseSchema
+>;
 export type CreateGamingAccountDto = z.infer<typeof createGamingAccountSchema>;
 export type AssignGamingSlotDto = z.infer<typeof assignGamingSlotSchema>;
 export type GamingAccountIdDto = z.infer<typeof gamingAccountIdSchema>;
