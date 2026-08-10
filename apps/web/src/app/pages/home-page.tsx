@@ -22,7 +22,7 @@ import {
   formatBs,
   formatCompactBs,
   monthRangeLabel,
-  sumRevenue,
+  summarizeMonthRevenue,
   totalSlots,
   type AccountHealth,
 } from '../../features/dashboard/lib/dashboard-metrics';
@@ -240,7 +240,26 @@ export function HomePage() {
     [accounts, expiring, expired],
   );
 
-  const revenue = useMemo(() => sumRevenue(accounts), [accounts]);
+  const monthRevenue = useMemo(
+    () => summarizeMonthRevenue(accounts),
+    [accounts],
+  );
+  const monthTrend = useMemo(() => {
+    if (monthRevenue.previous > 0) {
+      const delta =
+        ((monthRevenue.current - monthRevenue.previous) /
+          monthRevenue.previous) *
+        100;
+      return {
+        text: `${delta >= 0 ? '+' : ''}${delta.toFixed(0)}% vs mes anterior`,
+        up: delta >= 0,
+      };
+    }
+    if (monthRevenue.current > 0) {
+      return { text: 'sin ingresos el mes anterior', up: true };
+    }
+    return { text: 'sin ingresos registrados', up: true };
+  }, [monthRevenue]);
   const slotsTotal = metrics ? totalSlots(metrics) : 0;
   const occupied = metrics?.occupiedSlots ?? 0;
   const pendingMail = user ? !user.isEmailVerified : false;
@@ -303,10 +322,14 @@ export function HomePage() {
         <KpiCard
           to="/app/pgsharp"
           label={`Ingresos — ${new Date().toLocaleDateString('es-BO', { month: 'short' }).toUpperCase()}`}
-          value={metrics ? formatCompactBs(revenue) : '…'}
-          detail={`proyección: ${metrics ? formatCompactBs(Math.round(revenue * 1.2)) : '…'}`}
-          trend="margen neto por KEY"
-          trendUp
+          value={metrics ? formatCompactBs(monthRevenue.current) : '…'}
+          detail={
+            metrics
+              ? `${monthRevenue.currentAccounts} KEY${monthRevenue.currentAccounts === 1 ? '' : 's'} este mes`
+              : '…'
+          }
+          trend={monthTrend.text}
+          trendUp={monthTrend.up}
           icon={<IconTrend className="size-4.5" />}
         />
         <KpiCard

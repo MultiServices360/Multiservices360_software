@@ -62,15 +62,53 @@ export function totalSlots(metrics: {
   return metrics.availableSlots + metrics.occupiedSlots;
 }
 
+export function accountRevenue(account: GamingAccount): number {
+  if (account.margin) return account.margin.revenue;
+  const occupied = account.devices.filter((d) => d.status === 'OCCUPIED');
+  return occupied.reduce((s, d) => s + (d.pricePaid ?? 0), 0);
+}
+
 export function sumRevenue(accounts: GamingAccount[]): number {
-  return accounts.reduce((sum, account) => {
-    if (account.margin) return sum + account.margin.revenue;
-    const fromDevices = account.devices.reduce(
-      (s, d) => s + (d.pricePaid ?? 0),
-      0,
-    );
-    return sum + fromDevices;
-  }, 0);
+  return accounts.reduce((sum, account) => sum + accountRevenue(account), 0);
+}
+
+function monthKeyOf(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth()}`;
+}
+
+export type MonthRevenueSummary = {
+  current: number;
+  previous: number;
+  currentAccounts: number;
+};
+
+export function summarizeMonthRevenue(
+  accounts: GamingAccount[],
+  now = new Date(),
+): MonthRevenueSummary {
+  const currentKey = monthKeyOf(now);
+  const previousKey = monthKeyOf(
+    new Date(now.getFullYear(), now.getMonth() - 1, 1),
+  );
+
+  const summary: MonthRevenueSummary = {
+    current: 0,
+    previous: 0,
+    currentAccounts: 0,
+  };
+
+  for (const account of accounts) {
+    const start = new Date(account.accountStartDate || account.createdAt);
+    const key = monthKeyOf(start);
+    if (key === currentKey) {
+      summary.current += accountRevenue(account);
+      summary.currentAccounts += 1;
+    } else if (key === previousKey) {
+      summary.previous += accountRevenue(account);
+    }
+  }
+
+  return summary;
 }
 
 export function buildMonthlySeries(accounts: GamingAccount[], months = 7) {
@@ -106,11 +144,9 @@ export function buildMonthlySeries(accounts: GamingAccount[], months = 7) {
     const occupied = account.devices.filter((d) => d.status === 'OCCUPIED');
     bucket.usuarios += occupied.length || (account.isActive ? 1 : 0);
 
-    const revenue =
-      account.margin?.revenue ??
-      occupied.reduce((s, d) => s + (d.pricePaid ?? 0), 0);
-    bucket.ingresos += revenue;
+    bucket.ingresos += accountRevenue(account);
   }
+
 
   return buckets;
 }
