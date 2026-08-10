@@ -114,7 +114,7 @@ function StatusBadge({ estado }: { estado: AccountHealth }) {
   };
   const label: Record<AccountHealth, string> = {
     activo: 'Activo',
-    pendiente: 'Pendiente',
+    pendiente: 'Por vencer',
     expirado: 'Expirado',
   };
   return (

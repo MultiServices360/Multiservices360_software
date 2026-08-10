@@ -1,18 +1,34 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
   type GamingBillingCycle,
 } from '@ms360/shared';
 
+import {
+  accountHealth,
+  type AccountHealth,
+} from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import type { RenewalsStatus } from '../api/pgsharp-api';
-import { useRenewalsBoard } from '../hooks/use-pgsharp-queries';
+import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
+import { PageToolbar, SegmentedControl } from '../../../shared/ui';
+import {
+  AccountsEmptyState,
+  AccountsGridView,
+  AccountsListView,
+} from '../components/accounts-views';
+import { CreateMailboxDialog } from '../components/create-mailbox-dialog';
+import { useGamingAccounts } from '../hooks/use-pgsharp-queries';
 
-const TABS: { id: RenewalsStatus; label: string }[] = [
-  { id: 'expiring', label: 'Por vencer (4d)' },
-  { id: 'expired', label: 'Vencidas' },
-  { id: 'active', label: 'Activas' },
+type StatusFilter = 'todos' | AccountHealth;
+
+const PGSHARP_RENEWALS_VIEW_KEY = 'ms360-pgsharp-renewals-view';
+
+const STATUS_OPTIONS = [
+  { value: 'todos' as const, label: 'Todos' },
+  { value: 'activo' as const, label: 'Activo' },
+  { value: 'pendiente' as const, label: 'Por vencer' },
+  { value: 'expirado' as const, label: 'Expirado' },
 ];
 
 function parsePlan(raw: string | null): GamingBillingCycle | undefined {
@@ -23,20 +39,89 @@ function parsePlan(raw: string | null): GamingBillingCycle | undefined {
   return undefined;
 }
 
+function StatCard({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: string | number;
+  tone?: 'default' | 'success' | 'warning' | 'danger';
+}) {
+  const valueClass =
+    tone === 'success'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'warning'
+        ? 'text-amber-600 dark:text-amber-400'
+        : tone === 'danger'
+          ? 'text-brand'
+          : 'text-fg';
+
+  return (
+    <div className="min-w-0 rounded-2xl border border-border/80 bg-surface px-3 py-3 shadow-[0_8px_24px_rgba(40,10,10,0.04)] sm:px-4 sm:py-3.5">
+      <p className="text-[10px] font-medium tracking-wider text-fg-muted uppercase sm:text-[11px]">
+        {label}
+      </p>
+      <p
+        className={[
+          'mt-1.5 font-display text-[24px] leading-none font-semibold tabular-nums sm:text-[28px]',
+          valueClass,
+        ].join(' ')}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
 export function RenewalsBoardPage() {
   const [params] = useSearchParams();
   const billingCycle = parsePlan(params.get('plan'));
-  const [status, setStatus] = useState<RenewalsStatus>('expiring');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('pendiente');
+  const [query, setQuery] = useState('');
+  const [mailboxOpen, setMailboxOpen] = useState(false);
+  const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_RENEWALS_VIEW_KEY);
 
   const {
     data: accounts = [],
-    isLoading,
+    isLoading: loading,
     error: queryError,
-  } = useRenewalsBoard(status, billingCycle);
+  } = useGamingAccounts(billingCycle);
+
   const error = queryError
     ? getErrorMessage(queryError, 'No se pudo cargar renovaciones')
     : null;
-  const loading = isLoading;
+
+  const sorted = useMemo(
+    () =>
+      [...accounts].sort(
+        (a, b) =>
+          new Date(a.accountEndDate).getTime() -
+          new Date(b.accountEndDate).getTime(),
+      ),
+    [accounts],
+  );
+
+  const healthCounts = useMemo(() => {
+    const counts = { activo: 0, pendiente: 0, expirado: 0 };
+    for (const account of sorted) {
+      counts[accountHealth(account)] += 1;
+    }
+    return counts;
+  }, [sorted]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sorted.filter((account) => {
+      if (statusFilter !== 'todos' && accountHealth(account) !== statusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay =
+        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [sorted, query, statusFilter]);
 
   const planLabel =
     billingCycle === 'MONTHLY'
@@ -46,102 +131,91 @@ export function RenewalsBoardPage() {
         : '';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link to="/app/pgsharp" className="text-sm font-medium text-brand">
+    <div className="w-full min-w-0 max-w-full space-y-5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <Link
+            to="/app/pgsharp"
+            className="text-sm font-medium text-brand hover:opacity-80"
+          >
             ← Planes
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+          <h1 className="mt-2 font-display text-[24px] leading-none font-semibold tracking-tight text-fg sm:text-[28px]">
             Renovaciones{planLabel}
           </h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            {billingCycle
-              ? 'Filtrado por el plan seleccionado. Keys por vencer, vencidas y activas.'
-              : 'Todas las KEY (mensual y trimestral). Keys por vencer, vencidas y activas.'}
+          <p className="mt-1.5 text-sm text-fg-muted">
+            Gestión de suscripciones y vencimientos KEY PGSharp
           </p>
         </div>
-        <div className="flex gap-2 text-sm">
-          <Link className="underline" to="/app/pgsharp/buscar">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMailboxOpen(true)}
+            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
+          >
+            Nuevo correo
+          </button>
+          <Link
+            to="/app/pgsharp/buscar"
+            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
+          >
             Buscar global
           </Link>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setStatus(tab.id)}
-            className={[
-              'rounded px-3 py-1.5 text-sm',
-              status === tab.id
-                ? 'bg-slate-900 text-white'
-                : 'border border-slate-300 bg-white',
-            ].join(' ')}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <StatCard label="Total KEY" value={loading ? '…' : sorted.length} />
+        <StatCard
+          label="Activas"
+          value={loading ? '…' : healthCounts.activo}
+          tone="success"
+        />
+        <StatCard
+          label="Por vencer"
+          value={loading ? '…' : healthCounts.pendiente}
+          tone="warning"
+        />
+        <StatCard
+          label="Expiradas"
+          value={loading ? '…' : healthCounts.expirado}
+          tone="danger"
+        />
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      <PageToolbar
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Buscar KEY, email o grupo…"
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        filters={
+          <SegmentedControl
+            ariaLabel="Filtrar renovaciones por estado"
+            options={STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            size="sm"
+          />
+        }
+      />
 
-      <section className="overflow-hidden rounded border border-slate-200 bg-white">
-        {loading ? (
-          <p className="p-4 text-sm text-slate-600">Cargando…</p>
-        ) : accounts.length === 0 ? (
-          <p className="p-4 text-sm text-slate-600">No hay keys en este filtro.</p>
-        ) : (
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-3 py-2 font-medium">KEY</th>
-                <th className="px-3 py-2 font-medium">Vence</th>
-                <th className="px-3 py-2 font-medium">Slots</th>
-                <th className="px-3 py-2 font-medium">Margen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.map((account) => (
-                <tr
-                  key={account.id}
-                  className="border-b border-slate-100 last:border-0"
-                >
-                  <td className="px-3 py-2">
-                    <Link
-                      className="font-mono text-xs underline"
-                      to={`/app/pgsharp/${account.id}`}
-                    >
-                      {account.pgsharpKey}
-                    </Link>
-                    {account.hasEmptySlots ? (
-                      <div className="text-xs text-amber-700">
-                        Slot pendiente de vender
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-2">
-                    {new Date(account.accountEndDate).toLocaleDateString()}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
-                    {account.availableSlots}/{account.maxDevices} libres
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
-                    {account.margin
-                      ? `${account.margin.profit.toFixed(0)} Bs`
-                      : '—'}
-                    {account.margin?.underfunded ? (
-                      <div className="text-xs text-amber-700">Bajo costo</div>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      {error ? <p className="text-sm text-brand">{error}</p> : null}
+
+      {loading ? (
+        <p className="text-sm text-fg-muted">Cargando…</p>
+      ) : filtered.length === 0 ? (
+        <AccountsEmptyState>No hay KEY en este filtro.</AccountsEmptyState>
+      ) : viewMode === 'grid' ? (
+        <AccountsGridView accounts={filtered} showPlan={!billingCycle} />
+      ) : (
+        <AccountsListView accounts={filtered} showPlan={!billingCycle} />
+      )}
+
+      <CreateMailboxDialog
+        open={mailboxOpen}
+        onClose={() => setMailboxOpen(false)}
+      />
     </div>
   );
 }

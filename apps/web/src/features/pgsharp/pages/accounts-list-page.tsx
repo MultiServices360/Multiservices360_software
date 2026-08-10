@@ -6,12 +6,35 @@ import {
   type GamingBillingCycle,
 } from '@ms360/shared';
 
+import {
+  accountHealth,
+  type AccountHealth,
+} from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
+import { PageToolbar, SegmentedControl } from '../../../shared/ui';
+import {
+  AccountsEmptyState,
+  AccountsGridView,
+  AccountsListView,
+} from '../components/accounts-views';
+import { CreateMailboxDialog } from '../components/create-mailbox-dialog';
 import { useGamingAccounts } from '../hooks/use-pgsharp-queries';
 
 type AccountsListPageProps = {
   billingCycle: GamingBillingCycle;
 };
+
+type StatusFilter = 'todos' | AccountHealth;
+
+const PGSHARP_VIEW_KEY = 'ms360-pgsharp-accounts-view';
+
+const STATUS_OPTIONS = [
+  { value: 'todos' as const, label: 'Todos' },
+  { value: 'activo' as const, label: 'Activo' },
+  { value: 'pendiente' as const, label: 'Por vencer' },
+  { value: 'expirado' as const, label: 'Expirado' },
+];
 
 function planMeta(cycle: GamingBillingCycle) {
   if (cycle === GAMING_BILLING_CYCLES.QUARTERLY) {
@@ -20,6 +43,7 @@ function planMeta(cycle: GamingBillingCycle) {
       subtitle: `KEY PGSharp $${PGSHARP_KEY_COST_USD.QUARTERLY} USD · renovación +3 meses`,
       nuevaHref: '/app/pgsharp/nueva?plan=QUARTERLY',
       backHref: '/app/pgsharp',
+      planSlug: 'trimestral' as const,
     };
   }
   return {
@@ -27,12 +51,51 @@ function planMeta(cycle: GamingBillingCycle) {
     subtitle: `KEY PGSharp $${PGSHARP_KEY_COST_USD.MONTHLY} USD · renovación +1 mes`,
     nuevaHref: '/app/pgsharp/nueva?plan=MONTHLY',
     backHref: '/app/pgsharp',
+    planSlug: 'mensual' as const,
   };
+}
+
+function StatCard({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: string | number;
+  tone?: 'default' | 'success' | 'warning' | 'danger';
+}) {
+  const valueClass =
+    tone === 'success'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'warning'
+        ? 'text-amber-600 dark:text-amber-400'
+        : tone === 'danger'
+          ? 'text-brand'
+          : 'text-fg';
+
+  return (
+    <div className="min-w-0 rounded-2xl border border-border/80 bg-surface px-3 py-3 shadow-[0_8px_24px_rgba(40,10,10,0.04)] sm:px-4 sm:py-3.5">
+      <p className="text-[10px] font-medium tracking-wider text-fg-muted uppercase sm:text-[11px]">
+        {label}
+      </p>
+      <p
+        className={[
+          'mt-1.5 font-display text-[24px] leading-none font-semibold tabular-nums sm:text-[28px]',
+          valueClass,
+        ].join(' ')}
+      >
+        {value}
+      </p>
+    </div>
+  );
 }
 
 export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
   const meta = planMeta(billingCycle);
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
+  const [mailboxOpen, setMailboxOpen] = useState(false);
+  const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_VIEW_KEY);
 
   const {
     data: accounts = [],
@@ -44,14 +107,13 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
     : null;
   const loading = isLoading;
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return accounts;
-    return accounts.filter((a) => {
-      const hay = `${a.pgsharpKey} ${a.email} ${a.groupLabel ?? ''} ${a.accountId}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [accounts, query]);
+  const healthCounts = useMemo(() => {
+    const counts = { activo: 0, pendiente: 0, expirado: 0 };
+    for (const account of accounts) {
+      counts[accountHealth(account)] += 1;
+    }
+    return counts;
+  }, [accounts]);
 
   const freeSlots = accounts.reduce((s, a) => s + a.availableSlots, 0);
   const occupied = accounts.reduce(
@@ -59,144 +121,128 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
     0,
   );
 
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return accounts.filter((account) => {
+      if (statusFilter !== 'todos' && accountHealth(account) !== statusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay =
+        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''} ${account.accountId}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [accounts, query, statusFilter]);
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="w-full min-w-0 max-w-full space-y-5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <Link
             to={meta.backHref}
             className="text-sm font-medium text-brand hover:opacity-80"
           >
             ← Planes
           </Link>
-          <h1 className="mt-2 font-display text-[28px] font-semibold leading-none tracking-tight text-fg">
+          <h1 className="mt-2 font-display text-[24px] leading-none font-semibold tracking-tight text-fg sm:text-[28px]">
             {meta.title}
           </h1>
           <p className="mt-1.5 text-sm text-fg-muted">{meta.subtitle}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
             to={`/app/pgsharp/renovaciones?plan=${billingCycle}`}
-            className="rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-brand-soft"
+            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
           >
             Renovaciones
           </Link>
+          <button
+            type="button"
+            onClick={() => setMailboxOpen(true)}
+            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
+          >
+            Nuevo correo
+          </button>
           <Link
             to={meta.nuevaHref}
-            className="rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:brightness-110"
+            className="inline-flex items-center justify-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white transition hover:brightness-110"
           >
             Nueva KEY
           </Link>
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {(
-          [
-            ['KEY activas', accounts.filter((a) => a.isActive).length],
-            ['Slots libres', freeSlots],
-            ['Slots ocupados', occupied],
-          ] as const
-        ).map(([label, value]) => (
-          <div
-            key={label}
-            className="rounded-xl border border-border bg-surface px-4 py-3.5"
-          >
-            <p className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
-              {label}
-            </p>
-            <p className="mt-1.5 font-display text-[28px] font-semibold leading-none tabular-nums text-fg">
-              {loading ? '…' : value}
-            </p>
-          </div>
-        ))}
+      <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <StatCard
+          label="Total KEY"
+          value={loading ? '…' : accounts.length}
+        />
+        <StatCard
+          label="Activas"
+          value={loading ? '…' : healthCounts.activo}
+          tone="success"
+        />
+        <StatCard
+          label="Por vencer"
+          value={loading ? '…' : healthCounts.pendiente}
+          tone="warning"
+        />
+        <StatCard
+          label="Expiradas"
+          value={loading ? '…' : healthCounts.expirado}
+          tone="danger"
+        />
       </div>
 
-      <div className="relative">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Buscar KEY en ${billingCycle === 'MONTHLY' ? 'mensual' : 'trimestral'}…`}
-          className="h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-sm outline-none focus:border-brand/40 focus:ring-2 focus:ring-brand/15"
-        />
-        <p className="mt-1.5 text-[12px] text-fg-muted">
-          Búsqueda solo dentro de este plan (no mezcla con el otro ciclo).
-        </p>
-      </div>
+      <p className="text-[12px] text-fg-muted">
+        Slots: {loading ? '…' : `${freeSlots} libres · ${occupied} ocupados`}
+      </p>
+
+      <PageToolbar
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder={`Buscar KEY en ${meta.planSlug}…`}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        filters={
+          <SegmentedControl
+            ariaLabel="Filtrar por estado"
+            options={STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            size="sm"
+          />
+        }
+      />
+      <p className="-mt-3 text-[12px] text-fg-muted">
+        Búsqueda solo dentro de este plan (no mezcla con el otro ciclo).
+      </p>
 
       {error ? <p className="text-sm text-brand">{error}</p> : null}
 
-      <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        {loading ? (
-          <p className="p-4 text-sm text-fg-muted">Cargando…</p>
-        ) : filtered.length === 0 ? (
-          <p className="p-4 text-sm text-fg-muted">
-            No hay cuentas en este plan.{' '}
-            <Link className="font-medium text-brand underline" to={meta.nuevaHref}>
-              Crear la primera
-            </Link>
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  {(
-                    [
-                      'KEY',
-                      'Email',
-                      'Slots',
-                      'Vence',
-                      'Costo Bs',
-                    ] as const
-                  ).map((h) => (
-                    <th
-                      key={h}
-                      className="px-3 py-2.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((account) => (
-                  <tr
-                    key={account.id}
-                    className="border-b border-border/70 last:border-0 hover:bg-brand-soft/30"
-                  >
-                    <td className="px-3 py-3">
-                      <Link
-                        to={`/app/pgsharp/${account.id}`}
-                        className="font-mono text-[12px] font-medium text-brand"
-                      >
-                        {account.pgsharpKey.slice(0, 18)}…
-                      </Link>
-                      {account.groupLabel ? (
-                        <p className="text-[11px] text-fg-muted">
-                          {account.groupLabel}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-3 text-fg">{account.email}</td>
-                    <td className="px-3 py-3 tabular-nums text-fg">
-                      {account.availableSlots}/{account.maxDevices}
-                    </td>
-                    <td className="px-3 py-3 tabular-nums text-fg">
-                      {new Date(account.accountEndDate).toLocaleDateString(
-                        'es-BO',
-                      )}
-                    </td>
-                    <td className="px-3 py-3 tabular-nums text-fg">
-                      {account.costPrice}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {loading ? (
+        <p className="text-sm text-fg-muted">Cargando…</p>
+      ) : accounts.length === 0 ? (
+        <AccountsEmptyState>
+          No hay cuentas en este plan.{' '}
+          <Link className="font-medium text-brand underline" to={meta.nuevaHref}>
+            Crear la primera KEY
+          </Link>
+        </AccountsEmptyState>
+      ) : filtered.length === 0 ? (
+        <AccountsEmptyState>
+          Ninguna KEY coincide con el filtro.
+        </AccountsEmptyState>
+      ) : viewMode === 'grid' ? (
+        <AccountsGridView accounts={filtered} />
+      ) : (
+        <AccountsListView accounts={filtered} />
+      )}
+
+      <CreateMailboxDialog
+        open={mailboxOpen}
+        onClose={() => setMailboxOpen(false)}
+      />
     </div>
   );
 }
