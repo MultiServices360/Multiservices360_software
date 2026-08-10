@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { USER_ROLES } from '@ms360/shared';
-import { z } from 'zod';
 
 import { ZodValidationPipe } from '../../../../core/pipes';
 import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
@@ -19,10 +18,12 @@ import { Roles } from '../../../auth/interface/decorators/roles.decorator';
 
 import { AssignGamingSlotUseCase } from '../../application/use-cases/assign-gaming-slot.use-case';
 import { CreateGamingAccountUseCase } from '../../application/use-cases/create-gaming-account.use-case';
+import { CreateGamingMailboxUseCase } from '../../application/use-cases/create-gaming-mailbox.use-case';
 import { CreateGamingProductUseCase } from '../../application/use-cases/create-gaming-product.use-case';
 import { GetGamingAccountUseCase } from '../../application/use-cases/get-gaming-account.use-case';
 import { GetGamingMetricsUseCase } from '../../application/use-cases/get-gaming-metrics.use-case';
 import { ListGamingAccountsUseCase } from '../../application/use-cases/list-gaming-accounts.use-case';
+import { ListGamingMailboxesUseCase } from '../../application/use-cases/list-gaming-mailboxes.use-case';
 import { ListGamingProductsUseCase } from '../../application/use-cases/list-gaming-products.use-case';
 import { ListRenewalsBoardUseCase } from '../../application/use-cases/list-renewals-board.use-case';
 import { LookupGamingUseCase } from '../../application/use-cases/lookup-gaming.use-case';
@@ -31,26 +32,28 @@ import { RenewGamingKeyUseCase } from '../../application/use-cases/renew-gaming-
 import {
   assignGamingSlotSchema,
   createGamingAccountSchema,
+  createGamingMailboxSchema,
   createGamingProductSchema,
   gamingAccountIdSchema,
+  gamingDeviceIdSchema,
   gamingLookupQuerySchema,
+  listGamingAccountsQuerySchema,
   migratePayersToNewKeySchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
+  type CreateGamingMailboxDto,
   type CreateGamingProductDto,
   type GamingAccountIdDto,
+  type GamingDeviceIdDto,
   type GamingLookupQueryDto,
+  type ListGamingAccountsQueryDto,
   type MigratePayersToNewKeyDto,
   type RenewalsBoardQueryDto,
   type RenewGamingKeyDto,
 } from '../dto/pgsharp.dto';
 import { GamingResponseMapper } from '../mappers/gaming.response-mapper';
-
-const deviceIdSchema = z.object({
-  id: z.string().min(1),
-});
 
 @Controller('gaming')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -67,12 +70,31 @@ export class PgsharpController {
     private readonly lookupGaming: LookupGamingUseCase,
     private readonly renewGamingKey: RenewGamingKeyUseCase,
     private readonly migratePayersToNewKey: MigratePayersToNewKeyUseCase,
+    private readonly listGamingMailboxes: ListGamingMailboxesUseCase,
+    private readonly createGamingMailbox: CreateGamingMailboxUseCase,
   ) {}
 
   @Get('metrics')
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
   async metrics() {
     return this.getGamingMetrics.execute();
+  }
+
+  @Get('mailboxes')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async mailboxes() {
+    const items = await this.listGamingMailboxes.execute();
+    return { items };
+  }
+
+  @Post('mailboxes')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async createMailbox(
+    @Body(new ZodValidationPipe(createGamingMailboxSchema))
+    dto: CreateGamingMailboxDto,
+  ) {
+    return this.createGamingMailbox.execute(dto);
   }
 
   @Get('renewals')
@@ -115,8 +137,11 @@ export class PgsharpController {
 
   @Get('accounts')
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
-  async listAccounts() {
-    const accounts = await this.listGamingAccounts.execute();
+  async listAccounts(
+    @Query(new ZodValidationPipe(listGamingAccountsQuerySchema))
+    query: ListGamingAccountsQueryDto,
+  ) {
+    const accounts = await this.listGamingAccounts.execute(query);
     return accounts.map((account) =>
       GamingResponseMapper.toAccountResponse(account),
     );
@@ -171,7 +196,8 @@ export class PgsharpController {
   @HttpCode(HttpStatus.CREATED)
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
   async assign(
-    @Param(new ZodValidationPipe(deviceIdSchema)) params: { id: string },
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
     @Body(new ZodValidationPipe(assignGamingSlotSchema))
     dto: AssignGamingSlotDto,
   ) {

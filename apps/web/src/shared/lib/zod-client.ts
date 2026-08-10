@@ -13,6 +13,9 @@ export function parseClient<TSchema extends z.ZodType>(
   schema: TSchema,
   data: unknown,
 ): z.infer<TSchema> {
+  if (schema == null || typeof schema.parse !== 'function') {
+    throw new Error('Schema de validación no disponible. Recargá la página.');
+  }
   return schema.parse(data);
 }
 

@@ -12,3 +12,17 @@ export const createGamingProductSchema = z.object({
 });
 
 export type CreateGamingProductDto = z.infer<typeof createGamingProductSchema>;
+
+export const gamingProductResponseSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  category: z.string(),
+  platform: z.string(),
+  costPrice: z.number(),
+  salePrice: z.number(),
+  isActive: z.boolean(),
+});
+
+export type GamingProductResponseDto = z.infer<
+  typeof gamingProductResponseSchema
+>;

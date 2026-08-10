@@ -7,7 +7,8 @@ import {
   ResetPasswordPage,
   VerifyEmailPage,
 } from '../features/auth';
-import { StaffPage } from '../features/staff';
+import { StaffFormPage, StaffPage } from '../features/staff';
+import { SettingsRoutes } from '../features/settings';
 import { PgsharpRoutes } from '../features/pgsharp';
 
 import { AdminShell } from './layout/admin-shell';
@@ -29,6 +30,12 @@ export function AppRoutes() {
         <Route path="/app" element={<AdminShell />}>
           <Route index element={<HomePage />} />
           <Route path="staff" element={<StaffPage />} />
+          <Route path="staff/nuevo" element={<StaffFormPage mode="create" />} />
+          <Route
+            path="staff/:id/editar"
+            element={<StaffFormPage mode="edit" />}
+          />
+          <Route path="settings/*" element={<SettingsRoutes />} />
           <Route path="pgsharp/*" element={<PgsharpRoutes />} />
         </Route>
       </Route>

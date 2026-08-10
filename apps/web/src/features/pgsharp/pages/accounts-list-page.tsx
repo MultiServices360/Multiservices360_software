@@ -1,158 +1,248 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-
-import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
-  fetchGamingMetrics,
-  listGamingAccounts,
-  type GamingAccount,
-  type GamingMetrics,
-} from '../api/pgsharp-api';
+  GAMING_BILLING_CYCLES,
+  PGSHARP_KEY_COST_USD,
+  type GamingBillingCycle,
+} from '@ms360/shared';
 
-export function AccountsListPage() {
-  const [accounts, setAccounts] = useState<GamingAccount[]>([]);
-  const [metrics, setMetrics] = useState<GamingMetrics | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+import {
+  accountHealth,
+  type AccountHealth,
+} from '../../dashboard/lib/dashboard-metrics';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
+import { PageToolbar, SegmentedControl } from '../../../shared/ui';
+import {
+  AccountsEmptyState,
+  AccountsGridView,
+  AccountsListView,
+} from '../components/accounts-views';
+import { CreateMailboxDialog } from '../components/create-mailbox-dialog';
+import { useGamingAccounts } from '../hooks/use-pgsharp-queries';
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [list, stats] = await Promise.all([
-          listGamingAccounts(),
-          fetchGamingMetrics(),
-        ]);
-        if (!cancelled) {
-          setAccounts(list);
-          setMetrics(stats);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudieron cargar las cuentas'));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
+type AccountsListPageProps = {
+  billingCycle: GamingBillingCycle;
+};
+
+type StatusFilter = 'todos' | AccountHealth;
+
+const PGSHARP_VIEW_KEY = 'ms360-pgsharp-accounts-view';
+
+const STATUS_OPTIONS = [
+  { value: 'todos' as const, label: 'Todos' },
+  { value: 'activo' as const, label: 'Activo' },
+  { value: 'pendiente' as const, label: 'Por vencer' },
+  { value: 'expirado' as const, label: 'Expirado' },
+];
+
+function planMeta(cycle: GamingBillingCycle) {
+  if (cycle === GAMING_BILLING_CYCLES.QUARTERLY) {
+    return {
+      title: 'Plan Trimestral',
+      subtitle: `KEY PGSharp $${PGSHARP_KEY_COST_USD.QUARTERLY} USD · renovación +3 meses`,
+      nuevaHref: '/app/pgsharp/nueva?plan=QUARTERLY',
+      backHref: '/app/pgsharp',
+      planSlug: 'trimestral' as const,
     };
-  }, []);
+  }
+  return {
+    title: 'Plan Mensual',
+    subtitle: `KEY PGSharp $${PGSHARP_KEY_COST_USD.MONTHLY} USD · renovación +1 mes`,
+    nuevaHref: '/app/pgsharp/nueva?plan=MONTHLY',
+    backHref: '/app/pgsharp',
+    planSlug: 'mensual' as const,
+  };
+}
+
+function StatCard({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: string | number;
+  tone?: 'default' | 'success' | 'warning' | 'danger';
+}) {
+  const valueClass =
+    tone === 'success'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'warning'
+        ? 'text-amber-600 dark:text-amber-400'
+        : tone === 'danger'
+          ? 'text-brand'
+          : 'text-fg';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">PGSharp</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Cuentas, keys y slots disponibles.
-          </p>
-        </div>
-        <div className="flex gap-2">
+    <div className="min-w-0 rounded-2xl border border-border/80 bg-surface px-3 py-3 shadow-[0_8px_24px_rgba(40,10,10,0.04)] sm:px-4 sm:py-3.5">
+      <p className="text-[10px] font-medium tracking-wider text-fg-muted uppercase sm:text-[11px]">
+        {label}
+      </p>
+      <p
+        className={[
+          'mt-1.5 font-display text-[24px] leading-none font-semibold tabular-nums sm:text-[28px]',
+          valueClass,
+        ].join(' ')}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
+  const meta = planMeta(billingCycle);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
+  const [mailboxOpen, setMailboxOpen] = useState(false);
+  const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_VIEW_KEY);
+
+  const {
+    data: accounts = [],
+    isLoading,
+    error: queryError,
+  } = useGamingAccounts(billingCycle);
+  const error = queryError
+    ? getErrorMessage(queryError, 'No se pudieron cargar las cuentas')
+    : null;
+  const loading = isLoading;
+
+  const healthCounts = useMemo(() => {
+    const counts = { activo: 0, pendiente: 0, expirado: 0 };
+    for (const account of accounts) {
+      counts[accountHealth(account)] += 1;
+    }
+    return counts;
+  }, [accounts]);
+
+  const freeSlots = accounts.reduce((s, a) => s + a.availableSlots, 0);
+  const occupied = accounts.reduce(
+    (s, a) => s + a.devices.filter((d) => d.status === 'OCCUPIED').length,
+    0,
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return accounts.filter((account) => {
+      if (statusFilter !== 'todos' && accountHealth(account) !== statusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay =
+        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''} ${account.accountId}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [accounts, query, statusFilter]);
+
+  return (
+    <div className="w-full min-w-0 max-w-full space-y-5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <Link
-            to="/app/pgsharp/renovaciones"
-            className="rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+            to={meta.backHref}
+            className="text-sm font-medium text-brand hover:opacity-80"
+          >
+            ← Planes
+          </Link>
+          <h1 className="mt-2 font-display text-[24px] leading-none font-semibold tracking-tight text-fg sm:text-[28px]">
+            {meta.title}
+          </h1>
+          <p className="mt-1.5 text-sm text-fg-muted">{meta.subtitle}</p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Link
+            to={`/app/pgsharp/renovaciones?plan=${billingCycle}`}
+            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
           >
             Renovaciones
           </Link>
-          <Link
-            to="/app/pgsharp/buscar"
-            className="rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+          <button
+            type="button"
+            onClick={() => setMailboxOpen(true)}
+            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
           >
-            Buscar
-          </Link>
+            Nuevo correo
+          </button>
           <Link
-            to="/app/pgsharp/nueva"
-            className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+            to={meta.nuevaHref}
+            className="inline-flex items-center justify-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white transition hover:brightness-110"
           >
             Nueva KEY
           </Link>
         </div>
       </div>
 
-      {metrics ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(
-            [
-              ['Slots libres', metrics.availableSlots],
-              ['Slots ocupados', metrics.occupiedSlots],
-              ['Cuentas activas', metrics.activeAccounts],
-              ['Por vencer (7d)', metrics.accountsExpiringSoon],
-            ] as const
-          ).map(([label, value]) => (
-            <div
-              key={label}
-              className="rounded border border-slate-200 bg-white p-4"
-            >
-              <p className="text-xs uppercase tracking-wide text-slate-500">
-                {label}
-              </p>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <StatCard
+          label="Total KEY"
+          value={loading ? '…' : accounts.length}
+        />
+        <StatCard
+          label="Activas"
+          value={loading ? '…' : healthCounts.activo}
+          tone="success"
+        />
+        <StatCard
+          label="Por vencer"
+          value={loading ? '…' : healthCounts.pendiente}
+          tone="warning"
+        />
+        <StatCard
+          label="Expiradas"
+          value={loading ? '…' : healthCounts.expirado}
+          tone="danger"
+        />
+      </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      <p className="text-[12px] text-fg-muted">
+        Slots: {loading ? '…' : `${freeSlots} libres · ${occupied} ocupados`}
+      </p>
 
-      <section className="overflow-hidden rounded border border-slate-200 bg-white">
-        {loading ? (
-          <p className="p-4 text-sm text-slate-600">Cargando…</p>
-        ) : accounts.length === 0 ? (
-          <p className="p-4 text-sm text-slate-600">
-            No hay cuentas todavía.{' '}
-            <Link className="underline" to="/app/pgsharp/nueva">
-              Crear la primera
-            </Link>
-          </p>
-        ) : (
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-3 py-2 font-medium">KEY</th>
-                <th className="px-3 py-2 font-medium">Email</th>
-                <th className="px-3 py-2 font-medium">Vence</th>
-                <th className="px-3 py-2 font-medium">Slots libres</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.map((account) => (
-                <tr
-                  key={account.id}
-                  className="border-b border-slate-100 last:border-0"
-                >
-                  <td className="px-3 py-2">
-                    <Link
-                      className="font-mono text-xs font-medium underline"
-                      to={`/app/pgsharp/${account.id}`}
-                    >
-                      {account.pgsharpKey}
-                    </Link>
-                    {account.hasEmptySlots ? (
-                      <div className="text-xs text-amber-700">
-                        Slot pendiente
-                      </div>
-                    ) : null}
-                    {account.groupLabel ? (
-                      <div className="text-xs text-slate-500">
-                        {account.groupLabel}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-2">{account.email}</td>
-                  <td className="px-3 py-2">
-                    {new Date(account.accountEndDate).toLocaleDateString()}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
-                    {account.availableSlots}/{account.maxDevices}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <PageToolbar
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder={`Buscar KEY en ${meta.planSlug}…`}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        filters={
+          <SegmentedControl
+            ariaLabel="Filtrar por estado"
+            options={STATUS_OPTIONS}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            size="sm"
+          />
+        }
+      />
+      <p className="-mt-3 text-[12px] text-fg-muted">
+        Búsqueda solo dentro de este plan (no mezcla con el otro ciclo).
+      </p>
+
+      {error ? <p className="text-sm text-brand">{error}</p> : null}
+
+      {loading ? (
+        <p className="text-sm text-fg-muted">Cargando…</p>
+      ) : accounts.length === 0 ? (
+        <AccountsEmptyState>
+          No hay cuentas en este plan.{' '}
+          <Link className="font-medium text-brand underline" to={meta.nuevaHref}>
+            Crear la primera KEY
+          </Link>
+        </AccountsEmptyState>
+      ) : filtered.length === 0 ? (
+        <AccountsEmptyState>
+          Ninguna KEY coincide con el filtro.
+        </AccountsEmptyState>
+      ) : viewMode === 'grid' ? (
+        <AccountsGridView accounts={filtered} />
+      ) : (
+        <AccountsListView accounts={filtered} />
+      )}
+
+      <CreateMailboxDialog
+        open={mailboxOpen}
+        onClose={() => setMailboxOpen(false)}
+      />
     </div>
   );
 }

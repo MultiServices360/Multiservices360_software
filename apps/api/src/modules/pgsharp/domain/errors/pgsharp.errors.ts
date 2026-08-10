@@ -91,3 +91,32 @@ export class InvalidRenewEndDateError extends Error {
     this.name = 'InvalidRenewEndDateError';
   }
 }
+
+export class GamingMailboxNotFoundError extends Error {
+  readonly httpStatus = 404 as const;
+
+  constructor(id: string) {
+    super(`No se encontró la cuenta Gmail con id ${id}`);
+    this.name = 'GamingMailboxNotFoundError';
+  }
+}
+
+export class GamingMailboxAlreadyExistsError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor(email: string) {
+    super(`Ya existe una cuenta Gmail registrada: ${email}`);
+    this.name = 'GamingMailboxAlreadyExistsError';
+  }
+}
+
+export class GamingMailboxCredentialsRequiredError extends Error {
+  readonly httpStatus = 400 as const;
+
+  constructor() {
+    super(
+      'Elegí una cuenta Gmail del catálogo o ingresá email y contraseña nuevos',
+    );
+    this.name = 'GamingMailboxCredentialsRequiredError';
+  }
+}

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { PgsharpModule } from './modules/pgsharp/pgsharp.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { ConfigModule } from './core/config/index';
 import { DatabaseModule } from './core/database/index';
@@ -14,6 +15,7 @@ import { MailModule } from './core/mail/index';
     MailModule,
     AuthModule,
     StaffModule,
+    SettingsModule,
     PgsharpModule,
   ],
 })

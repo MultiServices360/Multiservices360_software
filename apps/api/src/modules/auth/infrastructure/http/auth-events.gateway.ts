@@ -31,6 +31,8 @@ export class AuthEventsGateway implements OnGatewayConnection {
       }
       const payload = await this.jwtTokenService.verifyAccessToken(token);
       await client.join(`user:${payload.sub}`);
+      // All authenticated staff hear staff-wide events (e.g. email verified).
+      await client.join('staff');
       client.data.userId = payload.sub;
     } catch (error) {
       this.logger.warn(`Socket auth failed: ${String(error)}`);
@@ -39,7 +41,9 @@ export class AuthEventsGateway implements OnGatewayConnection {
   }
 
   emitEmailVerified(userId: string): void {
-    this.server.to(`user:${userId}`).emit('email.verified', { userId });
+    const payload = { userId };
+    this.server.to(`user:${userId}`).emit('email.verified', payload);
+    this.server.to('staff').emit('staff.email.verified', payload);
   }
 }
 

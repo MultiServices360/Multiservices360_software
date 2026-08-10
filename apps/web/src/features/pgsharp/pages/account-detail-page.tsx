@@ -1,79 +1,114 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-  addCalendarMonth,
-  buildPgsharpWhatsAppTemplate,
-} from '@ms360/shared';
+import { addCalendarMonths, PGSHARP_RENEW_MONTHS } from '@ms360/shared';
 
-import { useAuthStore } from '../../auth/store/auth-store';
+import { accountHealth } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { AccountDevicesTable } from '../components/account-devices-table';
+import { AccountStatusBadge } from '../components/account-status-badge';
 import {
-  assignGamingSlot,
-  createGamingProduct,
-  getGamingAccount,
-  listGamingProducts,
-  migratePayersToNewKey,
-  renewGamingKey,
-  type GamingAccount,
-  type GamingProduct,
-} from '../api/pgsharp-api';
+  useGamingAccount,
+  useRenewGamingKey,
+} from '../hooks/use-pgsharp-queries';
+
+function formatMarginBs(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return new Intl.NumberFormat('es-BO', {
+    style: 'currency',
+    currency: 'BOB',
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  }).format(rounded);
+}
+
+function IconCopy({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect
+        x="8"
+        y="8"
+        width="11"
+        height="11"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M6.5 15H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function MarginStat({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: string;
+  tone?: 'default' | 'success' | 'warning' | 'danger';
+}) {
+  const valueClass =
+    tone === 'success'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'warning'
+        ? 'text-amber-600 dark:text-amber-400'
+        : tone === 'danger'
+          ? 'text-brand'
+          : 'text-fg';
+
+  return (
+    <div className="min-w-0 rounded-xl border border-border/70 bg-[color-mix(in_srgb,var(--brand)_4%,var(--surface))] px-3 py-3 sm:px-4">
+      <p className="text-[10px] font-medium tracking-wider text-fg-muted uppercase sm:text-[11px]">
+        {label}
+      </p>
+      <p
+        className={[
+          'mt-1.5 font-display text-lg font-semibold tabular-nums sm:text-xl',
+          valueClass,
+        ].join(' ')}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
 
 export function AccountDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const user = useAuthStore((s) => s.user);
-  const [account, setAccount] = useState<GamingAccount | null>(null);
-  const [products, setProducts] = useState<GamingProduct[]>([]);
-  const [error, setError] = useState<string | null>(null);
+
+  const {
+    data: account,
+    error: accountError,
+    isLoading: accountLoading,
+  } = useGamingAccount(id);
+
+  const renewMutation = useRenewGamingKey();
+
+  const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [waCopy, setWaCopy] = useState<string | null>(null);
-  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [customerName, setCustomerName] = useState('');
-  const [customerWhatsapp, setCustomerWhatsapp] = useState('+');
-  const [pricePaid, setPricePaid] = useState('22');
-  const [productId, setProductId] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [migrateOpen, setMigrateOpen] = useState(false);
-  const [newKey, setNewKey] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [newStart, setNewStart] = useState('');
-  const [newEnd, setNewEnd] = useState('');
-  const [newCost, setNewCost] = useState('66');
 
-  async function reload() {
-    if (!id) return;
-    const [acc, prods] = await Promise.all([
-      getGamingAccount(id),
-      listGamingProducts(),
-    ]);
-    setAccount(acc);
-    setProducts(prods);
-    if (!productId && prods[0]) setProductId(prods[0].id);
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        await reload();
-      } catch (err) {
-        if (!cancelled) {
-          setError(getErrorMessage(err, 'No se pudo cargar la cuenta'));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  const saving = renewMutation.isPending;
 
   const occupied = account?.devices.filter((d) => d.status === 'OCCUPIED') ?? [];
   const allOccupiedSelected =
     occupied.length > 0 &&
     occupied.every((d) => selected.includes(d.id)) &&
     selected.length === occupied.length;
+
+  const canRenew = !saving && allOccupiedSelected;
+  const canMigrate =
+    !saving &&
+    selected.length > 0 &&
+    !allOccupiedSelected &&
+    occupied.length > 0;
 
   function toggleDevice(devId: string) {
     setSelected((prev) =>
@@ -83,428 +118,237 @@ export function AccountDetailPage() {
     );
   }
 
-  async function ensureProduct() {
-    if (products.length > 0) return products[0]!.id;
-    if (user?.role !== 'ADMIN') {
-      throw new Error('No hay productos GAMING. Pedile a un admin que cree uno.');
-    }
-    const created = await createGamingProduct({
-      name: 'PGSharp slot',
-      platform: 'pgsharp',
-      costPrice: account?.costPrice ?? 22,
-      salePrice: Number(pricePaid) || 22,
-    });
-    setProducts([created]);
-    setProductId(created.id);
-    return created.id;
-  }
-
-  async function onAssign(event: FormEvent) {
-    event.preventDefault();
-    if (!deviceId || !account) return;
-    setSaving(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const resolvedProductId = productId || (await ensureProduct());
-      const result = await assignGamingSlot(deviceId, {
-        customerName,
-        customerWhatsapp,
-        pricePaid: Number(pricePaid),
-        productId: resolvedProductId,
-      });
-      setAccount(result.account);
-      setDeviceId(null);
-      setCustomerName('');
-      setCustomerWhatsapp('+');
-      setPricePaid('22');
-      setMessage(`Slot asignado. Claim ${result.claimId}`);
-      setWaCopy(
-        buildPgsharpWhatsAppTemplate({
-          pgsharpKey: result.account.pgsharpKey,
-          claimId: result.claimId,
-          acquiredAt: new Date(),
-        }),
-      );
-    } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo asignar el slot'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function onRenew() {
     if (!account || !id) return;
-    setSaving(true);
-    setError(null);
+    setActionError(null);
     try {
-      const result = await renewGamingKey(id, {
-        renewingDeviceIds: selected,
-        redeliver: false,
+      const result = await renewMutation.mutateAsync({
+        id,
+        dto: {
+          renewingDeviceIds: selected,
+          redeliver: false,
+        },
       });
-      setAccount(result.account);
       setMessage(
-        `KEY renovada hasta ${new Date(result.account.accountEndDate).toLocaleDateString()}`,
+        `KEY renovada hasta ${new Date(result.account.accountEndDate).toLocaleDateString('es-BO')}`,
       );
       setSelected([]);
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo renovar'));
-    } finally {
-      setSaving(false);
+      setActionError(getErrorMessage(err, 'No se pudo renovar'));
     }
   }
 
-  async function onMigrate(event: FormEvent) {
-    event.preventDefault();
-    if (!id || !account) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const resolvedProductId = productId || (await ensureProduct());
-      const result = await migratePayersToNewKey(id, {
-        payerDeviceIds: selected,
-        pgsharpKey: newKey,
-        password: newPassword,
-        accountStartDate: new Date(newStart),
-        accountEndDate: new Date(newEnd),
-        costPrice: Number(newCost),
-        productId: resolvedProductId,
-        maxDevices: 3,
-      });
-      setMessage(`Migrado a KEY nueva. Claims: ${result.claimIds.join(', ')}`);
-      if (result.claimIds[0]) {
-        setWaCopy(
-          buildPgsharpWhatsAppTemplate({
-            pgsharpKey: result.newAccount.pgsharpKey,
-            claimId: result.claimIds[0],
-            acquiredAt: new Date(result.newAccount.accountStartDate),
-          }),
-        );
-      }
-      navigate(`/app/pgsharp/${result.newAccount.id}`);
-    } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo migrar'));
-    } finally {
-      setSaving(false);
-    }
+  function openMigrate() {
+    if (!id || selected.length === 0) return;
+    navigate(`/app/pgsharp/${id}/migrar?slots=${selected.join(',')}`);
   }
 
-  if (!account && !error) {
-    return <p className="text-sm text-slate-600">Cargando…</p>;
+  async function copyKey() {
+    if (!account) return;
+    await navigator.clipboard.writeText(account.pgsharpKey);
+    setCopiedKey(true);
+    window.setTimeout(() => setCopiedKey(false), 1600);
+  }
+
+  const loadError = accountError
+    ? getErrorMessage(accountError, 'No se pudo cargar la cuenta')
+    : null;
+  const error = actionError ?? loadError;
+
+  if (accountLoading && !account) {
+    return (
+      <p className="px-1 text-sm text-fg-muted">Cargando detalle de KEY…</p>
+    );
   }
 
   if (!account) {
-    return <p className="text-sm text-red-600">{error}</p>;
+    return (
+      <p className="text-sm text-brand">{error ?? 'Cuenta no encontrada'}</p>
+    );
   }
 
-  const suggestedEnd = addCalendarMonth(new Date(account.accountEndDate));
+  const renewMonths = PGSHARP_RENEW_MONTHS[account.billingCycle] ?? 1;
+  const suggestedEnd = addCalendarMonths(
+    new Date(account.accountEndDate),
+    renewMonths,
+  );
+  const health = accountHealth(account);
+  const planLabel =
+    account.billingCycle === 'QUARTERLY' ? 'Trimestral' : 'Mensual';
+  const backHref =
+    account.billingCycle === 'QUARTERLY'
+      ? '/app/pgsharp/trimestral'
+      : '/app/pgsharp/mensual';
+
+  const renewHint = canRenew
+    ? `Extiende esta KEY hasta ~${suggestedEnd.toLocaleDateString('es-BO')}`
+    : occupied.length === 0
+      ? 'No hay slots ocupados para renovar'
+      : 'Seleccioná TODOS los slots ocupados';
+
+  const migrateHint = canMigrate
+    ? `Migrar ${selected.length} slot(s) a una KEY nueva`
+    : allOccupiedSelected
+      ? 'Si todos pagan, usá Renovar KEY (todos)'
+      : selected.length === 0
+        ? 'Seleccioná solo los slots que pagan'
+        : 'No hay slots ocupados';
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link className="text-sm underline" to="/app/pgsharp/renovaciones">
-          ← Renovaciones
+    <div className="w-full min-w-0 max-w-full space-y-5">
+      <div className="min-w-0">
+        <Link
+          to={backHref}
+          className="text-sm font-medium text-brand hover:opacity-80"
+        >
+          ← {planLabel}
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight font-mono text-base sm:text-2xl">
-          {account.pgsharpKey}
-        </h1>
-        <p className="text-sm text-slate-600">
-          {account.email} · vence{' '}
-          {new Date(account.accountEndDate).toLocaleDateString()}
+        <div className="mt-2 flex min-w-0 flex-wrap items-start gap-2">
+          <h1
+            className="min-w-0 flex-1 font-mono text-[15px] leading-snug font-semibold tracking-tight break-all text-fg sm:text-xl"
+            title={account.pgsharpKey}
+          >
+            {account.pgsharpKey}
+          </h1>
+          <button
+            type="button"
+            onClick={() => void copyKey()}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[12px] font-medium text-fg-muted transition hover:bg-brand-soft hover:text-brand"
+          >
+            <IconCopy className="h-3.5 w-3.5" />
+            {copiedKey ? 'Copiada' : 'Copiar'}
+          </button>
+        </div>
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-sm text-fg-muted">
+          <span className="truncate font-medium text-fg">{account.email}</span>
+          <span aria-hidden>·</span>
+          <span className="text-[#9a4a4a] dark:text-[#e0a8a8]">{planLabel}</span>
+          <AccountStatusBadge estado={health} />
+        </div>
+        <p className="mt-1.5 text-sm text-fg-muted">
+          Vence{' '}
+          <span className="font-semibold tabular-nums text-fg">
+            {new Date(account.accountEndDate).toLocaleDateString('es-BO')}
+          </span>
+          {account.groupLabel ? (
+            <>
+              {' '}
+              · Grupo <span className="text-fg">{account.groupLabel}</span>
+            </>
+          ) : null}
         </p>
       </div>
 
       {account.hasEmptySlots ? (
-        <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-          Te queda {account.availableSlots} slot(s) pendiente(s) de vender.
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
+          Te queda {account.availableSlots} slot
+          {account.availableSlots === 1 ? '' : 's'} pendiente
+          {account.availableSlots === 1 ? '' : 's'} de vender.
         </div>
       ) : null}
+
+      <div className="rounded-2xl border border-border/80 bg-surface p-3.5 shadow-[0_8px_24px_rgba(40,10,10,0.04)] sm:p-4">
+        <h2 className="font-display text-sm font-semibold text-fg">
+          Cómo renovar
+        </h2>
+        <ul className="mt-2 space-y-1.5 text-[13px] text-fg-muted">
+          <li>
+            <span className="font-semibold text-fg">Todos pagan:</span> marcá
+            todos los ocupados → <span className="text-fg">Renovar KEY</span>{' '}
+            (misma KEY, +{renewMonths} mes
+            {renewMonths > 1 ? 'es' : ''}).
+          </li>
+          <li>
+            <span className="font-semibold text-fg">Solo algunos pagan:</span>{' '}
+            marcá esos → <span className="text-fg">Nueva KEY (migrar)</span>. La
+            KEY vieja no se alarga; los que no pagan se quedan hasta el
+            vencimiento actual.
+          </li>
+        </ul>
+      </div>
 
       {account.margin ? (
-        <div className="grid gap-3 sm:grid-cols-4 rounded border border-slate-200 bg-white p-4 text-sm">
-          <div>
-            <p className="text-xs uppercase text-slate-500">Costo</p>
-            <p className="font-semibold tabular-nums">
-              {account.margin.costPrice} Bs
+        <section className="w-full min-w-0 space-y-3 rounded-2xl border border-border/80 bg-surface p-3.5 shadow-[0_8px_24px_rgba(40,10,10,0.04)] sm:p-4">
+          {account.costUsd != null && account.exchangeRateBs != null ? (
+            <p className="text-[13px] text-fg-muted">
+              Comprada a ${account.costUsd} · tasa {account.exchangeRateBs} ={' '}
+              {formatMarginBs(account.costPrice)}
             </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Cobrado</p>
-            <p className="font-semibold tabular-nums">
-              {account.margin.revenue} Bs
+          ) : (
+            <p className="text-[13px] text-fg-muted">
+              Costo histórico: {formatMarginBs(account.costPrice)} (sin snapshot
+              USD/tasa)
             </p>
+          )}
+          <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <MarginStat
+              label="Costo"
+              value={formatMarginBs(account.margin.costPrice)}
+            />
+            <MarginStat
+              label="Cobrado"
+              value={formatMarginBs(account.margin.revenue)}
+            />
+            <MarginStat
+              label="Ganancia"
+              value={formatMarginBs(account.margin.profit)}
+              tone={account.margin.profit >= 0 ? 'success' : 'danger'}
+            />
+            <MarginStat
+              label="Estado"
+              value={account.margin.underfunded ? 'Bajo costo' : 'OK'}
+              tone={account.margin.underfunded ? 'warning' : 'success'}
+            />
           </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Ganancia</p>
-            <p className="font-semibold tabular-nums">
-              {account.margin.profit} Bs
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Estado</p>
-            <p className="font-semibold">
-              {account.margin.underfunded ? 'Bajo costo' : 'OK'}
-            </p>
-          </div>
-        </div>
+        </section>
       ) : null}
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+      {error ? <p className="text-sm text-brand">{error}</p> : null}
+      {message ? (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-200">
+          {message}
+        </p>
+      ) : null}
 
-      <section className="overflow-hidden rounded border border-slate-200 bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-3 py-2 font-medium">Sel</th>
-              <th className="px-3 py-2 font-medium">Slot</th>
-              <th className="px-3 py-2 font-medium">Estado</th>
-              <th className="px-3 py-2 font-medium">Cliente</th>
-              <th className="px-3 py-2 font-medium">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {account.devices.map((device) => (
-              <tr
-                key={device.id}
-                className="border-b border-slate-100 last:border-0"
-              >
-                <td className="px-3 py-2">
-                  {device.status === 'OCCUPIED' ? (
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(device.id)}
-                      onChange={() => toggleDevice(device.id)}
-                    />
-                  ) : null}
-                </td>
-                <td className="px-3 py-2">{device.deviceLabel}</td>
-                <td className="px-3 py-2">{device.status}</td>
-                <td className="px-3 py-2">
-                  {device.customerWhatsapp ?? '—'}
-                  {device.pricePaid != null ? (
-                    <div className="text-xs text-slate-500">
-                      Bs {device.pricePaid}
-                    </div>
-                  ) : null}
-                </td>
-                <td className="px-3 py-2">
-                  {device.status === 'AVAILABLE' ? (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => setDeviceId(device.id)}
-                    >
-                      Asignar
-                    </button>
-                  ) : (
-                    <span className="text-slate-400">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <AccountDevicesTable
+        account={account}
+        selected={selected}
+        onToggleDevice={toggleDevice}
+        onAssignClick={(devId) =>
+          navigate(`/app/pgsharp/${id}/slots/${devId}/asignar`)
+        }
+      />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <button
           type="button"
-          disabled={saving || !allOccupiedSelected}
+          disabled={!canRenew}
           onClick={() => void onRenew()}
-          className="rounded bg-emerald-700 px-3 py-2 text-sm text-white disabled:opacity-40"
-          title={
-            allOccupiedSelected
-              ? `Sugerido: ${suggestedEnd.toLocaleDateString()}`
-              : 'Seleccioná TODOS los slots ocupados'
-          }
+          title={renewHint}
+          className="inline-flex items-center justify-center rounded-lg bg-brand px-3.5 py-2.5 text-sm font-medium text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Renovar KEY (todos)
         </button>
         <button
           type="button"
-          disabled={
-            saving ||
-            selected.length === 0 ||
-            allOccupiedSelected ||
-            occupied.length === 0
-          }
-          onClick={() => {
-            setMigrateOpen(true);
-            const start = new Date();
-            setNewStart(start.toISOString().slice(0, 10));
-            setNewEnd(addCalendarMonth(start).toISOString().slice(0, 10));
-          }}
-          className="rounded bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-40"
+          disabled={!canMigrate}
+          onClick={openMigrate}
+          title={migrateHint}
+          className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3.5 py-2.5 text-sm font-medium text-fg transition hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-40"
         >
           Nueva KEY (migrar parcial)
         </button>
+        {selected.length > 0 ? (
+          <p className="text-[12px] text-fg-muted sm:ml-1">
+            {selected.length} seleccionado
+            {selected.length === 1 ? '' : 's'}
+            {allOccupiedSelected ? ' · renovación total' : ' · migración parcial'}
+          </p>
+        ) : (
+          <p className="text-[12px] text-fg-muted sm:ml-1">{renewHint}</p>
+        )}
       </div>
 
-      {deviceId ? (
-        <form
-          className="max-w-md space-y-3 rounded border border-slate-200 bg-white p-4"
-          onSubmit={(e) => void onAssign(e)}
-        >
-          <h2 className="text-lg font-semibold">Asignar slot</h2>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Nombre cliente</span>
-            <input
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">WhatsApp</span>
-            <input
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={customerWhatsapp}
-              onChange={(e) => setCustomerWhatsapp(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Precio cobrado (Bs)</span>
-            <input
-              type="number"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={pricePaid}
-              onChange={(e) => setPricePaid(e.target.value)}
-              required
-            />
-          </label>
-          {products.length > 0 ? (
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">Producto</span>
-              <select
-                className="w-full rounded border border-slate-300 px-3 py-2"
-                value={productId}
-                onChange={(e) => setProductId(e.target.value)}
-              >
-                {products.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} (ref {product.salePrice})
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-60"
-            >
-              {saving ? 'Asignando…' : 'Confirmar venta'}
-            </button>
-            <button
-              type="button"
-              className="rounded border border-slate-300 px-4 py-2 text-sm"
-              onClick={() => setDeviceId(null)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      {migrateOpen ? (
-        <form
-          className="max-w-md space-y-3 rounded border border-slate-200 bg-white p-4"
-          onSubmit={(e) => void onMigrate(e)}
-        >
-          <h2 className="text-lg font-semibold">Migrar a KEY nueva</h2>
-          <p className="text-xs text-slate-600">
-            La KEY actual no se extiende. Solo pasan los slots seleccionados (
-            {selected.length}).
-          </p>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Nueva KEY</span>
-            <input
-              className="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs"
-              value={newKey}
-              onChange={(e) => setNewKey(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Password Gmail</span>
-            <input
-              type="password"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Inicio</span>
-            <input
-              type="date"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newStart}
-              onChange={(e) => setNewStart(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Fin (+1 mes sugerido)</span>
-            <input
-              type="date"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newEnd}
-              onChange={(e) => setNewEnd(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">Costo KEY (Bs)</span>
-            <input
-              type="number"
-              className="w-full rounded border border-slate-300 px-3 py-2"
-              value={newCost}
-              onChange={(e) => setNewCost(e.target.value)}
-              required
-            />
-          </label>
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-60"
-            >
-              {saving ? 'Migrando…' : 'Crear KEY y migrar'}
-            </button>
-            <button
-              type="button"
-              className="rounded border border-slate-300 px-4 py-2 text-sm"
-              onClick={() => setMigrateOpen(false)}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      {waCopy ? (
-        <div className="space-y-2 rounded border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Mensaje WhatsApp</h2>
-            <button
-              type="button"
-              className="text-sm underline"
-              onClick={() => void navigator.clipboard.writeText(waCopy)}
-            >
-              Copiar
-            </button>
-          </div>
-          <pre className="whitespace-pre-wrap text-xs text-slate-700">
-            {waCopy}
-          </pre>
-        </div>
-      ) : null}
     </div>
   );
 }

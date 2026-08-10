@@ -1,10 +1,10 @@
 import type { GamingAccount } from '../../domain/entities/gaming-account.entity';
 import type {
   AssignSlotResult,
-  LookupResult,
   MigratePayersResult,
   RenewKeyResult,
 } from '../../domain/repositories/gaming-account.repository';
+import type { LookupResult } from '../../domain/repositories/gaming-read.repository';
 
 function marginOf(account: GamingAccount) {
   const revenue = account.devices
@@ -31,9 +31,12 @@ export class GamingResponseMapper {
       groupLabel: account.groupLabel,
       email: account.email,
       maxDevices: account.maxDevices,
+      billingCycle: account.billingCycle,
       accountStartDate: account.accountStartDate,
       accountEndDate: account.accountEndDate,
       costPrice: account.costPrice,
+      costUsd: account.costUsd,
+      exchangeRateBs: account.exchangeRateBs,
       notes: account.notes,
       isActive: account.isActive,
       availableSlots,

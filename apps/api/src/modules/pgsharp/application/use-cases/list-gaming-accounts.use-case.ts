@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { ListGamingAccountsQueryDto } from '@ms360/shared';
 
 import { GamingAccount } from '../../domain/entities/gaming-account.entity';
 import { GamingAccountRepository } from '../../domain/repositories/gaming-account.repository';
@@ -9,7 +10,12 @@ export class ListGamingAccountsUseCase {
     private readonly gamingAccountRepository: GamingAccountRepository,
   ) {}
 
-  async execute(): Promise<GamingAccount[]> {
+  async execute(query: ListGamingAccountsQueryDto = {}): Promise<GamingAccount[]> {
+    if (query.billingCycle) {
+      return this.gamingAccountRepository.findAll({
+        billingCycle: query.billingCycle,
+      });
+    }
     return this.gamingAccountRepository.findAll();
   }
 }

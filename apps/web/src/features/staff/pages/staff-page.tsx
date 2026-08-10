@@ -1,317 +1,196 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { USER_ROLES } from '@ms360/shared';
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 
+import { resendVerification } from '../../auth/api/auth-api';
 import { useAuthStore } from '../../auth/store/auth-store';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import {
-  createStaff,
-  deactivateStaff,
-  listStaff,
-  requestStaffPasswordReset,
-  updateStaff,
-  type StaffMember,
-} from '../api/staff-api';
+  PageToolbar,
+  Pagination,
+  SegmentedControl,
+} from '../../../shared/ui';
+import type { StaffMember } from '../api/staff-api';
+import {
+  StaffMemberGridView,
+  StaffMemberListView,
+  type StaffMemberActions,
+} from '../components/staff-member-views';
+import {
+  useDeactivateStaff,
+  useRequestStaffPasswordReset,
+  useStaffList,
+} from '../hooks/use-staff-queries';
+import { useStaffRealtime } from '../hooks/use-staff-realtime';
 
-type FormState = {
-  username: string;
-  email: string;
-  whatsapp: string;
-  name: string;
-  lastName: string;
-  country: string;
-  role: 'ADMIN' | 'OPERATOR';
-  isActive: boolean;
-};
+type StaffFilter = 'all' | 'active' | 'inactive' | 'mail_pending';
 
-const emptyForm = (): FormState => ({
-  username: '',
-  email: '',
-  whatsapp: '',
-  name: '',
-  lastName: '',
-  country: 'ar',
-  role: USER_ROLES.OPERATOR,
-  isActive: true,
-});
+const STAFF_VIEW_KEY = 'ms360-staff-view';
 
-function toForm(member: StaffMember): FormState {
-  return {
-    username: member.username,
-    email: member.email,
-    whatsapp: member.whatsapp,
-    name: member.name,
-    lastName: member.lastName ?? '',
-    country: member.country ?? 'ar',
-    role: member.role === 'ADMIN' ? 'ADMIN' : 'OPERATOR',
-    isActive: member.isActive,
-  };
-}
+const STAFF_FILTER_OPTIONS = [
+  { value: 'all' as const, label: 'Todos' },
+  { value: 'active' as const, label: 'Activos' },
+  { value: 'inactive' as const, label: 'Inactivos' },
+  { value: 'mail_pending' as const, label: 'Pendiente' },
+] as const;
 
 export function StaffPage() {
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'ADMIN';
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(12);
   const [message, setMessage] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [staffFilter, setStaffFilter] = useState<StaffFilter>('all');
+  const [viewMode, setViewMode] = usePersistedViewMode(STAFF_VIEW_KEY);
 
-  async function reload() {
-    setLoading(true);
-    setError(null);
-    try {
-      setStaff(await listStaff());
-    } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo cargar el listado de staff'));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const {
+    data,
+    isLoading,
+    error: listError,
+  } = useStaffList(
+    { page, pageSize, q: debouncedQuery, status: staffFilter },
+    isAdmin,
+  );
+  const deactivateMutation = useDeactivateStaff();
+  const resetMutation = useRequestStaffPasswordReset();
+
+  useStaffRealtime();
+
+  const staff = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const loading = isLoading;
+  const error =
+    actionError ??
+    (listError ? getErrorMessage(listError, 'No se pudo cargar el listado de staff') : null);
 
   useEffect(() => {
-    if (!isAdmin) return;
-    void reload();
-  }, [isAdmin]);
+    const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [query]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedQuery, staffFilter]);
+
+  const activeCount = staff.filter((m) => m.isActive).length;
+  const onlineCount = staff.filter((m) => {
+    if (!m.isActive || !m.isEmailVerified || !m.lastLoginAt) return false;
+    return Date.now() - new Date(m.lastLoginAt).getTime() < 15 * 60 * 1000;
+  }).length;
 
   if (!isAdmin) {
     return <Navigate to="/app" replace />;
   }
 
-  function startCreate() {
-    setEditingId(null);
-    setForm(emptyForm());
-    setMessage(null);
-    setError(null);
-  }
-
-  function startEdit(member: StaffMember) {
-    setEditingId(member.id);
-    setForm(toForm(member));
-    setMessage(null);
-    setError(null);
-  }
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    setError(null);
-    setMessage(null);
-
-    const payload = {
-      username: form.username,
-      email: form.email,
-      whatsapp: form.whatsapp,
-      name: form.name,
-      lastName: form.lastName || undefined,
-      country: form.country,
-      role: form.role,
-      isActive: form.isActive,
-    };
-
-    try {
-      if (editingId) {
-        await updateStaff(editingId, payload);
-        setMessage('Staff actualizado.');
-      } else {
-        await createStaff(payload);
-        setMessage('Staff creado. Se envió el correo de verificación.');
-        setForm(emptyForm());
-      }
-      await reload();
-    } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo guardar el staff'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function onDeactivate(id: string) {
     if (!window.confirm('¿Desactivar este miembro del staff?')) return;
-    setError(null);
+    setActionError(null);
     try {
-      await deactivateStaff(id);
+      await deactivateMutation.mutateAsync(id);
       setMessage('Staff desactivado.');
-      if (editingId === id) startCreate();
-      await reload();
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo desactivar'));
+      setActionError(getErrorMessage(err, 'No se pudo desactivar'));
     }
   }
 
   async function onRequestReset(id: string) {
-    setError(null);
+    setActionError(null);
     try {
-      await requestStaffPasswordReset(id);
+      await resetMutation.mutateAsync(id);
       setMessage('Se encoló el correo de restablecimiento.');
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo pedir el reset'));
+      setActionError(getErrorMessage(err, 'No se pudo pedir el reset'));
     }
   }
 
+  async function onResendMail(member: StaffMember) {
+    setActionError(null);
+    try {
+      await resendVerification({ email: member.email });
+      setMessage(`Se reenvió la verificación a ${member.email}.`);
+    } catch (err) {
+      setActionError(getErrorMessage(err, 'No se pudo reenviar el correo'));
+    }
+  }
+
+  const memberActions: StaffMemberActions = {
+    onEdit: (member) => navigate(`/app/staff/${member.id}/editar`),
+    onDeactivate: (id) => void onDeactivate(id),
+    onRequestReset: (id) => void onRequestReset(id),
+    onResendMail: (member) => void onResendMail(member),
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 max-w-full space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Crear, editar, desactivar y pedir reset de contraseña.
+          <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-fg sm:text-[2rem]">
+            Gestión de Staff
+          </h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            {total} miembro{total === 1 ? '' : 's'}
+            {onlineCount > 0
+              ? ` — ${onlineCount} en línea en esta página`
+              : activeCount > 0
+                ? ` — ${activeCount} activos en esta página`
+                : ''}
           </p>
         </div>
         <button
           type="button"
-          onClick={startCreate}
-          className="rounded bg-slate-900 px-3 py-2 text-sm text-white"
+          onClick={() => navigate('/app/staff/nuevo')}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(235,3,9,0.25)] transition hover:brightness-110"
         >
-          Nuevo staff
+          + Nuevo miembro
         </button>
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+      {error ? <p className="text-sm text-brand">{error}</p> : null}
+      {message ? (
+        <p className="text-sm text-emerald-700 dark:text-emerald-400">{message}</p>
+      ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <section className="overflow-hidden rounded border border-slate-200 bg-white">
-          {loading ? (
-            <p className="p-4 text-sm text-slate-600">Cargando…</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Usuario</th>
-                    <th className="px-3 py-2 font-medium">Rol</th>
-                    <th className="px-3 py-2 font-medium">Estado</th>
-                    <th className="px-3 py-2 font-medium">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {staff.map((member) => (
-                    <tr
-                      key={member.id}
-                      className="border-b border-slate-100 last:border-0"
-                    >
-                      <td className="px-3 py-2">
-                        <div className="font-medium">{member.username}</div>
-                        <div className="text-xs text-slate-500">
-                          {member.email}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">{member.role}</td>
-                      <td className="px-3 py-2">
-                        {member.isActive ? (
-                          <span className="text-emerald-700">Activo</span>
-                        ) : (
-                          <span className="text-slate-500">Inactivo</span>
-                        )}
-                        {!member.isEmailVerified ? (
-                          <div className="text-xs text-amber-700">
-                            Mail pendiente
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className="underline"
-                            onClick={() => startEdit(member)}
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="underline"
-                            onClick={() => void onRequestReset(member.id)}
-                          >
-                            Reset
-                          </button>
-                          {member.isActive ? (
-                            <button
-                              type="button"
-                              className="text-red-700 underline"
-                              onClick={() => void onDeactivate(member.id)}
-                            >
-                              Desactivar
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+      <PageToolbar
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Buscar por nombre o rol…"
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        filters={
+          <SegmentedControl
+            ariaLabel="Filtrar staff"
+            options={STAFF_FILTER_OPTIONS}
+            value={staffFilter}
+            onChange={setStaffFilter}
+            size="sm"
+          />
+        }
+      />
 
-        <section className="rounded border border-slate-200 bg-white p-4">
-          <h2 className="text-lg font-semibold">
-            {editingId ? 'Editar staff' : 'Crear staff'}
-          </h2>
-          <form className="mt-4 space-y-3" onSubmit={(e) => void onSubmit(e)}>
-            {(
-              [
-                ['username', 'Usuario'],
-                ['email', 'Correo'],
-                ['whatsapp', 'WhatsApp'],
-                ['name', 'Nombre'],
-                ['lastName', 'Apellido'],
-                ['country', 'País'],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="block space-y-1 text-sm">
-                <span className="font-medium text-slate-700">{label}</span>
-                <input
-                  className="w-full rounded border border-slate-300 px-3 py-2"
-                  value={form[key]}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, [key]: e.target.value }))
-                  }
-                />
-              </label>
-            ))}
+      {loading ? (
+        <p className="text-sm text-fg-muted">Cargando…</p>
+      ) : staff.length === 0 ? (
+        <p className="rounded-xl border border-border bg-surface px-5 py-8 text-center text-sm text-fg-muted">
+          No hay miembros que coincidan
+        </p>
+      ) : viewMode === 'grid' ? (
+        <StaffMemberGridView staff={staff} actions={memberActions} />
+      ) : (
+        <StaffMemberListView staff={staff} actions={memberActions} />
+      )}
 
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium text-slate-700">Rol</span>
-              <select
-                className="w-full rounded border border-slate-300 px-3 py-2"
-                value={form.role}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    role: e.target.value as FormState['role'],
-                  }))
-                }
-              >
-                <option value={USER_ROLES.OPERATOR}>OPERATOR</option>
-                <option value={USER_ROLES.ADMIN}>ADMIN</option>
-              </select>
-            </label>
-
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, isActive: e.target.checked }))
-                }
-              />
-              Activo
-            </label>
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-60"
-            >
-              {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear'}
-            </button>
-          </form>
-        </section>
-      </div>
+      {!loading && total > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+        />
+      ) : null}
     </div>
   );
 }

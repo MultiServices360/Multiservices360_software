@@ -33,6 +33,12 @@ enum GamingAccountSlotModel {
   INDEPENDENT   //? Reservado para futuros juegos con fecha por dispositivo
 }
 
+//* PGSharp KEY purchase cycle from vendor (monthly $5 / quarterly $15)
+enum GamingBillingCycle {
+  MONTHLY
+  QUARTERLY
+}
+
 enum UserRole {
   ADMIN    //? Full access — manages everything
   OPERATOR //? Day-to-day operations — sells, assigns slots, manages stock
@@ -230,7 +236,22 @@ model Customer {
 //* Gaming / PGSharp (fecha de cuenta compartida)
 // ────────────────────────────────────────────
 
-//* Cuenta Gmail comprada para PGSharp. La fecha de vigencia es de TODA la cuenta.
+//* Catálogo reutilizable de Gmail (un mailbox → muchas KEY)
+model GamingMailbox {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // encriptado (FieldEncryptionService)
+  label     String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  accounts GamingAccount[]
+
+  @@map("gaming_mailboxes")
+}
+
+//* Cuenta KEY PGSharp. La fecha de vigencia es de TODA la cuenta/KEY.
 //* Si vence el 18/06 y entra un cliente el 28/05, ese cliente tiene hasta el 18/06.
 model GamingAccount {
   id               String   @id @default(cuid())
@@ -238,23 +259,30 @@ model GamingAccount {
   pgsharpKey       String   @unique @map("pgsharp_key")
   platform         String   // "pgsharp" — extensible a otros juegos
   groupLabel       String?  @map("group_label")
+  mailboxId        String?  @map("mailbox_id")
   email            String
-  password         String   // encriptado
+  password         String   // encriptado (snapshot al crear la KEY)
   maxDevices       Int      @default(3) @map("max_devices")
+  billingCycle     GamingBillingCycle @default(MONTHLY) @map("billing_cycle")
   accountStartDate DateTime @map("account_start_date")
   accountEndDate   DateTime @map("account_end_date")
-  costPrice        Decimal  @map("cost_price")
+  costPrice        Decimal  @map("cost_price") // Bs snapshot (margen)
+  costUsd          Decimal? @map("cost_usd") // USD paid for KEY the day of purchase
+  exchangeRateBs   Decimal? @map("exchange_rate_bs") // Bs per USD used that day
   notes            String?
   isActive         Boolean  @default(true) @map("is_active")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
+  mailbox GamingMailbox? @relation(fields: [mailboxId], references: [id])
   devices GamingDevice[]
 
   @@index([accountId])
   @@index([pgsharpKey])
   @@index([accountEndDate])
+  @@index([billingCycle])
   @@index([email])
+  @@index([mailboxId])
   @@map("gaming_accounts")
 }
 
@@ -278,6 +306,20 @@ model GamingDevice {
   sales         Sale[]
 
   @@map("gaming_devices")
+}
+
+//* Singleton app configuration (id = 1) — daily FX + defaults + branding hooks
+model AppSettings {
+  id                     Int      @id @default(1)
+  companyName            String?  @map("company_name")
+  logoUrl                String?  @map("logo_url")
+  usdBolivianoRate       Decimal  @default(0) @map("usd_boliviano_rate")
+  defaultKeyCostUsd      Decimal  @default(5) @map("default_key_cost_usd")
+  defaultSlotSalePriceBs Decimal  @default(22) @map("default_slot_sale_price_bs")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
 }
 
 //* Historial permanente — nunca se elimina

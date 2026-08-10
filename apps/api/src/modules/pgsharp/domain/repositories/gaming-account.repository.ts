@@ -5,6 +5,7 @@ import type {
 } from '@ms360/shared';
 
 import type { GamingAccount } from '../entities/gaming-account.entity';
+import type { ResolvedGmailCredentials } from '../policies/resolve-gmail-credentials';
 
 export type AssignSlotInput = {
   deviceId: string;
@@ -35,47 +36,16 @@ export type MigratePayersResult = {
   claimIds: string[];
 };
 
-export type RenewalsBoardStatus = 'expiring' | 'expired' | 'active';
-
-export type LookupResult = {
-  account: GamingAccount;
-  matchedBy: 'key' | 'claimId';
-  claimId: string | null;
-  deviceId: string | null;
-};
-
-export type GamingMetrics = {
-  availableSlots: number;
-  occupiedSlots: number;
-  activeAccounts: number;
-  accountsExpiringSoon: number;
-};
-
-export type CreateProductInput = {
-  name: string;
-  platform: string;
-  costPrice: number;
-  salePrice: number;
-};
-
-export type ProductSummary = {
-  id: string;
-  name: string;
-  category: string;
-  platform: string;
-  costPrice: number;
-  salePrice: number;
-  isActive: boolean;
-};
-
 export abstract class GamingAccountRepository {
   abstract createWithDevices(
     dto: CreateGamingAccountDto,
-    encryptedPassword: string,
+    credentials: ResolvedGmailCredentials,
     id: string,
   ): Promise<GamingAccount>;
 
-  abstract findAll(): Promise<GamingAccount[]>;
+  abstract findAll(filter?: {
+    billingCycle?: 'MONTHLY' | 'QUARTERLY';
+  }): Promise<GamingAccount[]>;
 
   abstract findById(id: string): Promise<GamingAccount | null>;
 
@@ -94,22 +64,7 @@ export abstract class GamingAccountRepository {
   abstract migratePayersToNewKey(
     oldAccountId: string,
     dto: MigratePayersToNewKeyDto,
-    encryptedPassword: string,
+    credentials: ResolvedGmailCredentials,
     newAccountId: string,
   ): Promise<MigratePayersResult>;
-
-  abstract listRenewalsBoard(
-    status: RenewalsBoardStatus,
-    expiringWithinDays: number,
-  ): Promise<GamingAccount[]>;
-
-  abstract lookup(q: string): Promise<LookupResult | null>;
-
-  abstract getMetrics(expiringWithinDays?: number): Promise<GamingMetrics>;
-
-  abstract listGamingProducts(): Promise<ProductSummary[]>;
-
-  abstract createGamingProduct(
-    input: CreateProductInput,
-  ): Promise<ProductSummary>;
 }
