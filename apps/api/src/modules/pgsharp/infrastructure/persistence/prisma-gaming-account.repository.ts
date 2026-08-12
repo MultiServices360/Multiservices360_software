@@ -12,8 +12,12 @@ import { GamingAccount } from '../../domain/entities/gaming-account.entity';
 import {
   GamingAccountAlreadyExistsError,
   GamingAccountNotFoundError,
+  GamingDeviceHasHistoryError,
   GamingDeviceNotFoundError,
+  GamingPrepaidRenewalActiveError,
   GamingSlotNotAvailableError,
+  GamingSlotNotOccupiedError,
+  GamingSlotOccupiedError,
   ProductNotFoundError,
 } from '../../domain/errors/pgsharp.errors';
 import {
@@ -22,8 +26,11 @@ import {
   type AssignSlotResult,
   type MigratePayersResult,
   type RenewKeyResult,
+  type SlotActionResult,
+  type UpdateSlotInput,
 } from '../../domain/repositories/gaming-account.repository';
 import {
+  accountWithDevicesInclude,
   saleMoney,
   toGamingAccountDomain,
   upsertCustomer,
@@ -81,7 +88,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           })),
         },
       },
-      include: { devices: true },
+      include: accountWithDevicesInclude,
     });
 
     return toGamingAccountDomain(row);
@@ -93,11 +100,11 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     const rows = filter?.billingCycle
       ? await this.db.gamingAccount.findMany({
           where: { billingCycle: filter.billingCycle },
-          include: { devices: true },
+          include: accountWithDevicesInclude,
           orderBy: { accountEndDate: 'asc' },
         })
       : await this.db.gamingAccount.findMany({
-          include: { devices: true },
+          include: accountWithDevicesInclude,
           orderBy: { accountEndDate: 'asc' },
         });
     return rows.map((row) => toGamingAccountDomain(row));
@@ -106,7 +113,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
   async findById(id: string): Promise<GamingAccount | null> {
     const row = await this.db.gamingAccount.findUnique({
       where: { id },
-      include: { devices: true },
+      include: accountWithDevicesInclude,
     });
     return row ? toGamingAccountDomain(row) : null;
   }
@@ -114,7 +121,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
   async findByAccountId(accountId: string): Promise<GamingAccount | null> {
     const row = await this.db.gamingAccount.findUnique({
       where: { accountId },
-      include: { devices: true },
+      include: accountWithDevicesInclude,
     });
     return row ? toGamingAccountDomain(row) : null;
   }
@@ -122,7 +129,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
   async findByPgsharpKey(pgsharpKey: string): Promise<GamingAccount | null> {
     const row = await this.db.gamingAccount.findUnique({
       where: { pgsharpKey },
-      include: { devices: true },
+      include: accountWithDevicesInclude,
     });
     return row ? toGamingAccountDomain(row) : null;
   }
@@ -200,7 +207,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
         const account = await tx.gamingAccount.findUniqueOrThrow({
           where: { id: device.gamingAccountId },
-          include: { devices: true },
+          include: accountWithDevicesInclude,
         });
 
         return {
@@ -215,6 +222,223 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     );
   }
 
+  async updateSlot(input: UpdateSlotInput): Promise<SlotActionResult> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await tx.gamingDevice.findUnique({
+          where: { id: input.deviceId },
+        });
+
+        if (!device) {
+          throw new GamingDeviceNotFoundError(input.deviceId);
+        }
+        if (device.status !== 'OCCUPIED') {
+          throw new GamingSlotNotOccupiedError();
+        }
+
+        const data: Prisma.GamingDeviceUpdateInput = {};
+
+        if (input.customerWhatsapp !== undefined) {
+          const customer = await upsertCustomer(
+            tx,
+            input.customerWhatsapp,
+            input.customerName ?? input.customerWhatsapp,
+          );
+          data.customer = { connect: { id: customer.id } };
+          data.customerWhatsapp = input.customerWhatsapp;
+        } else if (input.customerName !== undefined && device.customerId) {
+          await tx.customer.update({
+            where: { id: device.customerId },
+            data: { name: input.customerName },
+          });
+        }
+
+        if (input.notes !== undefined) {
+          data.notes = input.notes === '' ? null : input.notes;
+        }
+
+        await tx.gamingDevice.update({
+          where: { id: device.id },
+          data,
+        });
+
+        const account = await tx.gamingAccount.findUniqueOrThrow({
+          where: { id: device.gamingAccountId },
+          include: accountWithDevicesInclude,
+        });
+
+        return { account: toGamingAccountDomain(account), deviceId: device.id };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async setPrepaidRenewal(
+    deviceId: string,
+    amount: number,
+  ): Promise<SlotActionResult> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await tx.gamingDevice.findUnique({
+          where: { id: deviceId },
+        });
+
+        if (!device) {
+          throw new GamingDeviceNotFoundError(deviceId);
+        }
+        if (device.status !== 'OCCUPIED') {
+          throw new GamingSlotNotOccupiedError();
+        }
+
+        await tx.gamingDevice.update({
+          where: { id: device.id },
+          data: {
+            prepaidRenewalAmount: amount,
+            prepaidRenewalAt: new Date(),
+          },
+        });
+
+        const account = await tx.gamingAccount.findUniqueOrThrow({
+          where: { id: device.gamingAccountId },
+          include: accountWithDevicesInclude,
+        });
+
+        return { account: toGamingAccountDomain(account), deviceId: device.id };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async unsetPrepaidRenewal(deviceId: string): Promise<SlotActionResult> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await tx.gamingDevice.findUnique({
+          where: { id: deviceId },
+        });
+
+        if (!device) {
+          throw new GamingDeviceNotFoundError(deviceId);
+        }
+
+        await tx.gamingDevice.update({
+          where: { id: device.id },
+          data: {
+            prepaidRenewalAmount: null,
+            prepaidRenewalAt: null,
+          },
+        });
+
+        const account = await tx.gamingAccount.findUniqueOrThrow({
+          where: { id: device.gamingAccountId },
+          include: accountWithDevicesInclude,
+        });
+
+        return { account: toGamingAccountDomain(account), deviceId: device.id };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async releaseSlot(deviceId: string): Promise<SlotActionResult> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await tx.gamingDevice.findUnique({
+          where: { id: deviceId },
+        });
+
+        if (!device) {
+          throw new GamingDeviceNotFoundError(deviceId);
+        }
+        if (device.status !== 'OCCUPIED') {
+          throw new GamingSlotNotOccupiedError();
+        }
+        if (device.prepaidRenewalAt != null) {
+          throw new GamingPrepaidRenewalActiveError();
+        }
+
+        const now = new Date();
+
+        await tx.gamingDeviceHistory.updateMany({
+          where: { deviceId: device.id, status: 'ACTIVE' },
+          data: { status: 'CANCELLED', clientEndDate: now },
+        });
+
+        await tx.gamingDevice.update({
+          where: { id: device.id },
+          data: {
+            status: 'AVAILABLE',
+            customerId: null,
+            customerWhatsapp: null,
+            clientStartDate: null,
+            pricePaid: null,
+            prepaidRenewalAmount: null,
+            prepaidRenewalAt: null,
+            notes: null,
+          },
+        });
+
+        const account = await tx.gamingAccount.findUniqueOrThrow({
+          where: { id: device.gamingAccountId },
+          include: accountWithDevicesInclude,
+        });
+
+        return { account: toGamingAccountDomain(account), deviceId: device.id };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async deleteEmptyDevice(deviceId: string): Promise<SlotActionResult> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await tx.gamingDevice.findUnique({
+          where: { id: deviceId },
+          include: {
+            _count: { select: { history: true, sales: true } },
+          },
+        });
+
+        if (!device) {
+          throw new GamingDeviceNotFoundError(deviceId);
+        }
+        if (device.status !== 'AVAILABLE') {
+          throw new GamingSlotOccupiedError();
+        }
+        if (device._count.history > 0 || device._count.sales > 0) {
+          throw new GamingDeviceHasHistoryError();
+        }
+
+        const accountId = device.gamingAccountId;
+
+        await tx.gamingDevice.delete({ where: { id: device.id } });
+
+        const remaining = await tx.gamingDevice.findMany({
+          where: { gamingAccountId: accountId },
+          orderBy: { createdAt: 'asc' },
+        });
+
+        for (let i = 0; i < remaining.length; i++) {
+          const label = `Slot ${i + 1}`;
+          if (remaining[i]!.deviceLabel !== label) {
+            await tx.gamingDevice.update({
+              where: { id: remaining[i]!.id },
+              data: { deviceLabel: label },
+            });
+          }
+        }
+
+        const account = await tx.gamingAccount.update({
+          where: { id: accountId },
+          data: { maxDevices: remaining.length },
+          include: accountWithDevicesInclude,
+        });
+
+        return { account: toGamingAccountDomain(account), deviceId };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
   async renewKey(
     accountId: string,
     dto: RenewGamingKeyDto,
@@ -224,7 +448,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       async (tx) => {
         const account = await tx.gamingAccount.findUnique({
           where: { id: accountId },
-          include: { devices: true },
+          include: accountWithDevicesInclude,
         });
         if (!account) {
           throw new GamingAccountNotFoundError(accountId);
@@ -235,6 +459,12 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         await tx.gamingAccount.update({
           where: { id: accountId },
           data: { accountEndDate: newEndDate },
+        });
+
+        //? Consume any prepaid renewal marks — the renewal just happened
+        await tx.gamingDevice.updateMany({
+          where: { id: { in: dto.renewingDeviceIds } },
+          data: { prepaidRenewalAmount: null, prepaidRenewalAt: null },
         });
 
         const claimIds: string[] = [];
@@ -268,7 +498,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
         const updated = await tx.gamingAccount.findUniqueOrThrow({
           where: { id: accountId },
-          include: { devices: true },
+          include: accountWithDevicesInclude,
         });
 
         return { account: toGamingAccountDomain(updated), claimIds };
@@ -291,7 +521,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       async (tx) => {
         const old = await tx.gamingAccount.findUnique({
           where: { id: oldAccountId },
-          include: { devices: true },
+          include: accountWithDevicesInclude,
         });
         if (!old) {
           throw new GamingAccountNotFoundError(oldAccountId);
@@ -355,6 +585,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
               customerWhatsapp: null,
               clientStartDate: null,
               pricePaid: null,
+              prepaidRenewalAmount: null,
+              prepaidRenewalAt: null,
               notes: null,
             },
           });
@@ -362,7 +594,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
         const newAccount = await tx.gamingAccount.findUniqueOrThrow({
           where: { id: newAccountRowId },
-          include: { devices: true },
+          include: accountWithDevicesInclude,
         });
         const available = newAccount.devices
           .filter((d) => d.status === 'AVAILABLE')
@@ -425,11 +657,11 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         const [oldUpdated, newUpdated] = await Promise.all([
           tx.gamingAccount.findUniqueOrThrow({
             where: { id: oldAccountId },
-            include: { devices: true },
+            include: accountWithDevicesInclude,
           }),
           tx.gamingAccount.findUniqueOrThrow({
             where: { id: newAccountRowId },
-            include: { devices: true },
+            include: accountWithDevicesInclude,
           }),
         ]);
 

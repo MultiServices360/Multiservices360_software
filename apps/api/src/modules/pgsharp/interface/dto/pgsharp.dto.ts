@@ -10,8 +10,10 @@ export type {
   ListGamingAccountsQueryDto,
   ListGamingMailboxesResponseDto,
   MigratePayersToNewKeyDto,
+  PrepaidGamingRenewalDto,
   RenewalsBoardQueryDto,
   RenewGamingKeyDto,
+  UpdateGamingSlotDto,
 } from '@ms360/shared';
 export {
   assignGamingSlotSchema,
@@ -24,6 +26,8 @@ export {
   listGamingAccountsQuerySchema,
   listGamingMailboxesResponseSchema,
   migratePayersToNewKeySchema,
+  prepaidGamingRenewalSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
+  updateGamingSlotSchema,
 } from '@ms360/shared';

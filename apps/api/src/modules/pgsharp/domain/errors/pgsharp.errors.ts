@@ -34,6 +34,44 @@ export class GamingSlotNotAvailableError extends Error {
   }
 }
 
+export class GamingSlotNotOccupiedError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super('El slot no está ocupado');
+    this.name = 'GamingSlotNotOccupiedError';
+  }
+}
+
+export class GamingSlotOccupiedError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super('No se puede eliminar un slot ocupado. Liberá el slot primero.');
+    this.name = 'GamingSlotOccupiedError';
+  }
+}
+
+export class GamingDeviceHasHistoryError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super('No se puede eliminar un slot con historial o ventas registradas');
+    this.name = 'GamingDeviceHasHistoryError';
+  }
+}
+
+export class GamingPrepaidRenewalActiveError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super(
+      'El slot tiene una renovación adelantada registrada. Desmarcá el adelanto antes de liberar.',
+    );
+    this.name = 'GamingPrepaidRenewalActiveError';
+  }
+}
+
 export class ProductNotFoundError extends Error {
   readonly httpStatus = 404 as const;
 

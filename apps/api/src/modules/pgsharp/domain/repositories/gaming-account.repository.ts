@@ -25,6 +25,18 @@ export type AssignSlotResult = {
   deviceId: string;
 };
 
+export type UpdateSlotInput = {
+  deviceId: string;
+  customerWhatsapp?: string;
+  customerName?: string;
+  notes?: string;
+};
+
+export type SlotActionResult = {
+  account: GamingAccount;
+  deviceId: string;
+};
+
 export type RenewKeyResult = {
   account: GamingAccount;
   claimIds: string[];
@@ -54,6 +66,19 @@ export abstract class GamingAccountRepository {
   abstract findByPgsharpKey(pgsharpKey: string): Promise<GamingAccount | null>;
 
   abstract assignSlot(input: AssignSlotInput): Promise<AssignSlotResult>;
+
+  abstract updateSlot(input: UpdateSlotInput): Promise<SlotActionResult>;
+
+  abstract setPrepaidRenewal(
+    deviceId: string,
+    amount: number,
+  ): Promise<SlotActionResult>;
+
+  abstract unsetPrepaidRenewal(deviceId: string): Promise<SlotActionResult>;
+
+  abstract releaseSlot(deviceId: string): Promise<SlotActionResult>;
+
+  abstract deleteEmptyDevice(deviceId: string): Promise<SlotActionResult>;
 
   abstract renewKey(
     accountId: string,

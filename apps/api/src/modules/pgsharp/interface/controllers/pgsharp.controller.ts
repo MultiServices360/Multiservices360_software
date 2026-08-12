@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -20,6 +22,7 @@ import { AssignGamingSlotUseCase } from '../../application/use-cases/assign-gami
 import { CreateGamingAccountUseCase } from '../../application/use-cases/create-gaming-account.use-case';
 import { CreateGamingMailboxUseCase } from '../../application/use-cases/create-gaming-mailbox.use-case';
 import { CreateGamingProductUseCase } from '../../application/use-cases/create-gaming-product.use-case';
+import { DeleteGamingDeviceUseCase } from '../../application/use-cases/delete-gaming-device.use-case';
 import { GetGamingAccountUseCase } from '../../application/use-cases/get-gaming-account.use-case';
 import { GetGamingMetricsUseCase } from '../../application/use-cases/get-gaming-metrics.use-case';
 import { ListGamingAccountsUseCase } from '../../application/use-cases/list-gaming-accounts.use-case';
@@ -28,7 +31,11 @@ import { ListGamingProductsUseCase } from '../../application/use-cases/list-gami
 import { ListRenewalsBoardUseCase } from '../../application/use-cases/list-renewals-board.use-case';
 import { LookupGamingUseCase } from '../../application/use-cases/lookup-gaming.use-case';
 import { MigratePayersToNewKeyUseCase } from '../../application/use-cases/migrate-payers-to-new-key.use-case';
+import { ReleaseGamingSlotUseCase } from '../../application/use-cases/release-gaming-slot.use-case';
 import { RenewGamingKeyUseCase } from '../../application/use-cases/renew-gaming-key.use-case';
+import { SetPrepaidRenewalUseCase } from '../../application/use-cases/set-prepaid-renewal.use-case';
+import { UnsetPrepaidRenewalUseCase } from '../../application/use-cases/unset-prepaid-renewal.use-case';
+import { UpdateGamingSlotUseCase } from '../../application/use-cases/update-gaming-slot.use-case';
 import {
   assignGamingSlotSchema,
   createGamingAccountSchema,
@@ -39,8 +46,10 @@ import {
   gamingLookupQuerySchema,
   listGamingAccountsQuerySchema,
   migratePayersToNewKeySchema,
+  prepaidGamingRenewalSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
+  updateGamingSlotSchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
   type CreateGamingMailboxDto,
@@ -50,8 +59,10 @@ import {
   type GamingLookupQueryDto,
   type ListGamingAccountsQueryDto,
   type MigratePayersToNewKeyDto,
+  type PrepaidGamingRenewalDto,
   type RenewalsBoardQueryDto,
   type RenewGamingKeyDto,
+  type UpdateGamingSlotDto,
 } from '../dto/pgsharp.dto';
 import { GamingResponseMapper } from '../mappers/gaming.response-mapper';
 
@@ -72,6 +83,11 @@ export class PgsharpController {
     private readonly migratePayersToNewKey: MigratePayersToNewKeyUseCase,
     private readonly listGamingMailboxes: ListGamingMailboxesUseCase,
     private readonly createGamingMailbox: CreateGamingMailboxUseCase,
+    private readonly updateGamingSlot: UpdateGamingSlotUseCase,
+    private readonly setPrepaidRenewal: SetPrepaidRenewalUseCase,
+    private readonly unsetPrepaidRenewal: UnsetPrepaidRenewalUseCase,
+    private readonly releaseGamingSlot: ReleaseGamingSlotUseCase,
+    private readonly deleteGamingDevice: DeleteGamingDeviceUseCase,
   ) {}
 
   @Get('metrics')
@@ -203,5 +219,61 @@ export class PgsharpController {
   ) {
     const result = await this.assignGamingSlot.execute(params.id, dto);
     return GamingResponseMapper.toAssignResponse(result);
+  }
+
+  @Patch('devices/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async updateSlot(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+    @Body(new ZodValidationPipe(updateGamingSlotSchema))
+    dto: UpdateGamingSlotDto,
+  ) {
+    const result = await this.updateGamingSlot.execute(params.id, dto);
+    return GamingResponseMapper.toSlotActionResponse(result);
+  }
+
+  @Post('devices/:id/prepaid-renewal')
+  @HttpCode(HttpStatus.OK)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async setPrepaid(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+    @Body(new ZodValidationPipe(prepaidGamingRenewalSchema))
+    dto: PrepaidGamingRenewalDto,
+  ) {
+    const result = await this.setPrepaidRenewal.execute(params.id, dto);
+    return GamingResponseMapper.toSlotActionResponse(result);
+  }
+
+  @Delete('devices/:id/prepaid-renewal')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async unsetPrepaid(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+  ) {
+    const result = await this.unsetPrepaidRenewal.execute(params.id);
+    return GamingResponseMapper.toSlotActionResponse(result);
+  }
+
+  @Post('devices/:id/release')
+  @HttpCode(HttpStatus.OK)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async release(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+  ) {
+    const result = await this.releaseGamingSlot.execute(params.id);
+    return GamingResponseMapper.toSlotActionResponse(result);
+  }
+
+  @Delete('devices/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async deleteDevice(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+  ) {
+    const result = await this.deleteGamingDevice.execute(params.id);
+    return GamingResponseMapper.toSlotActionResponse(result);
   }
 }

@@ -3,6 +3,7 @@ import type {
   AssignSlotResult,
   MigratePayersResult,
   RenewKeyResult,
+  SlotActionResult,
 } from '../../domain/repositories/gaming-account.repository';
 import type { LookupResult } from '../../domain/repositories/gaming-read.repository';
 
@@ -50,8 +51,11 @@ export class GamingResponseMapper {
         status: device.status,
         customerId: device.customerId,
         customerWhatsapp: device.customerWhatsapp,
+        customerName: device.customerName,
         clientStartDate: device.clientStartDate,
         pricePaid: device.pricePaid,
+        prepaidRenewalAmount: device.prepaidRenewalAmount,
+        prepaidRenewalAt: device.prepaidRenewalAt,
         notes: device.notes,
         createdAt: device.createdAt,
         updatedAt: device.updatedAt,
@@ -64,6 +68,13 @@ export class GamingResponseMapper {
       saleId: result.saleId,
       claimId: result.claimId,
       customerId: result.customerId,
+      deviceId: result.deviceId,
+      account: this.toAccountResponse(result.account),
+    };
+  }
+
+  static toSlotActionResponse(result: SlotActionResult) {
+    return {
       deviceId: result.deviceId,
       account: this.toAccountResponse(result.account),
     };

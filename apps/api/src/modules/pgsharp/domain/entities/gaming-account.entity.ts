@@ -3,10 +3,13 @@ export interface GamingDeviceProps {
   gamingAccountId: string;
   customerId: string | null;
   customerWhatsapp: string | null;
+  customerName: string | null;
   deviceLabel: string;
   status: 'AVAILABLE' | 'OCCUPIED';
   clientStartDate: Date | null;
   pricePaid: number | null;
+  prepaidRenewalAmount: number | null;
+  prepaidRenewalAt: Date | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;

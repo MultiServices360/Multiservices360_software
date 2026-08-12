@@ -9,7 +9,7 @@ import {
   type LookupResult,
   type RenewalsBoardStatus,
 } from '../../domain/repositories/gaming-read.repository';
-import { toGamingAccountDomain } from './gaming-prisma.mapper';
+import { accountWithDevicesInclude, toGamingAccountDomain } from './gaming-prisma.mapper';
 
 @Injectable()
 export class PrismaGamingReadRepository extends GamingReadRepository {
@@ -51,7 +51,7 @@ export class PrismaGamingReadRepository extends GamingReadRepository {
 
     const rows = await this.db.gamingAccount.findMany({
       where,
-      include: { devices: true },
+      include: accountWithDevicesInclude,
       orderBy: { accountEndDate: 'asc' },
     });
     return rows.map((row) => toGamingAccountDomain(row));
@@ -67,7 +67,7 @@ export class PrismaGamingReadRepository extends GamingReadRepository {
           { pgsharpKey: { contains: trimmed, mode: 'insensitive' } },
         ],
       },
-      include: { devices: true },
+      include: accountWithDevicesInclude,
     });
     if (byKey) {
       return {
@@ -82,7 +82,9 @@ export class PrismaGamingReadRepository extends GamingReadRepository {
       where: { claimId: trimmed },
       include: {
         gamingDevice: {
-          include: { gamingAccount: { include: { devices: true } } },
+          include: {
+            gamingAccount: { include: accountWithDevicesInclude },
+          },
         },
       },
     });
