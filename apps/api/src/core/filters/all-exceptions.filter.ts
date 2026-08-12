@@ -25,14 +25,16 @@ function normalizeMessage(raw: unknown): string {
   }
 
   if (Array.isArray(raw)) {
-    const parts = raw.filter((item): item is string => typeof item === 'string');
+    const parts = raw.filter(
+      (item): item is string => typeof item === 'string',
+    );
     if (parts.length > 0) {
       return parts.join('; ');
     }
   }
 
   if (typeof raw === 'object' && raw !== null && 'message' in raw) {
-    return normalizeMessage((raw as { message: unknown }).message);
+    return normalizeMessage(raw.message);
   }
 
   return 'Error interno';

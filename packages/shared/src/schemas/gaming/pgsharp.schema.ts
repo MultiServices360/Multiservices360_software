@@ -173,6 +173,10 @@ export type ListGamingMailboxesResponseDto = z.infer<
 >;
 export type CreateGamingAccountDto = z.infer<typeof createGamingAccountSchema>;
 export type AssignGamingSlotDto = z.infer<typeof assignGamingSlotSchema>;
+export type UpdateGamingSlotDto = z.infer<typeof updateGamingSlotSchema>;
+export type PrepaidGamingRenewalDto = z.infer<
+  typeof prepaidGamingRenewalSchema
+>;
 export type GamingAccountIdDto = z.infer<typeof gamingAccountIdSchema>;
 export type GamingDeviceIdDto = z.infer<typeof gamingDeviceIdSchema>;
 export type ListGamingAccountsQueryDto = z.infer<
@@ -185,14 +189,32 @@ export type MigratePayersToNewKeyDto = z.infer<
   typeof migratePayersToNewKeySchema
 >;
 
+export const updateGamingSlotSchema = z
+  .object({
+    customerWhatsapp: whatsappSchema.optional(),
+    customerName: z.string().trim().min(2).max(80).optional(),
+    notes: z.string().max(1000).optional(),
+  })
+  .refine((data) => data.customerWhatsapp || data.customerName || data.notes, {
+    message: "Debes enviar al menos un campo para actualizar",
+    path: ["root"],
+  });
+
+export const prepaidGamingRenewalSchema = z.object({
+  amount: z.number().positive("El monto debe ser mayor a 0"),
+});
+
 export const gamingDeviceResponseSchema = z.object({
   id: z.string().min(1),
   deviceLabel: z.string(),
   status: z.enum(["AVAILABLE", "OCCUPIED"]),
   customerId: z.string().nullable(),
   customerWhatsapp: z.string().nullable(),
+  customerName: z.string().nullable(),
   clientStartDate: z.coerce.date().nullable(),
   pricePaid: z.number().nullable(),
+  prepaidRenewalAmount: z.number().nullable(),
+  prepaidRenewalAt: z.coerce.date().nullable(),
   notes: z.string().nullable(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

@@ -288,17 +288,19 @@ model GamingAccount {
 
 //* Un slot/dispositivo dentro de una cuenta Gmail de PGSharp
 model GamingDevice {
-  id               String     @id @default(cuid())
-  gamingAccountId  String     @map("gaming_account_id")
-  customerId       String?    @map("customer_id")
-  customerWhatsapp String?    @map("customer_whatsapp")
-  deviceLabel      String     @map("device_label")
-  status           SlotStatus @default(AVAILABLE)
-  clientStartDate  DateTime?  @map("client_start_date")
-  pricePaid        Decimal?   @map("price_paid")
-  notes            String?
-  createdAt        DateTime   @default(now()) @map("created_at")
-  updatedAt        DateTime   @updatedAt @map("updated_at")
+  id                   String     @id @default(cuid())
+  gamingAccountId      String     @map("gaming_account_id")
+  customerId           String?    @map("customer_id")
+  customerWhatsapp     String?    @map("customer_whatsapp")
+  deviceLabel          String     @map("device_label")
+  status               SlotStatus @default(AVAILABLE)
+  clientStartDate      DateTime?  @map("client_start_date")
+  pricePaid            Decimal?   @map("price_paid")
+  prepaidRenewalAmount Decimal?   @map("prepaid_renewal_amount")
+  prepaidRenewalAt     DateTime?  @map("prepaid_renewal_at")
+  notes                String?
+  createdAt            DateTime   @default(now()) @map("created_at")
+  updatedAt            DateTime   @updatedAt @map("updated_at")
 
   gamingAccount GamingAccount         @relation(fields: [gamingAccountId], references: [id])
   customer      Customer?             @relation(fields: [customerId], references: [id])
