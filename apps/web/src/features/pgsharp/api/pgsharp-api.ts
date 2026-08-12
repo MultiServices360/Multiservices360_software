@@ -11,8 +11,10 @@ import {
   gamingProductResponseSchema,
   listGamingMailboxesResponseSchema,
   migratePayersToNewKeySchema,
+  prepaidGamingRenewalSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
+  updateGamingSlotSchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
   type CreateGamingMailboxDto,
@@ -20,7 +22,9 @@ import {
   type GamingDeviceResponseDto,
   type GamingMailboxResponseDto,
   type MigratePayersToNewKeyDto,
+  type PrepaidGamingRenewalDto,
   type RenewGamingKeyDto,
+  type UpdateGamingSlotDto,
 } from '@ms360/shared';
 
 import { apiFetch } from '../../../shared/api/client';
@@ -32,8 +36,11 @@ export type GamingDevice = {
   status: 'AVAILABLE' | 'OCCUPIED';
   customerId: string | null;
   customerWhatsapp: string | null;
+  customerName: string | null;
   clientStartDate: string | null;
   pricePaid: number | null;
+  prepaidRenewalAmount: number | null;
+  prepaidRenewalAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -111,8 +118,11 @@ function normalizeDevice(device: GamingDeviceResponseDto): GamingDevice {
     status: device.status,
     customerId: device.customerId,
     customerWhatsapp: device.customerWhatsapp,
+    customerName: device.customerName,
     clientStartDate: toIso(device.clientStartDate),
     pricePaid: device.pricePaid,
+    prepaidRenewalAmount: device.prepaidRenewalAmount,
+    prepaidRenewalAt: toIso(device.prepaidRenewalAt),
     notes: device.notes,
     createdAt: toIso(device.createdAt) ?? '',
     updatedAt: toIso(device.updatedAt) ?? '',
@@ -267,6 +277,65 @@ export async function assignGamingSlot(
     deviceId: raw.deviceId,
     account: normalizeAccount(raw.account),
   };
+}
+
+export type SlotActionResult = {
+  deviceId: string;
+  account: GamingAccount;
+};
+
+export async function updateGamingSlot(
+  deviceId: string,
+  dto: UpdateGamingSlotDto,
+): Promise<SlotActionResult> {
+  const parsed = parseClient(updateGamingSlotSchema, dto);
+  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
+    `/gaming/devices/${deviceId}`,
+    { method: 'PATCH', body: JSON.stringify(parsed) },
+  );
+  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
+}
+
+export async function setPrepaidRenewal(
+  deviceId: string,
+  dto: PrepaidGamingRenewalDto,
+): Promise<SlotActionResult> {
+  const parsed = parseClient(prepaidGamingRenewalSchema, dto);
+  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
+    `/gaming/devices/${deviceId}/prepaid-renewal`,
+    { method: 'POST', body: JSON.stringify(parsed) },
+  );
+  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
+}
+
+export async function unsetPrepaidRenewal(
+  deviceId: string,
+): Promise<SlotActionResult> {
+  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
+    `/gaming/devices/${deviceId}/prepaid-renewal`,
+    { method: 'DELETE' },
+  );
+  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
+}
+
+export async function releaseGamingSlot(
+  deviceId: string,
+): Promise<SlotActionResult> {
+  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
+    `/gaming/devices/${deviceId}/release`,
+    { method: 'POST' },
+  );
+  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
+}
+
+export async function deleteGamingDevice(
+  deviceId: string,
+): Promise<SlotActionResult> {
+  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
+    `/gaming/devices/${deviceId}`,
+    { method: 'DELETE' },
+  );
+  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
 }
 
 export async function listGamingProducts(): Promise<GamingProduct[]> {

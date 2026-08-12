@@ -56,7 +56,13 @@ function AccountCard({
   showPlan: boolean;
 }) {
   const estado: AccountHealth = accountHealth(account);
-  const occupied = account.devices.filter((d) => d.status === 'OCCUPIED').length;
+  const occupiedDevices = account.devices.filter(
+    (d) => d.status === 'OCCUPIED',
+  );
+  const occupied = occupiedDevices.length;
+  const prepaidCount = occupiedDevices.filter(
+    (d) => d.prepaidRenewalAt != null,
+  ).length;
   const initial = keyInitial(account);
 
   return (
@@ -124,6 +130,13 @@ function AccountCard({
         <EntityMetaRow label="Vence">
           <span className="tabular-nums">{formatDate(account.accountEndDate)}</span>
         </EntityMetaRow>
+        {prepaidCount > 0 ? (
+          <EntityMetaRow label="Adelantos">
+            <span className="tabular-nums text-emerald-700 dark:text-emerald-300">
+              {prepaidCount}/{occupied}
+            </span>
+          </EntityMetaRow>
+        ) : null}
       </dl>
 
       <div className="mt-3 flex items-center justify-end border-t border-border/70 pt-3">
@@ -160,8 +173,12 @@ export function AccountsListView({
     <ul className="w-full min-w-0 max-w-full divide-y divide-border/70 overflow-visible rounded-xl border border-border bg-surface">
       {accounts.map((account) => {
         const estado: AccountHealth = accountHealth(account);
-        const occupied = account.devices.filter(
+        const occupiedDevices = account.devices.filter(
           (d) => d.status === 'OCCUPIED',
+        );
+        const occupied = occupiedDevices.length;
+        const prepaidCount = occupiedDevices.filter(
+          (d) => d.prepaidRenewalAt != null,
         ).length;
         const initial = keyInitial(account);
 
@@ -205,6 +222,9 @@ export function AccountsListView({
                   {account.groupLabel ? ` · Grupo ${account.groupLabel}` : ''} ·{' '}
                   {formatBs(account.costPrice)} · vence{' '}
                   {formatDate(account.accountEndDate)}
+                  {prepaidCount > 0
+                    ? ` · adelantos ${prepaidCount}/${occupied}`
+                    : ''}
                 </p>
               </div>
 

@@ -5,6 +5,7 @@ import { AccountDetailPage } from './account-detail-page';
 import { AccountsListPage } from './accounts-list-page';
 import { AssignSlotPage } from './assign-slot-page';
 import { CreateAccountPage } from './create-account-page';
+import { EditSlotPage } from './edit-slot-page';
 import { LookupPage } from './lookup-page';
 import { MigrateKeyPage } from './migrate-key-page';
 import { PlansHubPage } from './plans-hub-page';
@@ -36,6 +37,10 @@ export function PgsharpRoutes() {
       <Route
         path=":id/slots/:deviceId/asignar"
         element={<AssignSlotPage />}
+      />
+      <Route
+        path=":id/slots/:deviceId/editar"
+        element={<EditSlotPage />}
       />
       <Route path=":id/migrar" element={<MigrateKeyPage />} />
       <Route path=":id" element={<AccountDetailPage />} />

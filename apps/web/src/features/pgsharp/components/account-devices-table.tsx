@@ -1,12 +1,27 @@
 import type { GamingAccount, GamingDevice } from '../api/pgsharp-api';
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
+import { ActionMenu } from '../../../shared/ui';
 import { regionFromWhatsapp } from '../lib/whatsapp-region';
+import { PrepaidBadge } from './slot-action-dialogs';
 
 type AccountDevicesTableProps = {
   account: GamingAccount;
   selected: string[];
   onToggleDevice: (deviceId: string) => void;
   onAssignClick: (deviceId: string) => void;
+  onEditClick: (deviceId: string) => void;
+  onPrepaidClick: (device: GamingDevice) => void;
+  onUnsetPrepaidClick: (deviceId: string) => void;
+  onReleaseClick: (device: GamingDevice) => void;
+  onDeleteClick: (device: GamingDevice) => void;
+};
+
+type SlotActionHandlers = {
+  onEditClick: (deviceId: string) => void;
+  onPrepaidClick: (device: GamingDevice) => void;
+  onUnsetPrepaidClick: (deviceId: string) => void;
+  onReleaseClick: (device: GamingDevice) => void;
+  onDeleteClick: (device: GamingDevice) => void;
 };
 
 function SlotStatusBadge({ status }: { status: GamingDevice['status'] }) {
@@ -72,25 +87,45 @@ function waLink(whatsapp: string): string {
 function SlotActions({
   device,
   onAssignClick,
+  onEditClick,
+  onPrepaidClick,
+  onUnsetPrepaidClick,
+  onReleaseClick,
+  onDeleteClick,
 }: {
   device: GamingDevice;
   onAssignClick: (deviceId: string) => void;
-}) {
+} & SlotActionHandlers) {
   if (device.status === 'AVAILABLE') {
     return (
-      <button
-        type="button"
-        onClick={() => onAssignClick(device.id)}
-        className="inline-flex items-center rounded-lg bg-brand px-2.5 py-1.5 text-[12px] font-medium text-white transition hover:brightness-110"
-      >
-        Asignar
-      </button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onAssignClick(device.id)}
+          className="inline-flex items-center rounded-lg bg-brand px-2.5 py-1.5 text-[12px] font-medium text-white transition hover:brightness-110"
+        >
+          Asignar
+        </button>
+        <ActionMenu
+          label={`Acciones de ${device.deviceLabel}`}
+          items={[
+            {
+              id: 'delete',
+              label: 'Eliminar slot',
+              tone: 'danger',
+              onSelect: () => onDeleteClick(device),
+            },
+          ]}
+        />
+      </div>
     );
   }
 
   if (!device.customerWhatsapp) {
     return <span className="text-fg-muted">—</span>;
   }
+
+  const hasPrepaid = device.prepaidRenewalAt != null;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -115,6 +150,34 @@ function SlotActions({
       >
         <IconCopy className="h-3.5 w-3.5" />
       </button>
+      <ActionMenu
+        label={`Acciones de ${device.deviceLabel}`}
+        items={[
+          {
+            id: 'edit',
+            label: 'Editar datos',
+            onSelect: () => onEditClick(device.id),
+          },
+          hasPrepaid
+            ? {
+                id: 'unset-prepaid',
+                label: 'Quitar adelanto',
+                tone: 'amber',
+                onSelect: () => onUnsetPrepaidClick(device.id),
+              }
+            : {
+                id: 'prepaid',
+                label: 'Marcar adelanto',
+                onSelect: () => onPrepaidClick(device),
+              },
+          {
+            id: 'release',
+            label: 'Liberar slot',
+            tone: 'danger',
+            onSelect: () => onReleaseClick(device),
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -146,12 +209,17 @@ function SlotMobileCard({
   selected,
   onToggleDevice,
   onAssignClick,
+  onEditClick,
+  onPrepaidClick,
+  onUnsetPrepaidClick,
+  onReleaseClick,
+  onDeleteClick,
 }: {
   device: GamingDevice;
   selected: boolean;
   onToggleDevice: (deviceId: string) => void;
   onAssignClick: (deviceId: string) => void;
-}) {
+} & SlotActionHandlers) {
   return (
     <article className="min-w-0 max-w-full rounded-xl border border-border/80 bg-surface p-3 shadow-[0_6px_16px_rgba(40,10,10,0.04)]">
       <div className="flex min-w-0 items-start justify-between gap-2">
@@ -176,7 +244,10 @@ function SlotMobileCard({
             ) : null}
           </div>
         </div>
-        <SlotStatusBadge status={device.status} />
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <SlotStatusBadge status={device.status} />
+          <PrepaidBadge device={device} />
+        </div>
       </div>
 
       <div className="mt-2.5 min-w-0">
@@ -189,7 +260,15 @@ function SlotMobileCard({
       </div>
 
       <div className="mt-3 flex items-center justify-end border-t border-border/70 pt-2.5">
-        <SlotActions device={device} onAssignClick={onAssignClick} />
+        <SlotActions
+          device={device}
+          onAssignClick={onAssignClick}
+          onEditClick={onEditClick}
+          onPrepaidClick={onPrepaidClick}
+          onUnsetPrepaidClick={onUnsetPrepaidClick}
+          onReleaseClick={onReleaseClick}
+          onDeleteClick={onDeleteClick}
+        />
       </div>
     </article>
   );
@@ -200,6 +279,11 @@ export function AccountDevicesTable({
   selected,
   onToggleDevice,
   onAssignClick,
+  onEditClick,
+  onPrepaidClick,
+  onUnsetPrepaidClick,
+  onReleaseClick,
+  onDeleteClick,
 }: AccountDevicesTableProps) {
   const devices = [...account.devices].sort((a, b) =>
     a.deviceLabel.localeCompare(b.deviceLabel, 'es'),
@@ -223,6 +307,11 @@ export function AccountDevicesTable({
               selected={selected.includes(device.id)}
               onToggleDevice={onToggleDevice}
               onAssignClick={onAssignClick}
+              onEditClick={onEditClick}
+              onPrepaidClick={onPrepaidClick}
+              onUnsetPrepaidClick={onUnsetPrepaidClick}
+              onReleaseClick={onReleaseClick}
+              onDeleteClick={onDeleteClick}
             />
           </li>
         ))}
@@ -269,10 +358,21 @@ export function AccountDevicesTable({
                   {device.pricePaid != null ? formatBs(device.pricePaid) : '—'}
                 </td>
                 <td className="px-3 py-3.5">
-                  <SlotStatusBadge status={device.status} />
+                  <div className="flex flex-col items-start gap-1">
+                    <SlotStatusBadge status={device.status} />
+                    <PrepaidBadge device={device} />
+                  </div>
                 </td>
                 <td className="px-3 py-3.5 xl:px-5">
-                  <SlotActions device={device} onAssignClick={onAssignClick} />
+                  <SlotActions
+                    device={device}
+                    onAssignClick={onAssignClick}
+                    onEditClick={onEditClick}
+                    onPrepaidClick={onPrepaidClick}
+                    onUnsetPrepaidClick={onUnsetPrepaidClick}
+                    onReleaseClick={onReleaseClick}
+                    onDeleteClick={onDeleteClick}
+                  />
                 </td>
               </tr>
             ))}

@@ -7,9 +7,22 @@ import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { AccountDevicesTable } from '../components/account-devices-table';
 import { AccountStatusBadge } from '../components/account-status-badge';
 import {
+  DeleteSlotDialog,
+  PrepaidRenewalDialog,
+  ReleaseSlotDialog,
+} from '../components/slot-action-dialogs';
+import type { GamingDevice } from '../api/pgsharp-api';
+import {
   useGamingAccount,
   useRenewGamingKey,
+  useUnsetPrepaidRenewal,
 } from '../hooks/use-pgsharp-queries';
+
+type SlotDialog =
+  | { kind: 'prepaid'; device: GamingDevice }
+  | { kind: 'release'; device: GamingDevice }
+  | { kind: 'delete'; device: GamingDevice }
+  | null;
 
 function formatMarginBs(value: number): string {
   const rounded = Math.round(value * 100) / 100;
@@ -89,11 +102,13 @@ export function AccountDetailPage() {
   } = useGamingAccount(id);
 
   const renewMutation = useRenewGamingKey();
+  const unsetPrepaid = useUnsetPrepaidRenewal();
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [slotDialog, setSlotDialog] = useState<SlotDialog>(null);
 
   const saving = renewMutation.isPending;
 
@@ -148,6 +163,15 @@ export function AccountDetailPage() {
     await navigator.clipboard.writeText(account.pgsharpKey);
     setCopiedKey(true);
     window.setTimeout(() => setCopiedKey(false), 1600);
+  }
+
+  async function onUnsetPrepaid(deviceId: string) {
+    setActionError(null);
+    try {
+      await unsetPrepaid.mutateAsync(deviceId);
+    } catch (err) {
+      setActionError(getErrorMessage(err, 'No se pudo quitar el adelanto'));
+    }
   }
 
   const loadError = accountError
@@ -317,7 +341,33 @@ export function AccountDetailPage() {
         onAssignClick={(devId) =>
           navigate(`/app/pgsharp/${id}/slots/${devId}/asignar`)
         }
+        onEditClick={(devId) =>
+          navigate(`/app/pgsharp/${id}/slots/${devId}/editar`)
+        }
+        onPrepaidClick={(device) => setSlotDialog({ kind: 'prepaid', device })}
+        onUnsetPrepaidClick={(devId) => void onUnsetPrepaid(devId)}
+        onReleaseClick={(device) => setSlotDialog({ kind: 'release', device })}
+        onDeleteClick={(device) => setSlotDialog({ kind: 'delete', device })}
       />
+
+      {slotDialog?.kind === 'prepaid' ? (
+        <PrepaidRenewalDialog
+          device={slotDialog.device}
+          onClose={() => setSlotDialog(null)}
+        />
+      ) : null}
+      {slotDialog?.kind === 'release' ? (
+        <ReleaseSlotDialog
+          device={slotDialog.device}
+          onClose={() => setSlotDialog(null)}
+        />
+      ) : null}
+      {slotDialog?.kind === 'delete' ? (
+        <DeleteSlotDialog
+          device={slotDialog.device}
+          onClose={() => setSlotDialog(null)}
+        />
+      ) : null}
 
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <button

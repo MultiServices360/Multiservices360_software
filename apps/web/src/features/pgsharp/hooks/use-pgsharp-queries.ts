@@ -10,6 +10,7 @@ import {
   createGamingAccount,
   createGamingMailbox,
   createGamingProduct,
+  deleteGamingDevice,
   fetchGamingMetrics,
   getGamingAccount,
   listGamingAccounts,
@@ -17,7 +18,11 @@ import {
   listGamingProducts,
   listRenewalsBoard,
   migratePayersToNewKey,
+  releaseGamingSlot,
   renewGamingKey,
+  setPrepaidRenewal,
+  unsetPrepaidRenewal,
+  updateGamingSlot,
   type RenewalsStatus,
 } from '../api/pgsharp-api';
 import { pgsharpKeys } from './pgsharp-keys';
@@ -148,6 +153,88 @@ export function useMigratePayers() {
       dto: Parameters<typeof migratePayersToNewKey>[1];
     }) => migratePayersToNewKey(id, dto),
     onSuccess: async () => {
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useUpdateGamingSlot() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deviceId,
+      dto,
+    }: {
+      deviceId: string;
+      dto: Parameters<typeof updateGamingSlot>[1];
+    }) => updateGamingSlot(deviceId, dto),
+    onSuccess: async (result) => {
+      queryClient.setQueryData(
+        pgsharpKeys.account(result.account.id),
+        result.account,
+      );
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useSetPrepaidRenewal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deviceId,
+      dto,
+    }: {
+      deviceId: string;
+      dto: Parameters<typeof setPrepaidRenewal>[1];
+    }) => setPrepaidRenewal(deviceId, dto),
+    onSuccess: async (result) => {
+      queryClient.setQueryData(
+        pgsharpKeys.account(result.account.id),
+        result.account,
+      );
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useUnsetPrepaidRenewal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (deviceId: string) => unsetPrepaidRenewal(deviceId),
+    onSuccess: async (result) => {
+      queryClient.setQueryData(
+        pgsharpKeys.account(result.account.id),
+        result.account,
+      );
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useReleaseGamingSlot() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (deviceId: string) => releaseGamingSlot(deviceId),
+    onSuccess: async (result) => {
+      queryClient.setQueryData(
+        pgsharpKeys.account(result.account.id),
+        result.account,
+      );
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useDeleteGamingDevice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (deviceId: string) => deleteGamingDevice(deviceId),
+    onSuccess: async (result) => {
+      queryClient.setQueryData(
+        pgsharpKeys.account(result.account.id),
+        result.account,
+      );
       await invalidateGaming(queryClient);
     },
   });
