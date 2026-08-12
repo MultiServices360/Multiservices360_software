@@ -49,11 +49,18 @@ export function ActionMenu({
   className = '',
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useEffect(() => {
     if (!open) return;
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (rect) {
+      //? Estimate menu height: each item ~38px + padding; open upward if not enough room below
+      const estimatedHeight = items.length * 38 + 12;
+      setOpenUp(window.innerHeight - rect.bottom < estimatedHeight);
+    }
     function onDoc(e: MouseEvent) {
       if (!rootRef.current?.contains(e.target as Node)) {
         setOpen(false);
@@ -68,7 +75,7 @@ export function ActionMenu({
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, items.length]);
 
   return (
     <div className={['relative', className].filter(Boolean).join(' ')} ref={rootRef}>
@@ -88,8 +95,9 @@ export function ActionMenu({
           id={menuId}
           role="menu"
           className={[
-            'absolute z-30 mt-1 min-w-42 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-[0_12px_32px_rgba(40,10,10,0.12)]',
+            'absolute z-50 min-w-42 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-[0_12px_32px_rgba(40,10,10,0.12)]',
             align === 'end' ? 'right-0' : 'left-0',
+            openUp ? 'bottom-full mb-1' : 'top-full mt-1',
           ].join(' ')}
         >
           {items.map((item) => (

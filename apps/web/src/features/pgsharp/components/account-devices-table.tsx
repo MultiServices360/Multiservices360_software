@@ -290,7 +290,7 @@ export function AccountDevicesTable({
   );
 
   return (
-    <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-[0_8px_24px_rgba(40,10,10,0.04)]">
+    <section className="w-full min-w-0 rounded-2xl border border-border/80 bg-surface shadow-[0_8px_24px_rgba(40,10,10,0.04)]">
       <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3 sm:px-5">
         <h2 className="font-display text-base font-semibold text-fg">Slots</h2>
         <p className="text-[12px] text-fg-muted">
