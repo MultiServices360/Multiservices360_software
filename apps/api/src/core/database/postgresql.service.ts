@@ -14,9 +14,7 @@ export class PostgresqlService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(
-    @Inject(ConfigService) readonly configService: ConfigService,
-  ) {
+  constructor(@Inject(ConfigService) readonly configService: ConfigService) {
     super(
       DatabaseFactory.getConfig({
         connectionString: configService.databaseUrl,

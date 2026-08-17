@@ -31,9 +31,11 @@ export const getPostgresClientConfig = ({
   const poolConfig: PoolConfig = {
     connectionString,
     max: isProduction ? 20 : 10,
+    // ? Fail fast: esperar 60s por limpiar conexion cuando esta inactiva
     idleTimeoutMillis: isProduction ? 60000 : 30000,
-    // ? Fail fast: esperar 60s por una conexion solo enmascara problemas del pool
+    // ? Fail fast: Max time to wait for a connection
     connectionTimeoutMillis: isProduction ? 10000 : 30000,
+    // ? Maximo de usos de una conexion antes de limpiarla
     maxUses: isProduction ? 1000 : 500,
   };
 
@@ -58,8 +60,8 @@ export const getPostgresClientConfig = ({
     errorFormat,
 
     transactionOptions: {
-      maxWait: isProduction ? 10000 : 30000,
-      timeout: isProduction ? 10000 : 30000,
+      maxWait: isProduction ? 5000 : 30000,
+      timeout: isProduction ? 5000 : 30000,
       isolationLevel: TransactionIsolationLevel.ReadCommitted,
     },
   };
