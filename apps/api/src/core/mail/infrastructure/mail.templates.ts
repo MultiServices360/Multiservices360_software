@@ -1,35 +1,50 @@
+export type MailTemplateResult = {
+  subject: string;
+  html: string;
+};
+
+export type VerificationTemplateParams = {
+  name: string;
+  verifyUrl: string;
+};
+
+export type PasswordResetTemplateParams = {
+  name: string;
+  resetUrl: string;
+};
+
 /**
  * Builds HTML email bodies for auth transactional mail (Spanish copy).
  */
 export class MailTemplates {
-  static verification(params: {
-    name: string;
-    verifyUrl: string;
-  }): { subject: string; html: string } {
+  static verification(params: VerificationTemplateParams): MailTemplateResult {
+    const { name, verifyUrl } = params;
+
     return {
-      subject: 'Verificá tu correo — Multiservices 360',
+      subject: 'Verificación de correo — Multiservices 360',
       html: `
-        <p>Hola ${escapeHtml(params.name)},</p>
-        <p>Un administrador creó tu cuenta en Multiservices 360.</p>
-        <p>Para activarla y elegir tu contraseña, abrí este enlace (válido 24 horas):</p>
-        <p><a href="${params.verifyUrl}">${params.verifyUrl}</a></p>
-        <p>Si no esperabas este correo, podés ignorarlo.</p>
+        <p>Hola ${escapeHtml(name)},</p>
+        <p>Correo de confirmación de multiservices 360.</p>
+        <p>Para activar la cuenta y elegir tu contraseña, puedes usar este enlace (válido 24 horas):</p>
+        <p><a href="${verifyUrl}">${verifyUrl}</a></p>
+        <p>Si no esperabas este correo, puedes ignorarlo.</p>
       `,
     };
   }
 
-  static passwordReset(params: {
-    name: string;
-    resetUrl: string;
-  }): { subject: string; html: string } {
+  static passwordReset(
+    params: PasswordResetTemplateParams,
+  ): MailTemplateResult {
+    const { name, resetUrl } = params;
+
     return {
-      subject: 'Restablecé tu contraseña — Multiservices 360',
+      subject: 'Restablecimiento de contraseña — Multiservices 360',
       html: `
-        <p>Hola ${escapeHtml(params.name)},</p>
-        <p>Recibimos una solicitud para restablecer tu contraseña.</p>
-        <p>Usá este enlace (válido 1 hora):</p>
-        <p><a href="${params.resetUrl}">${params.resetUrl}</a></p>
-        <p>Si no pediste este cambio, ignorá este correo.</p>
+        <p>Hola ${escapeHtml(name)},</p>
+        <p>Correo de restablecimiento de contraseña de multiservices 360.</p>
+        <p>Puedes usar este enlace (válido 1 hora):</p>
+        <p><a href="${resetUrl}">${resetUrl}</a></p>
+        <p>Si no solicitaste este cambio, puedes ignorar este correo.</p>
       `,
     };
   }

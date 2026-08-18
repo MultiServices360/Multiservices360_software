@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@ms360/database';
 
 import { PostgresqlService } from '../../database/index';
@@ -13,7 +13,9 @@ type PrismaMailOutbox = Prisma.MailOutboxGetPayload<object>;
 
 @Injectable()
 export class PrismaMailOutboxRepository extends MailOutboxRepository {
-  constructor(private readonly db: PostgresqlService) {
+  constructor(
+    @Inject(PostgresqlService) private readonly db: PostgresqlService,
+  ) {
     super();
   }
 
@@ -22,7 +24,7 @@ export class PrismaMailOutboxRepository extends MailOutboxRepository {
       data: {
         idempotencyKey: input.idempotencyKey,
         type: input.type,
-        payload: input.payload as Prisma.InputJsonValue,
+        payload: input.payload,
         status: 'PENDING',
         nextRetryAt: new Date(),
       },
