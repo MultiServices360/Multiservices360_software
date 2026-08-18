@@ -20,7 +20,7 @@ export class ResendMailer extends Mailer {
 
   async send(message: MailMessage): Promise<void> {
     if (!this.client) {
-      throw new Error('MAILER_API_KEY is required when using Resend');
+      throw new Error('MAILER_API_KEY es requerido al usar Resend');
     }
 
     const result = await this.client.emails.send({
