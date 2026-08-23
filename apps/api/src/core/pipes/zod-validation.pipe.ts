@@ -3,7 +3,7 @@ import {
   BadRequestException,
   type ArgumentMetadata,
 } from '@nestjs/common';
-import type { ZodType } from 'zod';
+import { flattenError, type ZodType } from 'zod';
 
 /**
  * Validates the incoming value against a Zod schema from `@ms360/shared`.
@@ -17,8 +17,8 @@ export class ZodValidationPipe implements PipeTransform {
 
     if (!result.success) {
       throw new BadRequestException({
-        message: 'Validation failed',
-        errors: result.error.flatten(),
+        message: 'Fallo de validación',
+        errors: flattenError(result.error),
       });
     }
 

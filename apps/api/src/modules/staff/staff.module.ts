@@ -1,5 +1,7 @@
+// * Nest core
 import { Module, forwardRef } from '@nestjs/common';
 
+// * local modules
 import { AuthModule } from '../auth/auth.module';
 import { StaffRepository } from './domain/repositories/staff.repository';
 import { CreateStaffUseCase } from './application/use-cases/create-staff.use-case';

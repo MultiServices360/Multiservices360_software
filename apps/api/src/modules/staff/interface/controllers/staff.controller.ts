@@ -69,9 +69,7 @@ export class StaffController {
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(USER_ROLES.ADMIN)
-  async getStaffById(
-    @Param(new ZodValidationPipe(idSchema)) params: IdDto,
-  ) {
+  async getStaffById(@Param(new ZodValidationPipe(idSchema)) params: IdDto) {
     const staff = await this.getStaffUseCase.execute(params.id);
     return StaffResponseMapper.toResponse(staff);
   }
@@ -105,9 +103,7 @@ export class StaffController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(USER_ROLES.ADMIN)
-  async deactivateStaff(
-    @Param(new ZodValidationPipe(idSchema)) params: IdDto,
-  ) {
+  async deactivateStaff(@Param(new ZodValidationPipe(idSchema)) params: IdDto) {
     await this.deactivateStaffUseCase.execute(params.id);
   }
 
