@@ -10,27 +10,32 @@ import {
   createGamingAccount,
   createGamingMailbox,
   createGamingProduct,
+  deleteGamingAccount,
   deleteGamingDevice,
+  deleteGamingMailbox,
   fetchGamingMetrics,
   getGamingAccount,
   listGamingAccounts,
   listGamingMailboxes,
   listGamingProducts,
   listRenewalsBoard,
+  migratePayersToExistingKey,
   migratePayersToNewKey,
   releaseGamingSlot,
   renewGamingKey,
   setPrepaidRenewal,
   unsetPrepaidRenewal,
+  updateGamingAccount,
+  updateGamingMailbox,
   updateGamingSlot,
   type RenewalsStatus,
 } from '../api/pgsharp-api';
 import { pgsharpKeys } from './pgsharp-keys';
 
-export function useGamingAccounts(billingCycle?: GamingBillingCycle) {
+export function useGamingAccounts(billingCycle?: GamingBillingCycle, q?: string) {
   return useQuery({
-    queryKey: pgsharpKeys.accounts(billingCycle),
-    queryFn: () => listGamingAccounts(billingCycle),
+    queryKey: pgsharpKeys.accounts(billingCycle, q),
+    queryFn: () => listGamingAccounts(billingCycle, q),
   });
 }
 
@@ -240,12 +245,82 @@ export function useDeleteGamingDevice() {
   });
 }
 
+export function useUpdateGamingAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string;
+      dto: Parameters<typeof updateGamingAccount>[1];
+    }) => updateGamingAccount(id, dto),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(pgsharpKeys.account(updated.id), updated);
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useDeleteGamingAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteGamingAccount(id),
+    onSuccess: async () => {
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
 export function useCreateGamingMailbox() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createGamingMailbox,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: pgsharpKeys.mailboxes() });
+    },
+  });
+}
+
+export function useUpdateGamingMailbox() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string;
+      dto: Parameters<typeof updateGamingMailbox>[1];
+    }) => updateGamingMailbox(id, dto),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: pgsharpKeys.mailboxes() });
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useDeleteGamingMailbox() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteGamingMailbox(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: pgsharpKeys.mailboxes() });
+    },
+  });
+}
+
+export function useMigratePayersToExistingKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string;
+      dto: Parameters<typeof migratePayersToExistingKey>[1];
+    }) => migratePayersToExistingKey(id, dto),
+    onSuccess: async () => {
+      await invalidateGaming(queryClient);
     },
   });
 }

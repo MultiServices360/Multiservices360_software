@@ -10,10 +10,13 @@ import {
   gamingMailboxResponseSchema,
   gamingProductResponseSchema,
   listGamingMailboxesResponseSchema,
+  migratePayersToExistingKeySchema,
   migratePayersToNewKeySchema,
   prepaidGamingRenewalSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
+  updateGamingAccountSchema,
+  updateGamingMailboxSchema,
   updateGamingSlotSchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
@@ -21,9 +24,12 @@ import {
   type CreateGamingProductDto,
   type GamingDeviceResponseDto,
   type GamingMailboxResponseDto,
+  type MigratePayersToExistingKeyDto,
   type MigratePayersToNewKeyDto,
   type PrepaidGamingRenewalDto,
   type RenewGamingKeyDto,
+  type UpdateGamingAccountDto,
+  type UpdateGamingMailboxDto,
   type UpdateGamingSlotDto,
 } from '@ms360/shared';
 
@@ -99,6 +105,7 @@ export type GamingMailbox = {
   email: string;
   label: string | null;
   isActive: boolean;
+  accountsCount?: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -176,8 +183,12 @@ export async function fetchGamingMetrics(): Promise<GamingMetrics> {
 
 export async function listGamingAccounts(
   billingCycle?: 'MONTHLY' | 'QUARTERLY',
+  q?: string,
 ): Promise<GamingAccount[]> {
-  const qs = billingCycle ? `?billingCycle=${billingCycle}` : '';
+  const params = new URLSearchParams();
+  if (billingCycle) params.set('billingCycle', billingCycle);
+  if (q && q.trim().length > 0) params.set('q', q.trim());
+  const qs = params.toString() ? `?${params.toString()}` : '';
   const raw = await apiFetch<unknown[]>(`/gaming/accounts${qs}`);
   return raw.map((item) => normalizeAccount(item));
 }
@@ -223,6 +234,24 @@ export async function createGamingAccount(
   return normalizeAccount(raw);
 }
 
+export async function updateGamingAccount(
+  id: string,
+  dto: UpdateGamingAccountDto,
+): Promise<GamingAccount> {
+  const parsed = parseClient(updateGamingAccountSchema, dto);
+  const raw = await apiFetch<unknown>(`/gaming/accounts/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(parsed),
+  });
+  return normalizeAccount(raw);
+}
+
+export async function deleteGamingAccount(id: string): Promise<void> {
+  await apiFetch<void>(`/gaming/accounts/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export async function renewGamingKey(id: string, dto: RenewGamingKeyDto) {
   const parsed = parseClient(renewGamingKeySchema, dto);
   const raw = await apiFetch<{ account: unknown; claimIds: string[] }>(
@@ -245,6 +274,26 @@ export async function migratePayersToNewKey(
     newAccount: unknown;
     claimIds: string[];
   }>(`/gaming/accounts/${id}/migrate`, {
+    method: 'POST',
+    body: JSON.stringify(parsed),
+  });
+  return {
+    oldAccount: normalizeAccount(raw.oldAccount),
+    newAccount: normalizeAccount(raw.newAccount),
+    claimIds: raw.claimIds,
+  };
+}
+
+export async function migratePayersToExistingKey(
+  id: string,
+  dto: MigratePayersToExistingKeyDto,
+) {
+  const parsed = parseClient(migratePayersToExistingKeySchema, dto);
+  const raw = await apiFetch<{
+    oldAccount: unknown;
+    newAccount: unknown;
+    claimIds: string[];
+  }>(`/gaming/accounts/${id}/migrate-existing`, {
     method: 'POST',
     body: JSON.stringify(parsed),
   });
@@ -351,6 +400,7 @@ export async function listGamingMailboxes(): Promise<GamingMailbox[]> {
     email: item.email,
     label: item.label,
     isActive: item.isActive,
+    accountsCount: item.accountsCount,
     createdAt: toIso(item.createdAt) ?? '',
     updatedAt: toIso(item.updatedAt) ?? '',
   }));
@@ -370,9 +420,37 @@ export async function createGamingMailbox(
     email: item.email,
     label: item.label,
     isActive: item.isActive,
+    accountsCount: item.accountsCount,
     createdAt: toIso(item.createdAt) ?? '',
     updatedAt: toIso(item.updatedAt) ?? '',
   };
+}
+
+export async function updateGamingMailbox(
+  id: string,
+  dto: UpdateGamingMailboxDto,
+): Promise<GamingMailbox> {
+  const parsed = parseClient(updateGamingMailboxSchema, dto);
+  const raw = await apiFetch<unknown>(`/gaming/mailboxes/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(parsed),
+  });
+  const item = parseClient(gamingMailboxResponseSchema, raw);
+  return {
+    id: item.id,
+    email: item.email,
+    label: item.label,
+    isActive: item.isActive,
+    accountsCount: item.accountsCount,
+    createdAt: toIso(item.createdAt) ?? '',
+    updatedAt: toIso(item.updatedAt) ?? '',
+  };
+}
+
+export async function deleteGamingMailbox(id: string): Promise<void> {
+  await apiFetch<void>(`/gaming/mailboxes/${id}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function createGamingProduct(

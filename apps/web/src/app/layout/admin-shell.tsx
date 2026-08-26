@@ -25,8 +25,18 @@ function roleLabel(role: string): string {
 function isPgsharpSection(pathname: string): boolean {
   if (!pathname.startsWith('/app/pgsharp')) return false;
   if (pathname.startsWith('/app/pgsharp/renovaciones')) return false;
+  if (pathname.startsWith('/app/pgsharp/correos')) return false;
   if (pathname.startsWith('/app/pgsharp/buscar')) return false;
   return true;
+}
+
+function IconMail({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.75" />
+      <path d="m3 7 9 6 9-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function IconDashboard({ className }: { className?: string }) {
@@ -312,6 +322,22 @@ function SidebarNav({
             {collapsed && renewalsBadge > 0 ? (
               <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-brand" />
             ) : null}
+          </>
+        )}
+      </NavLink>
+
+      <NavLink
+        to="/app/pgsharp/correos"
+        title={collapsed ? 'Correos Gmail' : undefined}
+        className={({ isActive }) => navItemClass(isActive, collapsed)}
+      >
+        {({ isActive }) => (
+          <>
+            {isActive ? (
+              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
+            ) : null}
+            <IconMail className={iconClass} />
+            {collapsed ? null : <span>Correos</span>}
           </>
         )}
       </NavLink>

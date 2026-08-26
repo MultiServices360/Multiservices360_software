@@ -4,8 +4,8 @@ import type { RenewalsStatus } from '../api/pgsharp-api';
 
 export const pgsharpKeys = {
   all: ['pgsharp'] as const,
-  accounts: (billingCycle?: GamingBillingCycle) =>
-    [...pgsharpKeys.all, 'accounts', billingCycle ?? 'all'] as const,
+  accounts: (billingCycle?: GamingBillingCycle, q?: string) =>
+    [...pgsharpKeys.all, 'accounts', billingCycle ?? 'all', q ?? ''] as const,
   account: (id: string) => [...pgsharpKeys.all, 'account', id] as const,
   renewals: (status: RenewalsStatus, billingCycle?: GamingBillingCycle) =>
     [...pgsharpKeys.all, 'renewals', status, billingCycle ?? 'all'] as const,

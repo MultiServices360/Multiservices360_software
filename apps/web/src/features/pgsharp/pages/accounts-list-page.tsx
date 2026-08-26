@@ -128,8 +128,14 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
         return false;
       }
       if (!q) return true;
+      const devicesHay = account.devices
+        .map(
+          (d) =>
+            `${d.customerWhatsapp ?? ''} ${d.customerName ?? ''} ${d.deviceLabel ?? ''} ${d.notes ?? ''}`,
+        )
+        .join(' ');
       const hay =
-        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''} ${account.accountId}`.toLowerCase();
+        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''} ${account.accountId} ${devicesHay}`.toLowerCase();
       return hay.includes(q);
     });
   }, [accounts, query, statusFilter]);
@@ -151,18 +157,17 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
+            to="/app/pgsharp/correos"
+            className="inline-flex items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:border-brand/40 hover:bg-brand-soft"
+          >
+            Correos
+          </Link>
+          <Link
             to={`/app/pgsharp/renovaciones?plan=${billingCycle}`}
-            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
+            className="inline-flex items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:border-brand/40 hover:bg-brand-soft"
           >
             Renovaciones
           </Link>
-          <button
-            type="button"
-            onClick={() => setMailboxOpen(true)}
-            className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
-          >
-            Nuevo correo
-          </button>
           <Link
             to={meta.nuevaHref}
             className="inline-flex items-center justify-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white transition hover:brightness-110"

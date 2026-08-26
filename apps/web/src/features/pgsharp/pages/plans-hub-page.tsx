@@ -212,6 +212,12 @@ export function PlansHubPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
+            to="/app/pgsharp/correos"
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-medium text-fg transition hover:border-brand/40 hover:bg-brand-soft"
+          >
+            Correos Gmail
+          </Link>
+          <Link
             to="/app/pgsharp/renovaciones"
             className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3.5 py-2 text-sm font-medium text-fg transition hover:border-brand/40 hover:bg-brand-soft"
           >

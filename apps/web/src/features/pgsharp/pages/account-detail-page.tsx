@@ -6,6 +6,8 @@ import { accountHealth } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { AccountDevicesTable } from '../components/account-devices-table';
 import { AccountStatusBadge } from '../components/account-status-badge';
+import { DeleteAccountDialog } from '../components/delete-account-dialog';
+import { EditAccountDialog } from '../components/edit-account-dialog';
 import {
   DeleteSlotDialog,
   PrepaidRenewalDialog,
@@ -107,6 +109,8 @@ export function AccountDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [slotDialog, setSlotDialog] = useState<SlotDialog>(null);
 
@@ -241,6 +245,20 @@ export function AccountDetailPage() {
           >
             <IconCopy className="h-3.5 w-3.5" />
             {copiedKey ? 'Copiada' : 'Copiar'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[12px] font-medium text-fg-muted transition hover:bg-surface-muted hover:text-fg"
+          >
+            Editar KEY
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-200 dark:border-red-950 px-2.5 py-1.5 text-[12px] font-medium text-brand transition hover:bg-red-50 dark:hover:bg-red-950/40"
+          >
+            Eliminar
           </button>
         </div>
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-sm text-fg-muted">
@@ -399,6 +417,17 @@ export function AccountDetailPage() {
         )}
       </div>
 
+      <EditAccountDialog
+        open={editOpen}
+        account={account}
+        onClose={() => setEditOpen(false)}
+      />
+
+      <DeleteAccountDialog
+        open={deleteOpen}
+        account={account}
+        onClose={() => setDeleteOpen(false)}
+      />
     </div>
   );
 }
