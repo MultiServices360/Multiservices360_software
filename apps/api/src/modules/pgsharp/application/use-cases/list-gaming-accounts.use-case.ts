@@ -11,11 +11,13 @@ export class ListGamingAccountsUseCase {
   ) {}
 
   async execute(query: ListGamingAccountsQueryDto = {}): Promise<GamingAccount[]> {
+    const filter: { billingCycle?: 'MONTHLY' | 'QUARTERLY'; q?: string } = {};
     if (query.billingCycle) {
-      return this.gamingAccountRepository.findAll({
-        billingCycle: query.billingCycle,
-      });
+      filter.billingCycle = query.billingCycle;
     }
-    return this.gamingAccountRepository.findAll();
+    if (query.q) {
+      filter.q = query.q;
+    }
+    return this.gamingAccountRepository.findAll(filter);
   }
 }

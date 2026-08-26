@@ -24,9 +24,11 @@ import {
   GamingAccountRepository,
   type AssignSlotInput,
   type AssignSlotResult,
+  type MigrateExistingKeyResult,
   type MigratePayersResult,
   type RenewKeyResult,
   type SlotActionResult,
+  type UpdateGamingAccountInput,
   type UpdateSlotInput,
 } from '../../domain/repositories/gaming-account.repository';
 import {
@@ -96,18 +98,107 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
   async findAll(filter?: {
     billingCycle?: 'MONTHLY' | 'QUARTERLY';
+    q?: string;
   }): Promise<GamingAccount[]> {
-    const rows = filter?.billingCycle
-      ? await this.db.gamingAccount.findMany({
-          where: { billingCycle: filter.billingCycle },
-          include: accountWithDevicesInclude,
-          orderBy: { accountEndDate: 'asc' },
-        })
-      : await this.db.gamingAccount.findMany({
-          include: accountWithDevicesInclude,
-          orderBy: { accountEndDate: 'asc' },
-        });
+    const where: Prisma.GamingAccountWhereInput = {};
+    if (filter?.billingCycle) {
+      where.billingCycle = filter.billingCycle;
+    }
+    if (filter?.q && filter.q.trim().length > 0) {
+      const term = filter.q.trim();
+      where.OR = [
+        { pgsharpKey: { contains: term, mode: 'insensitive' } },
+        { email: { contains: term, mode: 'insensitive' } },
+        { groupLabel: { contains: term, mode: 'insensitive' } },
+        {
+          devices: {
+            some: {
+              OR: [
+                { customerWhatsapp: { contains: term, mode: 'insensitive' } },
+                { customer: { name: { contains: term, mode: 'insensitive' } } },
+                { notes: { contains: term, mode: 'insensitive' } },
+              ],
+            },
+          },
+        },
+      ];
+    }
+
+    const rows = await this.db.gamingAccount.findMany({
+      where,
+      include: accountWithDevicesInclude,
+      orderBy: { accountEndDate: 'asc' },
+    });
     return rows.map((row) => toGamingAccountDomain(row));
+  }
+
+  async update(
+    id: string,
+    data: UpdateGamingAccountInput,
+  ): Promise<GamingAccount> {
+    const existing = await this.db.gamingAccount.findUnique({ where: { id } });
+    if (!existing) {
+      throw new GamingAccountNotFoundError(id);
+    }
+
+    const row = await this.db.gamingAccount.update({
+      where: { id },
+      data: {
+        ...(data.mailboxId !== undefined ? { mailboxId: data.mailboxId } : {}),
+        ...(data.email !== undefined ? { email: data.email } : {}),
+        ...(data.encryptedPassword !== undefined
+          ? { password: data.encryptedPassword }
+          : {}),
+        ...(data.groupLabel !== undefined
+          ? { groupLabel: data.groupLabel }
+          : {}),
+        ...(data.billingCycle !== undefined
+          ? { billingCycle: data.billingCycle }
+          : {}),
+        ...(data.accountStartDate !== undefined
+          ? { accountStartDate: data.accountStartDate }
+          : {}),
+        ...(data.accountEndDate !== undefined
+          ? { accountEndDate: data.accountEndDate }
+          : {}),
+        ...(data.costUsd !== undefined ? { costUsd: data.costUsd } : {}),
+        ...(data.exchangeRateBs !== undefined
+          ? { exchangeRateBs: data.exchangeRateBs }
+          : {}),
+        ...(data.costPrice !== undefined ? { costPrice: data.costPrice } : {}),
+        ...(data.notes !== undefined ? { notes: data.notes } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+      include: accountWithDevicesInclude,
+    });
+
+    return toGamingAccountDomain(row);
+  }
+
+  async delete(id: string): Promise<void> {
+    const existing = await this.db.gamingAccount.findUnique({
+      where: { id },
+      include: accountWithDevicesInclude,
+    });
+    if (!existing) {
+      throw new GamingAccountNotFoundError(id);
+    }
+
+    await this.db.runInTransaction(async (tx) => {
+      const deviceIds = existing.devices.map((d) => d.id);
+      await tx.gamingDeviceHistory.deleteMany({
+        where: { deviceId: { in: deviceIds } },
+      });
+      await tx.sale.deleteMany({
+        where: { gamingDeviceId: { in: deviceIds } },
+      });
+      await tx.gamingDevice.deleteMany({
+        where: { gamingAccountId: id },
+      });
+      await tx.gamingAccount.delete({
+        where: { id },
+      });
+    });
   }
 
   async findById(id: string): Promise<GamingAccount | null> {
@@ -567,9 +658,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           },
         });
 
-        const payerDevices = occupied.filter((d) =>
-          payers.includes(d.id),
-        );
+        const payerDevices = occupied.filter((d) => payers.includes(d.id));
         const now = new Date();
 
         for (const device of payerDevices) {
@@ -668,6 +757,145 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         return {
           oldAccount: toGamingAccountDomain(oldUpdated),
           newAccount: toGamingAccountDomain(newUpdated),
+          claimIds,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async migratePayersToExistingKey(
+    sourceAccountId: string,
+    targetAccountId: string,
+    payerDeviceIds: string[],
+    productId?: string,
+  ): Promise<MigrateExistingKeyResult> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const source = await tx.gamingAccount.findUnique({
+          where: { id: sourceAccountId },
+          include: accountWithDevicesInclude,
+        });
+        if (!source) {
+          throw new GamingAccountNotFoundError(sourceAccountId);
+        }
+
+        const target = await tx.gamingAccount.findUnique({
+          where: { id: targetAccountId },
+          include: accountWithDevicesInclude,
+        });
+        if (!target) {
+          throw new GamingAccountNotFoundError(targetAccountId);
+        }
+
+        const sourcePayerDevices = source.devices.filter(
+          (d) => d.status === 'OCCUPIED' && payerDeviceIds.includes(d.id),
+        );
+
+        if (sourcePayerDevices.length === 0) {
+          throw new GamingSlotNotOccupiedError();
+        }
+
+        const targetAvailableDevices = target.devices
+          .filter((d) => d.status === 'AVAILABLE')
+          .sort((a, b) => a.deviceLabel.localeCompare(b.deviceLabel));
+
+        if (targetAvailableDevices.length < sourcePayerDevices.length) {
+          throw new GamingSlotNotAvailableError();
+        }
+
+        const product = productId
+          ? await tx.product.findUnique({ where: { id: productId } })
+          : await tx.product.findFirst({ where: { isActive: true } });
+
+        const now = new Date();
+        const claimIds: string[] = [];
+
+        for (let i = 0; i < sourcePayerDevices.length; i++) {
+          const payer = sourcePayerDevices[i]!;
+          const targetSlot = targetAvailableDevices[i]!;
+          const whatsapp = payer.customerWhatsapp!;
+          const customer = await upsertCustomer(tx, whatsapp, whatsapp);
+          const price = payer.pricePaid ? Number(payer.pricePaid) : 22;
+          const claimId = randomUUID();
+          claimIds.push(claimId);
+
+          // 1. Reset source slot (clearing advance and marking available if expired)
+          await tx.gamingDeviceHistory.updateMany({
+            where: { deviceId: payer.id, status: 'ACTIVE' },
+            data: { status: 'CANCELLED', clientEndDate: now },
+          });
+
+          await tx.gamingDevice.update({
+            where: { id: payer.id },
+            data: {
+              status: 'AVAILABLE',
+              customerId: null,
+              customerWhatsapp: null,
+              clientStartDate: null,
+              pricePaid: null,
+              prepaidRenewalAmount: null,
+              prepaidRenewalAt: null,
+              notes: null,
+            },
+          });
+
+          // 2. Populate target slot
+          await tx.gamingDevice.update({
+            where: { id: targetSlot.id },
+            data: {
+              status: 'OCCUPIED',
+              customerId: customer.id,
+              customerWhatsapp: whatsapp,
+              clientStartDate: target.accountStartDate,
+              pricePaid: price,
+            },
+          });
+
+          await tx.gamingDeviceHistory.create({
+            data: {
+              id: randomUUID(),
+              deviceId: targetSlot.id,
+              customerWhatsapp: whatsapp,
+              accountEndDate: target.accountEndDate,
+              clientStartDate: target.accountStartDate,
+              clientEndDate: target.accountEndDate,
+              status: 'ACTIVE',
+              pricePaid: price,
+              notes: 'Migrated to existing KEY',
+            },
+          });
+
+          if (product) {
+            const money = saleMoney(Number(product.costPrice), price);
+            await tx.sale.create({
+              data: {
+                id: randomUUID(),
+                claimId,
+                customerId: customer.id,
+                productId: product.id,
+                gamingDeviceId: targetSlot.id,
+                ...money,
+                notes: 'Migrate to existing KEY',
+              },
+            });
+          }
+        }
+
+        const [sourceUpdated, targetUpdated] = await Promise.all([
+          tx.gamingAccount.findUniqueOrThrow({
+            where: { id: sourceAccountId },
+            include: accountWithDevicesInclude,
+          }),
+          tx.gamingAccount.findUniqueOrThrow({
+            where: { id: targetAccountId },
+            include: accountWithDevicesInclude,
+          }),
+        ]);
+
+        return {
+          oldAccount: toGamingAccountDomain(sourceUpdated),
+          targetAccount: toGamingAccountDomain(targetUpdated),
           claimIds,
         };
       },

@@ -5,7 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { PostgresqlService } from '../../../../core/database';
 import type { GamingMailbox } from '../../domain/entities/gaming-mailbox.entity';
 import { GamingMailboxAlreadyExistsError } from '../../domain/errors/pgsharp.errors';
-import { GamingMailboxRepository } from '../../domain/repositories/gaming-mailbox.repository';
+import {
+  GamingMailboxRepository,
+  type MailboxWithCount,
+} from '../../domain/repositories/gaming-mailbox.repository';
 
 function toDomain(row: {
   id: string;
@@ -39,6 +42,54 @@ export class PrismaGamingMailboxRepository extends GamingMailboxRepository {
       orderBy: { email: 'asc' },
     });
     return rows.map(toDomain);
+  }
+
+  async listAllWithCounts(): Promise<MailboxWithCount[]> {
+    const rows = await this.db.gamingMailbox.findMany({
+      include: {
+        _count: {
+          select: { accounts: true },
+        },
+      },
+      orderBy: { email: 'asc' },
+    });
+    return rows.map((row) => ({
+      mailbox: toDomain(row),
+      accountsCount: row._count.accounts,
+    }));
+  }
+
+  async update(
+    id: string,
+    data: {
+      email?: string;
+      encryptedPassword?: string;
+      label?: string | null;
+      isActive?: boolean;
+    },
+  ): Promise<GamingMailbox> {
+    const row = await this.db.gamingMailbox.update({
+      where: { id },
+      data: {
+        ...(data.email !== undefined
+          ? { email: data.email.trim().toLowerCase() }
+          : {}),
+        ...(data.encryptedPassword !== undefined
+          ? { password: data.encryptedPassword }
+          : {}),
+        ...(data.label !== undefined ? { label: data.label } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+    });
+    return toDomain(row);
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.db.gamingMailbox.delete({ where: { id } });
+  }
+
+  async countLinkedAccounts(id: string): Promise<number> {
+    return this.db.gamingAccount.count({ where: { mailboxId: id } });
   }
 
   async findById(id: string): Promise<GamingMailbox | null> {

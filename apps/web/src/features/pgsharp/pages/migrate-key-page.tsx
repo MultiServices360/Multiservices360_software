@@ -9,6 +9,9 @@ import {
 import { useAuthStore } from '../../auth/store/auth-store';
 import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { Button } from '../../../shared/ui/button';
+import { SegmentedControl } from '../../../shared/ui/segmented-control';
+import { KeySearchSelect } from '../components/key-search-select';
 import {
   MigrateKeyForm,
   NEW_MAILBOX_OPTION,
@@ -19,7 +22,15 @@ import {
   useGamingMailboxes,
   useGamingProducts,
   useMigratePayers,
+  useMigratePayersToExistingKey,
 } from '../hooks/use-pgsharp-queries';
+
+type MigrationMode = 'new' | 'existing';
+
+const MODE_OPTIONS = [
+  { value: 'new' as const, label: 'Crear Nueva KEY' },
+  { value: 'existing' as const, label: 'KEY Existente' },
+];
 
 export function MigrateKeyPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,9 +50,12 @@ export function MigrateKeyPage() {
   const { data: products = [] } = useGamingProducts();
   const { data: settings } = useAppSettings();
 
-  const migrateMutation = useMigratePayers();
+  const migrateNewMutation = useMigratePayers();
+  const migrateExistingMutation = useMigratePayersToExistingKey();
   const createProductMutation = useCreateGamingProduct();
 
+  const [mode, setMode] = useState<MigrationMode>('new');
+  const [targetAccountId, setTargetAccountId] = useState('');
   const [newKey, setNewKey] = useState('');
   const [mailboxChoice, setMailboxChoice] = useState(NEW_MAILBOX_OPTION);
   const [newEmail, setNewEmail] = useState('');
@@ -99,7 +113,10 @@ export function MigrateKeyPage() {
     setNewEnd(addCalendarMonths(start, renewMonths).toISOString().slice(0, 10));
   }, [account, mailboxes, mailboxesLoading]);
 
-  const saving = migrateMutation.isPending || createProductMutation.isPending;
+  const saving =
+    migrateNewMutation.isPending ||
+    migrateExistingMutation.isPending ||
+    createProductMutation.isPending;
   const backHref = `/app/pgsharp/${id}`;
 
   async function ensureProduct(): Promise<string> {
@@ -118,7 +135,7 @@ export function MigrateKeyPage() {
     return created.id;
   }
 
-  async function onSubmit(event: FormEvent) {
+  async function onSubmitNew(event: FormEvent) {
     event.preventDefault();
     if (!id || !account || selected.length === 0) return;
     setError(null);
@@ -128,7 +145,7 @@ export function MigrateKeyPage() {
       const gmailFields = isNewMailbox
         ? { email: newEmail, password: newPassword }
         : { mailboxId: mailboxChoice };
-      const result = await migrateMutation.mutateAsync({
+      const result = await migrateNewMutation.mutateAsync({
         id,
         dto: {
           payerDeviceIds: selected,
@@ -145,7 +162,27 @@ export function MigrateKeyPage() {
       });
       navigate(`/app/pgsharp/${result.newAccount.id}`);
     } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo migrar'));
+      setError(getErrorMessage(err, 'No se pudo migrar a la nueva KEY'));
+    }
+  }
+
+  async function onSubmitExisting(event: FormEvent) {
+    event.preventDefault();
+    if (!id || !targetAccountId || selected.length === 0) return;
+    setError(null);
+    try {
+      const resolvedProductId = productId || (await ensureProduct());
+      const result = await migrateExistingMutation.mutateAsync({
+        id,
+        dto: {
+          targetAccountId,
+          payerDeviceIds: selected,
+          productId: resolvedProductId,
+        },
+      });
+      navigate(`/app/pgsharp/${result.newAccount.id}`);
+    } catch (err) {
+      setError(getErrorMessage(err, 'No se pudo migrar a la KEY existente'));
     }
   }
 
@@ -198,43 +235,80 @@ export function MigrateKeyPage() {
           ← Volver a la KEY
         </Link>
         <h1 className="mt-2 font-display text-[1.75rem] font-semibold tracking-tight text-fg sm:text-[2rem]">
-          Migrar a KEY nueva
+          Migración de Slots ({selected.length} seleccionado{selected.length === 1 ? '' : 's'})
         </h1>
         <p className="mt-1.5 text-sm text-fg-muted">
-          La KEY actual no se extiende. Solo pasan los slots seleccionados (
-          {selected.length}).
+          Pasa a los clientes pagantes a una nueva licencia o redirígelos a una KEY activa existente.
         </p>
+      </div>
+
+      <div className="flex items-center">
+        <SegmentedControl
+          ariaLabel="Seleccionar modo de migración"
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={setMode}
+        />
       </div>
 
       {error ? <p className="text-sm text-brand">{error}</p> : null}
 
-      <MigrateKeyForm
-        newKey={newKey}
-        mailboxChoice={mailboxChoice}
-        mailboxes={mailboxes}
-        mailboxesLoading={mailboxesLoading}
-        newEmail={newEmail}
-        newPassword={newPassword}
-        newStart={newStart}
-        newEnd={newEnd}
-        newCostUsd={newCostUsd}
-        newRate={newRate}
-        newCost={newCost}
-        saving={saving}
-        onNewKeyChange={setNewKey}
-        onMailboxChoiceChange={setMailboxChoice}
-        onNewEmailChange={setNewEmail}
-        onNewPasswordChange={setNewPassword}
-        onNewStartChange={setNewStart}
-        onNewEndChange={setNewEnd}
-        onNewCostUsdChange={setNewCostUsd}
-        onNewRateChange={setNewRate}
-        onNewCostChange={setNewCost}
-        onCostManualEdit={() => setNewCostManual(true)}
-        onCostAutoEdit={() => setNewCostManual(false)}
-        onSubmit={(e) => void onSubmit(e)}
-        onCancel={() => navigate(backHref)}
-      />
+      {mode === 'new' ? (
+        <MigrateKeyForm
+          newKey={newKey}
+          mailboxChoice={mailboxChoice}
+          mailboxes={mailboxes}
+          mailboxesLoading={mailboxesLoading}
+          newEmail={newEmail}
+          newPassword={newPassword}
+          newStart={newStart}
+          newEnd={newEnd}
+          newCostUsd={newCostUsd}
+          newRate={newRate}
+          newCost={newCost}
+          saving={saving}
+          onNewKeyChange={setNewKey}
+          onMailboxChoiceChange={setMailboxChoice}
+          onNewEmailChange={setNewEmail}
+          onNewPasswordChange={setNewPassword}
+          onNewStartChange={setNewStart}
+          onNewEndChange={setNewEnd}
+          onNewCostUsdChange={setNewCostUsd}
+          onNewRateChange={setNewRate}
+          onNewCostChange={setNewCost}
+          onCostManualEdit={() => setNewCostManual(true)}
+          onCostAutoEdit={() => setNewCostManual(false)}
+          onSubmit={(e) => void onSubmitNew(e)}
+          onCancel={() => navigate(backHref)}
+        />
+      ) : (
+        <form onSubmit={(e) => void onSubmitExisting(e)} className="space-y-5">
+          <KeySearchSelect
+            billingCycle={account.billingCycle}
+            excludeAccountId={account.id}
+            minAvailableSlots={selected.length}
+            selectedAccountId={targetAccountId}
+            onSelect={(acc) => setTargetAccountId(acc?.id ?? '')}
+          />
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => navigate(backHref)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              disabled={!targetAccountId || saving}
+              className="inline-flex items-center gap-1.5"
+            >
+              {saving ? 'Migrando slots…' : `Migrar ${selected.length} slot(s) a KEY existente`}
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

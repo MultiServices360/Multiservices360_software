@@ -40,6 +40,25 @@ export const createGamingMailboxSchema = z.object({
   label: z.string().trim().max(80).optional(),
 });
 
+export const updateGamingMailboxSchema = z
+  .object({
+    email: gmailEmailSchema.optional(),
+    password: gmailPasswordSchema.optional(),
+    label: z.string().trim().max(80).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.email !== undefined ||
+      data.password !== undefined ||
+      data.label !== undefined ||
+      data.isActive !== undefined,
+    {
+      message: "Debes enviar al menos un campo para actualizar",
+      path: ["root"],
+    },
+  );
+
 export const gamingMailboxIdSchema = z.object({
   id: z.string().min(1),
 });
@@ -49,6 +68,7 @@ export const gamingMailboxResponseSchema = z.object({
   email: z.string().email(),
   label: z.string().nullable(),
   isActive: z.boolean(),
+  accountsCount: z.number().int().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -116,6 +136,7 @@ export const gamingDeviceIdSchema = z.object({
 
 export const listGamingAccountsQuerySchema = z.object({
   billingCycle: z.enum(GamingBillingCycleList).optional(),
+  q: z.string().trim().optional(),
 });
 
 export const renewalsBoardQuerySchema = z.object({
@@ -126,6 +147,34 @@ export const renewalsBoardQuerySchema = z.object({
 export const gamingLookupQuerySchema = z.object({
   q: z.string().trim().min(1, "Ingresá una KEY o ID de reclamos"),
 });
+
+export const updateGamingAccountSchema = z
+  .object({
+    mailboxId: z.string().min(1).optional(),
+    email: gmailEmailSchema.optional(),
+    password: gmailPasswordSchema.optional(),
+    groupLabel: z.string().trim().max(80).optional(),
+    billingCycle: billingCycleSchema.optional(),
+    accountStartDate: z.coerce.date().optional(),
+    accountEndDate: z.coerce.date().optional(),
+    costUsd: z.number().positive().optional(),
+    exchangeRateBs: z.number().positive().optional(),
+    costPrice: z.number().nonnegative().optional(),
+    notes: z.string().max(1000).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.accountStartDate && data.accountEndDate) {
+        return data.accountEndDate > data.accountStartDate;
+      }
+      return true;
+    },
+    {
+      message: "La fecha de fin debe ser posterior a la de inicio",
+      path: ["accountEndDate"],
+    },
+  );
 
 export const renewGamingKeySchema = z.object({
   renewingDeviceIds: z
@@ -163,7 +212,18 @@ export const migratePayersToNewKeySchema = z
     path: ["mailboxId"],
   });
 
+export const migratePayersToExistingKeySchema = z.object({
+  payerDeviceIds: z
+    .array(z.string().min(1))
+    .min(1, "Seleccioná al menos un slot que paga"),
+  targetAccountId: z
+    .string({ error: "Seleccioná la KEY de destino" })
+    .min(1, "Seleccioná la KEY de destino"),
+  productId: z.uuid({ error: "productId inválido" }).optional(),
+});
+
 export type CreateGamingMailboxDto = z.infer<typeof createGamingMailboxSchema>;
+export type UpdateGamingMailboxDto = z.infer<typeof updateGamingMailboxSchema>;
 export type GamingMailboxIdDto = z.infer<typeof gamingMailboxIdSchema>;
 export type GamingMailboxResponseDto = z.infer<
   typeof gamingMailboxResponseSchema
@@ -172,6 +232,7 @@ export type ListGamingMailboxesResponseDto = z.infer<
   typeof listGamingMailboxesResponseSchema
 >;
 export type CreateGamingAccountDto = z.infer<typeof createGamingAccountSchema>;
+export type UpdateGamingAccountDto = z.infer<typeof updateGamingAccountSchema>;
 export type AssignGamingSlotDto = z.infer<typeof assignGamingSlotSchema>;
 export type UpdateGamingSlotDto = z.infer<typeof updateGamingSlotSchema>;
 export type PrepaidGamingRenewalDto = z.infer<
@@ -187,6 +248,9 @@ export type GamingLookupQueryDto = z.infer<typeof gamingLookupQuerySchema>;
 export type RenewGamingKeyDto = z.infer<typeof renewGamingKeySchema>;
 export type MigratePayersToNewKeyDto = z.infer<
   typeof migratePayersToNewKeySchema
+>;
+export type MigratePayersToExistingKeyDto = z.infer<
+  typeof migratePayersToExistingKeySchema
 >;
 
 export const updateGamingSlotSchema = z

@@ -98,6 +98,41 @@ export class PrismaGamingReadRepository extends GamingReadRepository {
       };
     }
 
+    const byDevice = await this.db.gamingDevice.findFirst({
+      where: {
+        OR: [
+          { customerWhatsapp: { contains: trimmed, mode: 'insensitive' } },
+          { customer: { name: { contains: trimmed, mode: 'insensitive' } } },
+        ],
+      },
+      include: {
+        gamingAccount: { include: accountWithDevicesInclude },
+      },
+    });
+
+    if (byDevice?.gamingAccount) {
+      return {
+        account: toGamingAccountDomain(byDevice.gamingAccount),
+        matchedBy: 'claimId',
+        claimId: null,
+        deviceId: byDevice.id,
+      };
+    }
+
+    const byEmail = await this.db.gamingAccount.findFirst({
+      where: { email: { contains: trimmed, mode: 'insensitive' } },
+      include: accountWithDevicesInclude,
+    });
+
+    if (byEmail) {
+      return {
+        account: toGamingAccountDomain(byEmail),
+        matchedBy: 'key',
+        claimId: null,
+        deviceId: null,
+      };
+    }
+
     return null;
   }
 
