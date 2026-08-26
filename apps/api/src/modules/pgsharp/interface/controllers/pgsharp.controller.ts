@@ -22,7 +22,9 @@ import { AssignGamingSlotUseCase } from '../../application/use-cases/assign-gami
 import { CreateGamingAccountUseCase } from '../../application/use-cases/create-gaming-account.use-case';
 import { CreateGamingMailboxUseCase } from '../../application/use-cases/create-gaming-mailbox.use-case';
 import { CreateGamingProductUseCase } from '../../application/use-cases/create-gaming-product.use-case';
+import { DeleteGamingAccountUseCase } from '../../application/use-cases/delete-gaming-account.use-case';
 import { DeleteGamingDeviceUseCase } from '../../application/use-cases/delete-gaming-device.use-case';
+import { DeleteGamingMailboxUseCase } from '../../application/use-cases/delete-gaming-mailbox.use-case';
 import { GetGamingAccountUseCase } from '../../application/use-cases/get-gaming-account.use-case';
 import { GetGamingMetricsUseCase } from '../../application/use-cases/get-gaming-metrics.use-case';
 import { ListGamingAccountsUseCase } from '../../application/use-cases/list-gaming-accounts.use-case';
@@ -30,11 +32,14 @@ import { ListGamingMailboxesUseCase } from '../../application/use-cases/list-gam
 import { ListGamingProductsUseCase } from '../../application/use-cases/list-gaming-products.use-case';
 import { ListRenewalsBoardUseCase } from '../../application/use-cases/list-renewals-board.use-case';
 import { LookupGamingUseCase } from '../../application/use-cases/lookup-gaming.use-case';
+import { MigratePayersToExistingKeyUseCase } from '../../application/use-cases/migrate-payers-to-existing-key.use-case';
 import { MigratePayersToNewKeyUseCase } from '../../application/use-cases/migrate-payers-to-new-key.use-case';
 import { ReleaseGamingSlotUseCase } from '../../application/use-cases/release-gaming-slot.use-case';
 import { RenewGamingKeyUseCase } from '../../application/use-cases/renew-gaming-key.use-case';
 import { SetPrepaidRenewalUseCase } from '../../application/use-cases/set-prepaid-renewal.use-case';
 import { UnsetPrepaidRenewalUseCase } from '../../application/use-cases/unset-prepaid-renewal.use-case';
+import { UpdateGamingAccountUseCase } from '../../application/use-cases/update-gaming-account.use-case';
+import { UpdateGamingMailboxUseCase } from '../../application/use-cases/update-gaming-mailbox.use-case';
 import { UpdateGamingSlotUseCase } from '../../application/use-cases/update-gaming-slot.use-case';
 import {
   assignGamingSlotSchema,
@@ -44,11 +49,15 @@ import {
   gamingAccountIdSchema,
   gamingDeviceIdSchema,
   gamingLookupQuerySchema,
+  gamingMailboxIdSchema,
   listGamingAccountsQuerySchema,
+  migratePayersToExistingKeySchema,
   migratePayersToNewKeySchema,
   prepaidGamingRenewalSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
+  updateGamingAccountSchema,
+  updateGamingMailboxSchema,
   updateGamingSlotSchema,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
@@ -57,11 +66,15 @@ import {
   type GamingAccountIdDto,
   type GamingDeviceIdDto,
   type GamingLookupQueryDto,
+  type GamingMailboxIdDto,
   type ListGamingAccountsQueryDto,
+  type MigratePayersToExistingKeyDto,
   type MigratePayersToNewKeyDto,
   type PrepaidGamingRenewalDto,
   type RenewalsBoardQueryDto,
   type RenewGamingKeyDto,
+  type UpdateGamingAccountDto,
+  type UpdateGamingMailboxDto,
   type UpdateGamingSlotDto,
 } from '../dto/pgsharp.dto';
 import { GamingResponseMapper } from '../mappers/gaming.response-mapper';
@@ -73,6 +86,8 @@ export class PgsharpController {
     private readonly createGamingAccount: CreateGamingAccountUseCase,
     private readonly listGamingAccounts: ListGamingAccountsUseCase,
     private readonly getGamingAccount: GetGamingAccountUseCase,
+    private readonly updateGamingAccount: UpdateGamingAccountUseCase,
+    private readonly deleteGamingAccount: DeleteGamingAccountUseCase,
     private readonly assignGamingSlot: AssignGamingSlotUseCase,
     private readonly getGamingMetrics: GetGamingMetricsUseCase,
     private readonly listGamingProducts: ListGamingProductsUseCase,
@@ -81,8 +96,11 @@ export class PgsharpController {
     private readonly lookupGaming: LookupGamingUseCase,
     private readonly renewGamingKey: RenewGamingKeyUseCase,
     private readonly migratePayersToNewKey: MigratePayersToNewKeyUseCase,
+    private readonly migratePayersToExistingKey: MigratePayersToExistingKeyUseCase,
     private readonly listGamingMailboxes: ListGamingMailboxesUseCase,
     private readonly createGamingMailbox: CreateGamingMailboxUseCase,
+    private readonly updateGamingMailbox: UpdateGamingMailboxUseCase,
+    private readonly deleteGamingMailbox: DeleteGamingMailboxUseCase,
     private readonly updateGamingSlot: UpdateGamingSlotUseCase,
     private readonly setPrepaidRenewal: SetPrepaidRenewalUseCase,
     private readonly unsetPrepaidRenewal: UnsetPrepaidRenewalUseCase,
@@ -111,6 +129,27 @@ export class PgsharpController {
     dto: CreateGamingMailboxDto,
   ) {
     return this.createGamingMailbox.execute(dto);
+  }
+
+  @Patch('mailboxes/:id')
+  @Roles(USER_ROLES.ADMIN)
+  async updateMailbox(
+    @Param(new ZodValidationPipe(gamingMailboxIdSchema))
+    params: GamingMailboxIdDto,
+    @Body(new ZodValidationPipe(updateGamingMailboxSchema))
+    dto: UpdateGamingMailboxDto,
+  ) {
+    return this.updateGamingMailbox.execute(params.id, dto);
+  }
+
+  @Delete('mailboxes/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(USER_ROLES.ADMIN)
+  async deleteMailbox(
+    @Param(new ZodValidationPipe(gamingMailboxIdSchema))
+    params: GamingMailboxIdDto,
+  ) {
+    await this.deleteGamingMailbox.execute(params.id);
   }
 
   @Get('renewals')
@@ -184,6 +223,28 @@ export class PgsharpController {
     return GamingResponseMapper.toAccountResponse(account);
   }
 
+  @Patch('accounts/:id')
+  @Roles(USER_ROLES.ADMIN)
+  async updateAccount(
+    @Param(new ZodValidationPipe(gamingAccountIdSchema))
+    params: GamingAccountIdDto,
+    @Body(new ZodValidationPipe(updateGamingAccountSchema))
+    dto: UpdateGamingAccountDto,
+  ) {
+    const account = await this.updateGamingAccount.execute(params.id, dto);
+    return GamingResponseMapper.toAccountResponse(account);
+  }
+
+  @Delete('accounts/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(USER_ROLES.ADMIN)
+  async deleteAccount(
+    @Param(new ZodValidationPipe(gamingAccountIdSchema))
+    params: GamingAccountIdDto,
+  ) {
+    await this.deleteGamingAccount.execute(params.id);
+  }
+
   @Post('accounts/:id/renew')
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
   async renew(
@@ -205,6 +266,19 @@ export class PgsharpController {
     dto: MigratePayersToNewKeyDto,
   ) {
     const result = await this.migratePayersToNewKey.execute(params.id, dto);
+    return GamingResponseMapper.toMigrateResponse(result);
+  }
+
+  @Post('accounts/:id/migrate-existing')
+  @HttpCode(HttpStatus.OK)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async migrateExisting(
+    @Param(new ZodValidationPipe(gamingAccountIdSchema))
+    params: GamingAccountIdDto,
+    @Body(new ZodValidationPipe(migratePayersToExistingKeySchema))
+    dto: MigratePayersToExistingKeyDto,
+  ) {
+    const result = await this.migratePayersToExistingKey.execute(params.id, dto);
     return GamingResponseMapper.toMigrateResponse(result);
   }
 

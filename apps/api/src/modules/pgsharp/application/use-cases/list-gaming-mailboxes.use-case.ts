@@ -10,12 +10,13 @@ export class ListGamingMailboxesUseCase {
   ) {}
 
   async execute(): Promise<GamingMailboxResponseDto[]> {
-    const mailboxes = await this.gamingMailboxRepository.listActive();
-    return mailboxes.map((mailbox) => ({
+    const list = await this.gamingMailboxRepository.listAllWithCounts();
+    return list.map(({ mailbox, accountsCount }) => ({
       id: mailbox.id,
       email: mailbox.email,
       label: mailbox.label,
       isActive: mailbox.isActive,
+      accountsCount,
       createdAt: mailbox.createdAt,
       updatedAt: mailbox.updatedAt,
     }));

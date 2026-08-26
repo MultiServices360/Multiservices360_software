@@ -48,6 +48,27 @@ export type MigratePayersResult = {
   claimIds: string[];
 };
 
+export type UpdateGamingAccountInput = {
+  mailboxId?: string;
+  email?: string;
+  encryptedPassword?: string;
+  groupLabel?: string | null;
+  billingCycle?: 'MONTHLY' | 'QUARTERLY';
+  accountStartDate?: Date;
+  accountEndDate?: Date;
+  costPrice?: number;
+  costUsd?: number | null;
+  exchangeRateBs?: number | null;
+  notes?: string | null;
+  isActive?: boolean;
+};
+
+export type MigrateExistingKeyResult = {
+  oldAccount: GamingAccount;
+  targetAccount: GamingAccount;
+  claimIds: string[];
+};
+
 export abstract class GamingAccountRepository {
   abstract createWithDevices(
     dto: CreateGamingAccountDto,
@@ -57,6 +78,7 @@ export abstract class GamingAccountRepository {
 
   abstract findAll(filter?: {
     billingCycle?: 'MONTHLY' | 'QUARTERLY';
+    q?: string;
   }): Promise<GamingAccount[]>;
 
   abstract findById(id: string): Promise<GamingAccount | null>;
@@ -64,6 +86,13 @@ export abstract class GamingAccountRepository {
   abstract findByAccountId(accountId: string): Promise<GamingAccount | null>;
 
   abstract findByPgsharpKey(pgsharpKey: string): Promise<GamingAccount | null>;
+
+  abstract update(
+    id: string,
+    data: UpdateGamingAccountInput,
+  ): Promise<GamingAccount>;
+
+  abstract delete(id: string): Promise<void>;
 
   abstract assignSlot(input: AssignSlotInput): Promise<AssignSlotResult>;
 
@@ -92,4 +121,11 @@ export abstract class GamingAccountRepository {
     credentials: ResolvedGmailCredentials,
     newAccountId: string,
   ): Promise<MigratePayersResult>;
+
+  abstract migratePayersToExistingKey(
+    sourceAccountId: string,
+    targetAccountId: string,
+    payerDeviceIds: string[],
+    productId?: string,
+  ): Promise<MigrateExistingKeyResult>;
 }

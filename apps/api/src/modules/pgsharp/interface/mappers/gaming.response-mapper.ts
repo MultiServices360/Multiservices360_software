@@ -87,10 +87,16 @@ export class GamingResponseMapper {
     };
   }
 
-  static toMigrateResponse(result: MigratePayersResult) {
+  static toMigrateResponse(result: {
+    oldAccount: GamingAccount;
+    newAccount?: GamingAccount;
+    targetAccount?: GamingAccount;
+    claimIds: string[];
+  }) {
+    const destination = result.newAccount ?? result.targetAccount!;
     return {
       oldAccount: this.toAccountResponse(result.oldAccount),
-      newAccount: this.toAccountResponse(result.newAccount),
+      newAccount: this.toAccountResponse(destination),
       claimIds: result.claimIds,
     };
   }
