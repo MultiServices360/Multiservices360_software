@@ -12,12 +12,14 @@ type AssignSlotFormProps = {
   customerName: string;
   customerWhatsapp: string;
   pricePaid: string;
+  clientStartDate: string;
   productId: string;
   products: GamingProduct[];
   saving: boolean;
   onCustomerNameChange: (value: string) => void;
   onCustomerWhatsappChange: (value: string) => void;
   onPricePaidChange: (value: string) => void;
+  onClientStartDateChange: (value: string) => void;
   onProductIdChange: (value: string) => void;
   onSubmit: (event: FormEvent) => void;
   onCancel: () => void;
@@ -27,12 +29,14 @@ export function AssignSlotForm({
   customerName,
   customerWhatsapp,
   pricePaid,
+  clientStartDate,
   productId,
   products,
   saving,
   onCustomerNameChange,
   onCustomerWhatsappChange,
   onPricePaidChange,
+  onClientStartDateChange,
   onProductIdChange,
   onSubmit,
   onCancel,
@@ -66,6 +70,19 @@ export function AssignSlotForm({
         onChange={(e) => onPricePaidChange(e.target.value)}
         required
       />
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium text-fg">Fecha de inicio / adquisición</span>
+        <input
+          type="date"
+          className={[inputBaseClass, 'h-10 px-3'].join(' ')}
+          value={clientStartDate}
+          onChange={(e) => onClientStartDateChange(e.target.value)}
+          required
+        />
+        <span className="block text-[12px] text-fg-muted">
+          Sincronizada con la fecha de inicio de la KEY para no descuadrar el ciclo del cliente.
+        </span>
+      </label>
       {products.length > 0 ? (
         <label className="block space-y-1 text-sm">
           <span className="font-medium text-fg">Producto</span>

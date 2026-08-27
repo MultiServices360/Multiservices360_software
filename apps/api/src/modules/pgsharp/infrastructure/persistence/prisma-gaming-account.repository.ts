@@ -253,7 +253,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           input.customerName,
         );
 
-        const clientStartDate = input.clientStartDate ?? new Date();
+        const clientStartDate =
+          input.clientStartDate ?? device.gamingAccount.accountStartDate;
         const claimId = randomUUID();
         const saleId = randomUUID();
         const money = saleMoney(Number(product.costPrice), input.pricePaid);
