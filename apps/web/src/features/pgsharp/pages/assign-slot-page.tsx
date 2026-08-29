@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { buildPgsharpWhatsAppTemplate } from '@ms360/shared';
+import {
+  buildPgsharpDirectKeyTemplate,
+  buildPgsharpWhatsAppTemplate,
+} from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
 import { useAppSettings } from '../../settings/hooks/use-app-settings';
@@ -33,18 +36,31 @@ export function AssignSlotPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerWhatsapp, setCustomerWhatsapp] = useState('');
   const [pricePaid, setPricePaid] = useState('');
+  const [clientStartDate, setClientStartDate] = useState('');
   const [defaultSlotPrice, setDefaultSlotPrice] = useState(22);
   const [productId, setProductId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [claimId, setClaimId] = useState<string | null>(null);
+  const [rawKey, setRawKey] = useState<string | null>(null);
+  const [directKeyCopy, setDirectKeyCopy] = useState<string | null>(null);
   const [waCopy, setWaCopy] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedWa, setCopiedWa] = useState(false);
+  const [copiedDirect, setCopiedDirect] = useState(false);
+  const [copiedRawKey, setCopiedRawKey] = useState(false);
 
   useEffect(() => {
     if (!settings) return;
     setDefaultSlotPrice(settings.defaultSlotSalePriceBs);
     setPricePaid(String(settings.defaultSlotSalePriceBs));
   }, [settings]);
+
+  useEffect(() => {
+    if (account?.accountStartDate) {
+      setClientStartDate(
+        new Date(account.accountStartDate).toISOString().slice(0, 10),
+      );
+    }
+  }, [account]);
 
   useEffect(() => {
     if (!productId && products[0]) {
@@ -84,14 +100,23 @@ export function AssignSlotPage() {
           customerWhatsapp,
           pricePaid: Number(pricePaid),
           productId: resolvedProductId,
+          clientStartDate: clientStartDate ? new Date(clientStartDate) : undefined,
         },
       });
       setClaimId(result.claimId);
+      setRawKey(result.account.pgsharpKey);
+      setDirectKeyCopy(buildPgsharpDirectKeyTemplate(result.account.pgsharpKey));
+      const acquiredDate = clientStartDate
+        ? clientStartDate
+        : result.account.accountStartDate;
+      const durationLabel =
+        result.account.billingCycle === 'QUARTERLY' ? '3 Meses' : '1 Mes';
       setWaCopy(
         buildPgsharpWhatsAppTemplate({
           pgsharpKey: result.account.pgsharpKey,
           claimId: result.claimId,
-          acquiredAt: new Date(),
+          acquiredAt: acquiredDate,
+          durationLabel,
         }),
       );
     } catch (err) {
@@ -99,11 +124,25 @@ export function AssignSlotPage() {
     }
   }
 
-  async function copyMessage() {
+  async function copyWaMessage() {
     if (!waCopy) return;
     await navigator.clipboard.writeText(waCopy);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    setCopiedWa(true);
+    window.setTimeout(() => setCopiedWa(false), 1600);
+  }
+
+  async function copyDirectKey() {
+    if (!directKeyCopy) return;
+    await navigator.clipboard.writeText(directKeyCopy);
+    setCopiedDirect(true);
+    window.setTimeout(() => setCopiedDirect(false), 1600);
+  }
+
+  async function copyRawKey() {
+    if (!rawKey) return;
+    await navigator.clipboard.writeText(rawKey);
+    setCopiedRawKey(true);
+    window.setTimeout(() => setCopiedRawKey(false), 1600);
   }
 
   if (accountLoading && !account) {
@@ -149,32 +188,66 @@ export function AssignSlotPage() {
 
       {error ? <p className="text-sm text-brand">{error}</p> : null}
 
-      {claimId && waCopy ? (
-        <div className="w-full min-w-0 space-y-4 rounded-2xl border border-border/80 bg-surface p-4 shadow-[0_8px_28px_rgba(40,10,10,0.06)] sm:p-6">
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-            Slot asignado. Claim {claimId}
-          </p>
-          <div className="space-y-2">
+      {claimId && waCopy && directKeyCopy ? (
+        <div className="w-full min-w-0 space-y-5 rounded-2xl border border-border/80 bg-surface p-4 shadow-[0_8px_28px_rgba(40,10,10,0.06)] sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300">
+            <span className="font-semibold">¡Slot asignado con éxito!</span>
+            <span className="font-mono text-xs opacity-90">ID Reclamo: {claimId}</span>
+          </div>
+
+          {/* Bloque 1: Key Directo (Operación Rápida) */}
+          <div className="space-y-2 rounded-xl border border-brand/20 bg-brand-soft/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-brand">
+                ⚡ KEY Directo (Entrega Rápida)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="px-2.5 py-1 text-xs"
+                  onClick={() => void copyRawKey()}
+                >
+                  {copiedRawKey ? 'KEY Copiada' : 'Copiar solo KEY'}
+                </Button>
+                <Button
+                  type="button"
+                  className="px-3 py-1 text-xs"
+                  onClick={() => void copyDirectKey()}
+                >
+                  {copiedDirect ? 'Copiado' : 'Copiar "key directo ->"'}
+                </Button>
+              </div>
+            </div>
+            <p className="font-mono text-sm font-semibold text-fg break-all select-all">
+              {directKeyCopy}
+            </p>
+          </div>
+
+          {/* Bloque 2: Mensaje WhatsApp Completo */}
+          <div className="space-y-2 rounded-xl border border-border bg-surface-muted/60 p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-fg">
-                Mensaje WhatsApp
+              <h2 className="text-xs font-bold uppercase tracking-wider text-fg-muted">
+                📱 Mensaje WhatsApp Completo
               </h2>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => void copyMessage()}
+                className="px-3 py-1 text-xs"
+                onClick={() => void copyWaMessage()}
               >
-                {copied ? 'Copiado' : 'Copiar'}
+                {copiedWa ? 'Mensaje Copiado' : 'Copiar Mensaje Completo'}
               </Button>
             </div>
-            <pre className="whitespace-pre-wrap text-xs text-fg-muted">
+            <pre className="overflow-x-auto whitespace-pre-wrap font-sans text-xs text-fg select-all">
               {waCopy}
             </pre>
           </div>
-          <div className="flex flex-wrap gap-2">
+
+          <div className="flex flex-wrap gap-2 pt-2">
             <Link
               to={backHref}
-              className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-3 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
+              className="inline-flex items-center justify-center rounded-lg border border-brand bg-surface px-4 py-2 text-sm font-medium text-fg transition hover:bg-brand-soft"
             >
               ← Volver a la KEY
             </Link>
@@ -198,12 +271,14 @@ export function AssignSlotPage() {
           customerName={customerName}
           customerWhatsapp={customerWhatsapp}
           pricePaid={pricePaid}
+          clientStartDate={clientStartDate}
           productId={productId}
           products={products}
           saving={saving}
           onCustomerNameChange={setCustomerName}
           onCustomerWhatsappChange={setCustomerWhatsapp}
           onPricePaidChange={setPricePaid}
+          onClientStartDateChange={setClientStartDate}
           onProductIdChange={setProductId}
           onSubmit={(e) => void onSubmit(e)}
           onCancel={() => navigate(backHref)}
