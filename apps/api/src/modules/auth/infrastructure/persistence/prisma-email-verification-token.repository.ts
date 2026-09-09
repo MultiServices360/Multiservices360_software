@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { PostgresqlService } from '../../../../core/database';
+import { PrismaTransactionManager } from '../../../../core/database';
 import {
   EmailVerificationTokenRepository,
   type EmailVerificationTokenRecord,
@@ -8,7 +8,7 @@ import {
 
 @Injectable()
 export class PrismaEmailVerificationTokenRepository extends EmailVerificationTokenRepository {
-  constructor(private readonly db: PostgresqlService) {
+  constructor(private readonly txManager: PrismaTransactionManager) {
     super();
   }
 
@@ -17,7 +17,8 @@ export class PrismaEmailVerificationTokenRepository extends EmailVerificationTok
     userId: string;
     expiresAt: Date;
   }): Promise<EmailVerificationTokenRecord> {
-    const row = await this.db.emailVerificationToken.create({
+    const client = this.txManager.getClient();
+    const row = await client.emailVerificationToken.create({
       data: {
         token: input.tokenHash,
         userId: input.userId,
@@ -30,21 +31,24 @@ export class PrismaEmailVerificationTokenRepository extends EmailVerificationTok
   async findByTokenHash(
     tokenHash: string,
   ): Promise<EmailVerificationTokenRecord | null> {
-    const row = await this.db.emailVerificationToken.findUnique({
+    const client = this.txManager.getClient();
+    const row = await client.emailVerificationToken.findUnique({
       where: { token: tokenHash },
     });
     return row ? this.toDomain(row) : null;
   }
 
   async markUsed(id: string): Promise<void> {
-    await this.db.emailVerificationToken.update({
+    const client = this.txManager.getClient();
+    await client.emailVerificationToken.update({
       where: { id },
       data: { usedAt: new Date() },
     });
   }
 
   async invalidatePendingForUser(userId: string): Promise<void> {
-    await this.db.emailVerificationToken.updateMany({
+    const client = this.txManager.getClient();
+    await client.emailVerificationToken.updateMany({
       where: { userId, usedAt: null },
       data: { usedAt: new Date() },
     });

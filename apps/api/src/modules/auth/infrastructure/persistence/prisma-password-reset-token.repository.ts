@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { PostgresqlService } from '../../../../core/database';
+import { PrismaTransactionManager } from '../../../../core/database';
 import {
   PasswordResetTokenRepository,
   type PasswordResetTokenRecord,
@@ -8,7 +8,7 @@ import {
 
 @Injectable()
 export class PrismaPasswordResetTokenRepository extends PasswordResetTokenRepository {
-  constructor(private readonly db: PostgresqlService) {
+  constructor(private readonly txManager: PrismaTransactionManager) {
     super();
   }
 
@@ -17,7 +17,8 @@ export class PrismaPasswordResetTokenRepository extends PasswordResetTokenReposi
     userId: string;
     expiresAt: Date;
   }): Promise<PasswordResetTokenRecord> {
-    const row = await this.db.passwordResetToken.create({
+    const client = this.txManager.getClient();
+    const row = await client.passwordResetToken.create({
       data: {
         token: input.tokenHash,
         userId: input.userId,
@@ -30,21 +31,24 @@ export class PrismaPasswordResetTokenRepository extends PasswordResetTokenReposi
   async findByTokenHash(
     tokenHash: string,
   ): Promise<PasswordResetTokenRecord | null> {
-    const row = await this.db.passwordResetToken.findUnique({
+    const client = this.txManager.getClient();
+    const row = await client.passwordResetToken.findUnique({
       where: { token: tokenHash },
     });
     return row ? this.toDomain(row) : null;
   }
 
   async markUsed(id: string): Promise<void> {
-    await this.db.passwordResetToken.update({
+    const client = this.txManager.getClient();
+    await client.passwordResetToken.update({
       where: { id },
       data: { usedAt: new Date() },
     });
   }
 
   async invalidatePendingForUser(userId: string): Promise<void> {
-    await this.db.passwordResetToken.updateMany({
+    const client = this.txManager.getClient();
+    await client.passwordResetToken.updateMany({
       where: { userId, usedAt: null },
       data: { usedAt: new Date() },
     });

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@ms360/database';
 
-import { PostgresqlService } from '../../../../core/database';
+import { PrismaTransactionManager } from '../../../../core/database';
 import { Staff } from '../../domain/entities/staff.entity';
 import {
   StaffRepository,
@@ -14,57 +14,65 @@ type PrismaUser = Prisma.UserGetPayload<object>;
 
 @Injectable()
 export class PrismaStaffRepository extends StaffRepository {
-  constructor(private readonly db: PostgresqlService) {
+  constructor(private readonly txManager: PrismaTransactionManager) {
     super();
   }
 
   async findById(id: string): Promise<Staff | null> {
-    const row = await this.db.user.findUnique({ where: { id } });
+    const client = this.txManager.getClient();
+    const row = await client.user.findUnique({ where: { id } });
     return row ? this.toDomain(row) : null;
   }
 
   async findByEmail(email: string): Promise<Staff | null> {
-    const row = await this.db.user.findUnique({ where: { email } });
+    const client = this.txManager.getClient();
+    const row = await client.user.findUnique({ where: { email } });
     return row ? this.toDomain(row) : null;
   }
 
   async findByUsername(username: string): Promise<Staff | null> {
-    const row = await this.db.user.findUnique({ where: { username } });
+    const client = this.txManager.getClient();
+    const row = await client.user.findUnique({ where: { username } });
     return row ? this.toDomain(row) : null;
   }
 
   async findByWhatsapp(whatsapp: string): Promise<Staff | null> {
-    const row = await this.db.user.findUnique({ where: { whatsapp } });
+    const client = this.txManager.getClient();
+    const row = await client.user.findUnique({ where: { whatsapp } });
     return row ? this.toDomain(row) : null;
   }
 
   async findAll(): Promise<Staff[]> {
-    const rows = await this.db.user.findMany({
+    const client = this.txManager.getClient();
+    const rows = await client.user.findMany({
       orderBy: { createdAt: 'desc' },
     });
     return rows.map((row) => this.toDomain(row));
   }
 
   async existsAny(): Promise<boolean> {
-    const row = await this.db.user.findFirst({ select: { id: true } });
+    const client = this.txManager.getClient();
+    const row = await client.user.findFirst({ select: { id: true } });
     return row !== null;
   }
 
   async count(): Promise<number> {
-    return this.db.user.count();
+    const client = this.txManager.getClient();
+    return client.user.count();
   }
 
   async findPage(query: StaffPageQuery): Promise<StaffPageResult> {
+    const client = this.txManager.getClient();
     const where = this.buildListWhere(query);
 
     const [rows, total] = await Promise.all([
-      this.db.user.findMany({
+      client.user.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         skip: query.skip,
         take: query.take,
       }),
-      this.db.user.count({ where }),
+      client.user.count({ where }),
     ]);
 
     return {
@@ -74,9 +82,10 @@ export class PrismaStaffRepository extends StaffRepository {
   }
 
   async save(staff: Staff): Promise<void> {
+    const client = this.txManager.getClient();
     const plain = staff.toPlainObject();
 
-    await this.db.user.create({
+    await client.user.create({
       data: {
         id: plain.id,
         username: plain.username,
@@ -96,9 +105,10 @@ export class PrismaStaffRepository extends StaffRepository {
   }
 
   async update(staff: Staff): Promise<void> {
+    const client = this.txManager.getClient();
     const plain = staff.toPlainObject();
 
-    await this.db.user.update({
+    await client.user.update({
       where: { id: plain.id },
       data: {
         username: plain.username,
