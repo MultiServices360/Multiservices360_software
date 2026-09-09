@@ -1,7 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@ms360/database';
 
-import { PostgresqlService } from '../../database/index';
+import { PrismaTransactionManager } from '../../database/index';
 import {
   MailOutboxRepository,
   type CreateMailOutboxInput,
@@ -13,14 +13,13 @@ type PrismaMailOutbox = Prisma.MailOutboxGetPayload<object>;
 
 @Injectable()
 export class PrismaMailOutboxRepository extends MailOutboxRepository {
-  constructor(
-    @Inject(PostgresqlService) private readonly db: PostgresqlService,
-  ) {
+  constructor(private readonly txManager: PrismaTransactionManager) {
     super();
   }
 
   async enqueue(input: CreateMailOutboxInput): Promise<MailOutboxRecord> {
-    const row = await this.db.mailOutbox.create({
+    const client = this.txManager.getClient();
+    const row = await client.mailOutbox.create({
       data: {
         idempotencyKey: input.idempotencyKey,
         type: input.type,
@@ -33,7 +32,8 @@ export class PrismaMailOutboxRepository extends MailOutboxRepository {
   }
 
   async findDuePending(limit: number): Promise<MailOutboxRecord[]> {
-    const rows = await this.db.mailOutbox.findMany({
+    const client = this.txManager.getClient();
+    const rows = await client.mailOutbox.findMany({
       where: {
         status: 'PENDING',
         nextRetryAt: { lte: new Date() },
@@ -45,7 +45,8 @@ export class PrismaMailOutboxRepository extends MailOutboxRepository {
   }
 
   async markSent(id: string): Promise<void> {
-    await this.db.mailOutbox.update({
+    const client = this.txManager.getClient();
+    await client.mailOutbox.update({
       where: { id },
       data: { status: 'SENT', lastError: null },
     });
@@ -58,7 +59,8 @@ export class PrismaMailOutboxRepository extends MailOutboxRepository {
     retryCount: number,
     permanent: boolean,
   ): Promise<void> {
-    await this.db.mailOutbox.update({
+    const client = this.txManager.getClient();
+    await client.mailOutbox.update({
       where: { id },
       data: {
         status: permanent ? 'FAILED' : 'PENDING',

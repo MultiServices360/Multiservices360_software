@@ -1,4 +1,6 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 import { MailModule } from '../../core/mail';
 import { StaffModule } from '../staff/staff.module';
@@ -37,7 +39,16 @@ import { JwtAuthGuard } from './interface/guards/jwt-auth.guard';
 import { RolesGuard } from './interface/guards/roles.guard';
 
 @Module({
-  imports: [MailModule, forwardRef(() => StaffModule)],
+  imports: [
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000, // 1 minute
+        limit: 1000, // effectively no global limit; sensitive endpoints override
+      },
+    ]),
+    MailModule,
+    forwardRef(() => StaffModule),
+  ],
   controllers: [AuthController],
   providers: [
     EnqueueEmailVerificationUseCase,
@@ -54,6 +65,10 @@ import { RolesGuard } from './interface/guards/roles.guard';
     AuthEventsGateway,
     JwtAuthGuard,
     RolesGuard,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
     { provide: PasswordHasher, useClass: BcryptPasswordHasher },
     { provide: SecureTokenService, useClass: CryptoSecureTokenService },
     { provide: JwtTokenService, useClass: JoseJwtTokenService },
