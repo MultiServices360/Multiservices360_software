@@ -6,11 +6,11 @@ import {
   HttpStatus,
   Inject,
   Post,
-  Req,
   Req as NestReq,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { CookieOptions } from 'express';
 import { USER_ROLES } from '@ms360/shared';
@@ -134,6 +134,7 @@ export class AuthController {
     await this.verifyEmailUseCase.execute(dto);
   }
 
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('resend-verification')
   @HttpCode(HttpStatus.NO_CONTENT)
   async resendVerification(
@@ -143,6 +144,7 @@ export class AuthController {
     await this.resendVerificationUseCase.execute(dto);
   }
 
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('request-password-reset')
   @HttpCode(HttpStatus.NO_CONTENT)
   async requestPasswordReset(
@@ -152,6 +154,7 @@ export class AuthController {
     await this.requestPasswordResetUseCase.execute(dto);
   }
 
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('reset-password')
   @HttpCode(HttpStatus.NO_CONTENT)
   async resetPassword(
