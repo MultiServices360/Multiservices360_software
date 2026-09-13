@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   EXPIRING_SOON_DAYS,
   GAMING_ACCOUNTS_MAX_PAGE_SIZE,
+  normalizeWhatsapp,
   type CreateGamingAccountDto,
   type MigratePayersToNewKeyDto,
   type RenewGamingKeyDto,
@@ -109,21 +110,39 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     }
     if (filter?.q && filter.q.trim().length > 0) {
       const term = filter.q.trim();
+      const digits = term.replace(/\D/g, '');
+      const normalizedPhone = normalizeWhatsapp(term);
+
+      const deviceOr: Prisma.GamingDeviceWhereInput[] = [
+        { customerWhatsapp: { contains: term, mode: 'insensitive' } },
+        { customer: { name: { contains: term, mode: 'insensitive' } } },
+        { customer: { whatsapp: { contains: term, mode: 'insensitive' } } },
+        { notes: { contains: term, mode: 'insensitive' } },
+        { deviceLabel: { contains: term, mode: 'insensitive' } },
+        { sales: { some: { claimId: { contains: term, mode: 'insensitive' } } } },
+      ];
+
+      if (digits.length >= 3) {
+        deviceOr.push(
+          { customerWhatsapp: { contains: digits, mode: 'insensitive' } },
+          { customer: { whatsapp: { contains: digits, mode: 'insensitive' } } },
+        );
+      }
+
+      if (normalizedPhone && normalizedPhone !== term) {
+        deviceOr.push(
+          { customerWhatsapp: { contains: normalizedPhone, mode: 'insensitive' } },
+          { customer: { whatsapp: { contains: normalizedPhone, mode: 'insensitive' } } },
+        );
+      }
+
       where.OR = [
+        { accountId: { contains: term, mode: 'insensitive' } },
         { pgsharpKey: { contains: term, mode: 'insensitive' } },
         { email: { contains: term, mode: 'insensitive' } },
         { groupLabel: { contains: term, mode: 'insensitive' } },
-        {
-          devices: {
-            some: {
-              OR: [
-                { customerWhatsapp: { contains: term, mode: 'insensitive' } },
-                { customer: { name: { contains: term, mode: 'insensitive' } } },
-                { notes: { contains: term, mode: 'insensitive' } },
-              ],
-            },
-          },
-        },
+        { notes: { contains: term, mode: 'insensitive' } },
+        { devices: { some: { OR: deviceOr } } },
       ];
     }
 
@@ -145,15 +164,20 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     const page = Math.max(1, filter?.page ?? 1);
     const pageSize = Math.min(
       GAMING_ACCOUNTS_MAX_PAGE_SIZE,
-      Math.max(1, filter?.pageSize ?? 12),
+      Math.max(1, filter?.pageSize ?? 9),
     );
+
+    const orderBy: Prisma.GamingAccountOrderByWithRelationInput[] =
+      filter?.sortBy === 'expiring_soon'
+        ? [{ accountEndDate: 'asc' }, { createdAt: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }];
 
     const [total, rows] = await Promise.all([
       this.db.gamingAccount.count({ where }),
       this.db.gamingAccount.findMany({
         where,
         include: accountWithDevicesInclude,
-        orderBy: { accountEndDate: 'asc' },
+        orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

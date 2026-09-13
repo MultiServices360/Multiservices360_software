@@ -94,7 +94,7 @@ function StatCard({
 export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
   const meta = planMeta(billingCycle);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(12);
+  const [pageSize] = useState(9);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('activo');
@@ -115,6 +115,7 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
     page,
     pageSize,
     status: statusFilter,
+    sortBy: 'newest',
   };
   if (debouncedQuery) {
     queryParams.q = debouncedQuery;
@@ -237,7 +238,18 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
       ) : accounts.length === 0 ? (
         <AccountsEmptyState>
           {debouncedQuery || statusFilter !== 'todos' ? (
-            'Ninguna KEY coincide con el filtro.'
+            <div className="space-y-2">
+              <p>Ninguna KEY coincide con el filtro.</p>
+              {statusFilter !== 'todos' ? (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('todos')}
+                  className="cursor-pointer text-xs font-semibold text-brand underline transition hover:opacity-80"
+                >
+                  Buscar en todos los estados
+                </button>
+              ) : null}
+            </div>
           ) : (
             <>
               No hay cuentas en este plan.{' '}
