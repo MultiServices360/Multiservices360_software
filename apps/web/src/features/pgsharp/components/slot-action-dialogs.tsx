@@ -1,9 +1,14 @@
 import { FormEvent, useState } from 'react';
 
+import {
+  buildPgsharpDirectKeyTemplate,
+  buildPgsharpWhatsAppTemplate,
+} from '@ms360/shared';
+
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button, TextField } from '../../../shared/ui';
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
-import type { GamingDevice } from '../api/pgsharp-api';
+import type { GamingAccount, GamingDevice } from '../api/pgsharp-api';
 import {
   useDeleteGamingDevice,
   useReleaseGamingSlot,
@@ -21,12 +26,14 @@ function DialogShell({
   onClose,
   children,
   labelledBy,
+  wide = false,
 }: {
   title: string;
   subtitle: string;
   onClose: () => void;
   children: React.ReactNode;
   labelledBy: string;
+  wide?: boolean;
 }) {
   return (
     <div
@@ -37,7 +44,10 @@ function DialogShell({
       onClick={onClose}
     >
       <div
-        className="w-full min-w-0 max-w-md rounded-2xl border border-border bg-surface p-4 shadow-[0_16px_40px_rgba(40,10,10,0.18)] sm:p-5"
+        className={[
+          'w-full min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-[0_16px_40px_rgba(40,10,10,0.18)] sm:p-5',
+          wide ? 'max-w-lg' : 'max-w-md',
+        ].join(' ')}
         onClick={(e) => e.stopPropagation()}
       >
         <h2
@@ -179,6 +189,117 @@ export function DeleteSlotDialog({ device, onClose }: BaseDialogProps) {
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancelar
+          </Button>
+        </div>
+      </div>
+    </DialogShell>
+  );
+}
+
+export function DeliveryMessageDialog({
+  device,
+  account,
+  onClose,
+}: BaseDialogProps & { account: GamingAccount }) {
+  const [copiedRawKey, setCopiedRawKey] = useState(false);
+  const [copiedDirect, setCopiedDirect] = useState(false);
+  const [copiedWa, setCopiedWa] = useState(false);
+
+  const rawKey = account.pgsharpKey;
+  const directKeyCopy = buildPgsharpDirectKeyTemplate(rawKey);
+  const durationLabel =
+    account.billingCycle === 'QUARTERLY' ? '3 Meses' : '1 Mes';
+  const waCopy = device.claimId
+    ? buildPgsharpWhatsAppTemplate({
+        pgsharpKey: rawKey,
+        claimId: device.claimId,
+        acquiredAt: device.clientStartDate ?? account.accountStartDate,
+        durationLabel,
+      })
+    : null;
+
+  async function copyText(text: string, markCopied: (v: boolean) => void) {
+    await navigator.clipboard.writeText(text);
+    markCopied(true);
+    window.setTimeout(() => markCopied(false), 1600);
+  }
+
+  return (
+    <DialogShell
+      title="Mensaje de entrega"
+      subtitle={`${device.deviceLabel} · ${device.customerName ?? device.customerWhatsapp ?? 'Sin cliente'}`}
+      labelledBy="delivery-dialog-title"
+      onClose={onClose}
+      wide
+    >
+      <div className="mt-4 space-y-4">
+        {waCopy ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-800 dark:text-emerald-300">
+            <span className="font-semibold">Slot asignado</span>
+            <span className="font-mono text-xs opacity-90">
+              ID Reclamo: {device.claimId}
+            </span>
+          </div>
+        ) : null}
+
+        <div className="space-y-2 rounded-xl border border-brand/20 bg-brand-soft/40 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold tracking-wider text-brand uppercase">
+              ⚡ KEY Directo (Entrega Rápida)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => void copyText(rawKey, setCopiedRawKey)}
+              >
+                {copiedRawKey ? 'KEY Copiada' : 'Copiar solo KEY'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => void copyText(directKeyCopy, setCopiedDirect)}
+              >
+                {copiedDirect ? '¡Copiado!' : 'Copiar key directo'}
+              </Button>
+            </div>
+          </div>
+          <p className="rounded-lg bg-surface px-3 py-2 font-mono text-xs break-all text-fg">
+            {directKeyCopy}
+          </p>
+        </div>
+
+        {waCopy ? (
+          <div className="space-y-2 rounded-xl border border-border/80 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold tracking-wider text-fg-muted uppercase">
+                Mensaje WhatsApp Completo
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => void copyText(waCopy, setCopiedWa)}
+              >
+                {copiedWa ? '¡Copiado!' : 'Copiar mensaje'}
+              </Button>
+            </div>
+            <pre className="max-h-56 overflow-y-auto rounded-lg bg-brand-soft/30 px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap text-fg">
+              {waCopy}
+            </pre>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+            Este slot no tiene un ID de reclamo registrado (se asignó antes de
+            esta función). Solo podés copiar la KEY.
+          </p>
+        )}
+
+        <div className="flex justify-end">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cerrar
           </Button>
         </div>
       </div>
