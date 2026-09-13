@@ -20,7 +20,11 @@ export function KeySearchSelect({
   onSelect,
 }: KeySearchSelectProps) {
   const [searchTerm, setSearchTerm] = useState('');
-  const { data: accounts = [], isLoading } = useGamingAccounts(billingCycle);
+  const { data, isLoading } = useGamingAccounts({
+    billingCycle,
+    pageSize: 50,
+  });
+  const accounts = data?.items ?? [];
 
   const eligibleAccounts = useMemo(() => {
     return accounts.filter((acc) => {

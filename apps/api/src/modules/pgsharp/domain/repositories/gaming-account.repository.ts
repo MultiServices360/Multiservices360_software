@@ -1,5 +1,6 @@
 import type {
   CreateGamingAccountDto,
+  GamingAccountStatusFilter,
   MigratePayersToNewKeyDto,
   RenewGamingKeyDto,
 } from '@ms360/shared';
@@ -69,6 +70,21 @@ export type MigrateExistingKeyResult = {
   claimIds: string[];
 };
 
+export type GamingAccountsPage = {
+  items: GamingAccount[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type ListGamingAccountsFilter = {
+  billingCycle?: 'MONTHLY' | 'QUARTERLY';
+  q?: string;
+  status?: GamingAccountStatusFilter;
+  page?: number;
+  pageSize?: number;
+};
+
 export abstract class GamingAccountRepository {
   abstract createWithDevices(
     dto: CreateGamingAccountDto,
@@ -76,10 +92,9 @@ export abstract class GamingAccountRepository {
     id: string,
   ): Promise<GamingAccount>;
 
-  abstract findAll(filter?: {
-    billingCycle?: 'MONTHLY' | 'QUARTERLY';
-    q?: string;
-  }): Promise<GamingAccount[]>;
+  abstract findAll(
+    filter?: ListGamingAccountsFilter,
+  ): Promise<GamingAccountsPage>;
 
   abstract findById(id: string): Promise<GamingAccount | null>;
 

@@ -10,6 +10,7 @@ import { DeleteAccountDialog } from '../components/delete-account-dialog';
 import { EditAccountDialog } from '../components/edit-account-dialog';
 import {
   DeleteSlotDialog,
+  DeliveryMessageDialog,
   PrepaidRenewalDialog,
   ReleaseSlotDialog,
 } from '../components/slot-action-dialogs';
@@ -24,6 +25,7 @@ type SlotDialog =
   | { kind: 'prepaid'; device: GamingDevice }
   | { kind: 'release'; device: GamingDevice }
   | { kind: 'delete'; device: GamingDevice }
+  | { kind: 'delivery'; device: GamingDevice }
   | null;
 
 function formatMarginBs(value: number): string {
@@ -366,6 +368,9 @@ export function AccountDetailPage() {
         onUnsetPrepaidClick={(devId) => void onUnsetPrepaid(devId)}
         onReleaseClick={(device) => setSlotDialog({ kind: 'release', device })}
         onDeleteClick={(device) => setSlotDialog({ kind: 'delete', device })}
+        onDeliveryMessageClick={(device) =>
+          setSlotDialog({ kind: 'delivery', device })
+        }
       />
 
       {slotDialog?.kind === 'prepaid' ? (
@@ -383,6 +388,13 @@ export function AccountDetailPage() {
       {slotDialog?.kind === 'delete' ? (
         <DeleteSlotDialog
           device={slotDialog.device}
+          onClose={() => setSlotDialog(null)}
+        />
+      ) : null}
+      {slotDialog?.kind === 'delivery' ? (
+        <DeliveryMessageDialog
+          device={slotDialog.device}
+          account={account}
           onClose={() => setSlotDialog(null)}
         />
       ) : null}

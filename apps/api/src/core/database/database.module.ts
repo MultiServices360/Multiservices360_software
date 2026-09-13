@@ -14,6 +14,6 @@ import { TransactionManager } from './transaction-manager';
       useExisting: PrismaTransactionManager,
     },
   ],
-  exports: [PostgresqlService, TransactionManager],
+  exports: [PostgresqlService, TransactionManager, PrismaTransactionManager],
 })
 export class DatabaseModule {}

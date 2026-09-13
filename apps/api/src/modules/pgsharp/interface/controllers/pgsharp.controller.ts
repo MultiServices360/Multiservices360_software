@@ -196,10 +196,15 @@ export class PgsharpController {
     @Query(new ZodValidationPipe(listGamingAccountsQuerySchema))
     query: ListGamingAccountsQueryDto,
   ) {
-    const accounts = await this.listGamingAccounts.execute(query);
-    return accounts.map((account) =>
-      GamingResponseMapper.toAccountResponse(account),
-    );
+    const page = await this.listGamingAccounts.execute(query);
+    return {
+      items: page.items.map((account) =>
+        GamingResponseMapper.toAccountResponse(account),
+      ),
+      total: page.total,
+      page: page.page,
+      pageSize: page.pageSize,
+    };
   }
 
   @Post('accounts')

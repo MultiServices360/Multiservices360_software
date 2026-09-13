@@ -11,6 +11,8 @@ export interface GamingDeviceProps {
   prepaidRenewalAmount: number | null;
   prepaidRenewalAt: Date | null;
   notes: string | null;
+  /** claimId of the device's latest sale — used to regenerate the delivery message. */
+  claimId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

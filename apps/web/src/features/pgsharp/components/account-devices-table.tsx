@@ -14,6 +14,7 @@ type AccountDevicesTableProps = {
   onUnsetPrepaidClick: (deviceId: string) => void;
   onReleaseClick: (device: GamingDevice) => void;
   onDeleteClick: (device: GamingDevice) => void;
+  onDeliveryMessageClick: (device: GamingDevice) => void;
 };
 
 type SlotActionHandlers = {
@@ -22,6 +23,7 @@ type SlotActionHandlers = {
   onUnsetPrepaidClick: (deviceId: string) => void;
   onReleaseClick: (device: GamingDevice) => void;
   onDeleteClick: (device: GamingDevice) => void;
+  onDeliveryMessageClick: (device: GamingDevice) => void;
 };
 
 function SlotStatusBadge({ status }: { status: GamingDevice['status'] }) {
@@ -92,6 +94,7 @@ function SlotActions({
   onUnsetPrepaidClick,
   onReleaseClick,
   onDeleteClick,
+  onDeliveryMessageClick,
 }: {
   device: GamingDevice;
   onAssignClick: (deviceId: string) => void;
@@ -158,6 +161,11 @@ function SlotActions({
             label: 'Editar datos',
             onSelect: () => onEditClick(device.id),
           },
+          {
+            id: 'delivery-message',
+            label: 'Ver mensaje',
+            onSelect: () => onDeliveryMessageClick(device),
+          },
           hasPrepaid
             ? {
                 id: 'unset-prepaid',
@@ -214,6 +222,7 @@ function SlotMobileCard({
   onUnsetPrepaidClick,
   onReleaseClick,
   onDeleteClick,
+  onDeliveryMessageClick,
 }: {
   device: GamingDevice;
   selected: boolean;
@@ -268,6 +277,7 @@ function SlotMobileCard({
           onUnsetPrepaidClick={onUnsetPrepaidClick}
           onReleaseClick={onReleaseClick}
           onDeleteClick={onDeleteClick}
+          onDeliveryMessageClick={onDeliveryMessageClick}
         />
       </div>
     </article>
@@ -284,6 +294,7 @@ export function AccountDevicesTable({
   onUnsetPrepaidClick,
   onReleaseClick,
   onDeleteClick,
+  onDeliveryMessageClick,
 }: AccountDevicesTableProps) {
   const devices = [...account.devices].sort((a, b) =>
     a.deviceLabel.localeCompare(b.deviceLabel, 'es'),
@@ -312,6 +323,7 @@ export function AccountDevicesTable({
               onUnsetPrepaidClick={onUnsetPrepaidClick}
               onReleaseClick={onReleaseClick}
               onDeleteClick={onDeleteClick}
+              onDeliveryMessageClick={onDeliveryMessageClick}
             />
           </li>
         ))}
@@ -372,6 +384,7 @@ export function AccountDevicesTable({
                     onUnsetPrepaidClick={onUnsetPrepaidClick}
                     onReleaseClick={onReleaseClick}
                     onDeleteClick={onDeleteClick}
+                    onDeliveryMessageClick={onDeliveryMessageClick}
                   />
                 </td>
               </tr>

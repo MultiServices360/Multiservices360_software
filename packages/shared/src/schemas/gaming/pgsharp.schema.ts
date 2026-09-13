@@ -3,6 +3,10 @@ import {
   GAMING_BILLING_CYCLES,
   GamingBillingCycleList,
 } from "../../constants/gaming";
+import {
+  GAMING_ACCOUNTS_MAX_PAGE_SIZE,
+  GamingAccountStatusFilterList,
+} from "../../utils/gaming-health";
 import { whatsappSchema } from "../fields/whatsapp.schema";
 
 const pgsharpKeySchema = z
@@ -137,6 +141,14 @@ export const gamingDeviceIdSchema = z.object({
 export const listGamingAccountsQuerySchema = z.object({
   billingCycle: z.enum(GamingBillingCycleList).optional(),
   q: z.string().trim().optional(),
+  status: z.enum(GamingAccountStatusFilterList).default("todos"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(GAMING_ACCOUNTS_MAX_PAGE_SIZE)
+    .default(12),
 });
 
 export const renewalsBoardQuerySchema = z.object({
@@ -280,6 +292,7 @@ export const gamingDeviceResponseSchema = z.object({
   prepaidRenewalAmount: z.number().nullable(),
   prepaidRenewalAt: z.coerce.date().nullable(),
   notes: z.string().nullable(),
+  claimId: z.string().nullable(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -315,6 +328,13 @@ export const gamingAccountResponseSchema = z.object({
   devices: z.array(gamingDeviceResponseSchema),
 });
 
+export const gamingAccountsPageResponseSchema = z.object({
+  items: z.array(gamingAccountResponseSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1),
+});
+
 export const gamingMetricsResponseSchema = z.object({
   availableSlots: z.number().int(),
   occupiedSlots: z.number().int(),
@@ -337,3 +357,6 @@ export type GamingMetricsResponseDto = z.infer<
   typeof gamingMetricsResponseSchema
 >;
 export type GamingLookupResponseDto = z.infer<typeof gamingLookupResponseSchema>;
+export type GamingAccountsPageResponseDto = z.infer<
+  typeof gamingAccountsPageResponseSchema
+>;
