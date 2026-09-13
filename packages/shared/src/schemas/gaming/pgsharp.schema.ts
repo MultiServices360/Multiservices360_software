@@ -138,17 +138,25 @@ export const gamingDeviceIdSchema = z.object({
   id: z.string().min(1),
 });
 
+export const GAMING_ACCOUNTS_SORT_OPTIONS = [
+  "newest",
+  "expiring_soon",
+] as const;
+export type GamingAccountsSortOption =
+  (typeof GAMING_ACCOUNTS_SORT_OPTIONS)[number];
+
 export const listGamingAccountsQuerySchema = z.object({
   billingCycle: z.enum(GamingBillingCycleList).optional(),
   q: z.string().trim().optional(),
   status: z.enum(GamingAccountStatusFilterList).default("todos"),
+  sortBy: z.enum(GAMING_ACCOUNTS_SORT_OPTIONS).default("newest"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce
     .number()
     .int()
     .min(1)
     .max(GAMING_ACCOUNTS_MAX_PAGE_SIZE)
-    .default(12),
+    .default(9),
 });
 
 export const renewalsBoardQuerySchema = z.object({

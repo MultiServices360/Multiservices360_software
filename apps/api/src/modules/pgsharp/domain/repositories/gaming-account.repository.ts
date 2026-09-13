@@ -1,5 +1,6 @@
 import type {
   CreateGamingAccountDto,
+  GamingAccountsSortOption,
   GamingAccountStatusFilter,
   MigratePayersToNewKeyDto,
   RenewGamingKeyDto,
@@ -81,6 +82,7 @@ export type ListGamingAccountsFilter = {
   billingCycle?: 'MONTHLY' | 'QUARTERLY';
   q?: string;
   status?: GamingAccountStatusFilter;
+  sortBy?: GamingAccountsSortOption;
   page?: number;
   pageSize?: number;
 };

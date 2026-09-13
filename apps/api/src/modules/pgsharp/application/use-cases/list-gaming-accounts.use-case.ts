@@ -26,6 +26,9 @@ export class ListGamingAccountsUseCase {
     if (query.status) {
       filter.status = query.status;
     }
+    if (query.sortBy) {
+      filter.sortBy = query.sortBy;
+    }
     if (query.page) {
       filter.page = query.page;
     }
