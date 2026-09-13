@@ -320,16 +320,16 @@ export function HomePage() {
           icon={<IconUsers className="size-4.5" />}
         />
         <KpiCard
-          to="/app/pgsharp"
-          label={`Ingresos — ${new Date().toLocaleDateString('es-BO', { month: 'short' }).toUpperCase()}`}
-          value={metrics ? formatCompactBs(monthRevenue.current) : '…'}
+          to="/app/finanzas"
+          label={`Facturación — ${new Date().toLocaleDateString('es-BO', { month: 'short' }).toUpperCase()}`}
+          value={metrics ? formatCompactBs(monthRevenue.currentRevenue) : '…'}
           detail={
             metrics
-              ? `${monthRevenue.currentAccounts} KEY${monthRevenue.currentAccounts === 1 ? '' : 's'} este mes`
+              ? `Ganancia neta: ${formatCompactBs(monthRevenue.currentProfit)} • Costo: ${formatCompactBs(monthRevenue.currentCost)}`
               : '…'
           }
-          trend={monthTrend.text}
-          trendUp={monthTrend.up}
+          trend={`${monthRevenue.currentProfit >= 0 ? '+' : ''}${formatBs(monthRevenue.currentProfit)} neta (${monthTrend.text})`}
+          trendUp={monthRevenue.currentProfit >= 0}
           icon={<IconTrend className="size-4.5" />}
         />
         <KpiCard
@@ -361,16 +361,20 @@ export function HomePage() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <ChartCard
-          title="Ingresos & Usuarios"
-          subtitle="Últimos 7 meses"
+          title="Facturación & Ganancia Neta"
+          subtitle="Últimos 7 meses (Cobrado vs Ganancia real)"
           badge={monthRangeLabel(6)}
         >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="ingresosFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#EB0309" stopOpacity={0.28} />
+                  <stop offset="0%" stopColor="#EB0309" stopOpacity={0.25} />
                   <stop offset="100%" stopColor="#EB0309" stopOpacity={0.02} />
+                </linearGradient>
+                <linearGradient id="gananciaFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10B981" stopOpacity={0.25} />
+                  <stop offset="100%" stopColor="#10B981" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="4 6" vertical={false} />
@@ -384,7 +388,7 @@ export function HomePage() {
                 tick={{ fill: 'var(--fg-muted)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                width={40}
+                width={45}
               />
               <Tooltip
                 contentStyle={{
@@ -395,7 +399,9 @@ export function HomePage() {
                 }}
                 formatter={(value, name) => {
                   const n = typeof value === 'number' ? value : Number(value);
-                  if (name === 'ingresos') return [formatBs(n), 'Ingresos'];
+                  if (name === 'ingresos') return [formatBs(n), 'Facturación'];
+                  if (name === 'ganancia') return [formatBs(n), 'Ganancia Neta'];
+                  if (name === 'costo') return [formatBs(n), 'Costo KEYs'];
                   return [n, 'Usuarios'];
                 }}
               />
@@ -406,6 +412,16 @@ export function HomePage() {
                 strokeWidth={2.5}
                 fill="url(#ingresosFill)"
                 animationDuration={700}
+                name="ingresos"
+              />
+              <Area
+                type="monotone"
+                dataKey="ganancia"
+                stroke="#10B981"
+                strokeWidth={2.5}
+                fill="url(#gananciaFill)"
+                animationDuration={700}
+                name="ganancia"
               />
             </AreaChart>
           </ResponsiveContainer>

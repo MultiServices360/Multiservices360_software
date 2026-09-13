@@ -283,7 +283,10 @@ export class PgsharpController {
     @Body(new ZodValidationPipe(migratePayersToExistingKeySchema))
     dto: MigratePayersToExistingKeyDto,
   ) {
-    const result = await this.migratePayersToExistingKey.execute(params.id, dto);
+    const result = await this.migratePayersToExistingKey.execute(
+      params.id,
+      dto,
+    );
     return GamingResponseMapper.toMigrateResponse(result);
   }
 

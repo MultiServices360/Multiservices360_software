@@ -31,7 +31,9 @@ export class PrismaGamingProductRepository extends GamingProductRepository {
     return rows.map((row) => toProductSummary(row));
   }
 
-  async createGamingProduct(input: CreateProductInput): Promise<ProductSummary> {
+  async createGamingProduct(
+    input: CreateProductInput,
+  ): Promise<ProductSummary> {
     const row = await this.db.product.create({
       data: {
         id: randomUUID(),

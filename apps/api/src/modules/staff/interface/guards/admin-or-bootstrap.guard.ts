@@ -31,9 +31,7 @@ export class AdminOrBootstrapGuard implements CanActivate {
       return true;
     }
 
-    const request = context
-      .switchToHttp()
-      .getRequest<AuthenticatedRequest>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = request.cookies?.['access_token'] as string | undefined;
     if (!token) {
       throw new UnauthorizedException('No autenticado');

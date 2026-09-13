@@ -16,9 +16,6 @@ export class SetPrepaidRenewalUseCase {
     deviceId: string,
     dto: PrepaidGamingRenewalDto,
   ): Promise<SlotActionResult> {
-    return this.gamingAccountRepository.setPrepaidRenewal(
-      deviceId,
-      dto.amount,
-    );
+    return this.gamingAccountRepository.setPrepaidRenewal(deviceId, dto.amount);
   }
 }

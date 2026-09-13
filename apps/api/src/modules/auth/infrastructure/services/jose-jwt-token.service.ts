@@ -41,7 +41,7 @@ export class JoseJwtTokenService extends JwtTokenService {
     return {
       sub: payload.sub,
       role: payload.role,
-      username: String(payload.username ?? ''),
+      username: typeof payload.username === 'string' ? payload.username : '',
       isEmailVerified: Boolean(payload.isEmailVerified),
     };
   }

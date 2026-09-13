@@ -119,7 +119,9 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         { customer: { whatsapp: { contains: term, mode: 'insensitive' } } },
         { notes: { contains: term, mode: 'insensitive' } },
         { deviceLabel: { contains: term, mode: 'insensitive' } },
-        { sales: { some: { claimId: { contains: term, mode: 'insensitive' } } } },
+        {
+          sales: { some: { claimId: { contains: term, mode: 'insensitive' } } },
+        },
       ];
 
       if (digits.length >= 3) {
@@ -131,8 +133,17 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
       if (normalizedPhone && normalizedPhone !== term) {
         deviceOr.push(
-          { customerWhatsapp: { contains: normalizedPhone, mode: 'insensitive' } },
-          { customer: { whatsapp: { contains: normalizedPhone, mode: 'insensitive' } } },
+          {
+            customerWhatsapp: {
+              contains: normalizedPhone,
+              mode: 'insensitive',
+            },
+          },
+          {
+            customer: {
+              whatsapp: { contains: normalizedPhone, mode: 'insensitive' },
+            },
+          },
         );
       }
 

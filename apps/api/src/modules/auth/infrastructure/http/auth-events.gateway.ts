@@ -33,7 +33,8 @@ export class AuthEventsGateway implements OnGatewayConnection {
       await client.join(`user:${payload.sub}`);
       // All authenticated staff hear staff-wide events (e.g. email verified).
       await client.join('staff');
-      client.data.userId = payload.sub;
+      const clientData = client.data as Record<string, unknown>;
+      clientData['userId'] = payload.sub;
     } catch (error) {
       this.logger.warn(`Socket auth failed: ${String(error)}`);
       client.disconnect(true);

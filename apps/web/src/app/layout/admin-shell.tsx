@@ -50,6 +50,16 @@ function IconDashboard({ className }: { className?: string }) {
   );
 }
 
+function IconFinance({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M2 10h20" stroke="currentColor" strokeWidth="1.75" />
+      <circle cx="7" cy="15" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 function IconStaff({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -260,6 +270,22 @@ function SidebarNav({
             ) : null}
             <IconDashboard className={iconClass} />
             {collapsed ? null : <span>Dashboard</span>}
+          </>
+        )}
+      </NavLink>
+
+      <NavLink
+        to="/app/finanzas"
+        title={collapsed ? 'Finanzas & Caja' : undefined}
+        className={({ isActive }) => navItemClass(isActive, collapsed)}
+      >
+        {({ isActive }) => (
+          <>
+            {isActive ? (
+              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
+            ) : null}
+            <IconFinance className={iconClass} />
+            {collapsed ? null : <span>Finanzas & Caja</span>}
           </>
         )}
       </NavLink>

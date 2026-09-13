@@ -29,7 +29,8 @@ export class UpdateGamingMailboxUseCase {
 
     const payload: Parameters<GamingMailboxRepository['update']>[1] = {};
     if (dto.email !== undefined) payload.email = dto.email;
-    if (encryptedPassword !== undefined) payload.encryptedPassword = encryptedPassword;
+    if (encryptedPassword !== undefined)
+      payload.encryptedPassword = encryptedPassword;
     if (dto.label !== undefined) payload.label = dto.label;
     if (dto.isActive !== undefined) payload.isActive = dto.isActive;
 

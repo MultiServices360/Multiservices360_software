@@ -20,10 +20,9 @@ export type ResolvedGmailCredentials = {
  * Resolve catalog mailboxId XOR fresh email+password into credentials for KEY create/migrate.
  */
 export async function resolveGmailCredentials(
-  input: Pick<CreateGamingAccountDto, 'mailboxId' | 'email' | 'password'> | Pick<
-    MigratePayersToNewKeyDto,
-    'mailboxId' | 'email' | 'password'
-  >,
+  input:
+    | Pick<CreateGamingAccountDto, 'mailboxId' | 'email' | 'password'>
+    | Pick<MigratePayersToNewKeyDto, 'mailboxId' | 'email' | 'password'>,
   mailboxRepository: GamingMailboxRepository,
   fieldEncryption: FieldEncryptionService,
 ): Promise<ResolvedGmailCredentials> {
