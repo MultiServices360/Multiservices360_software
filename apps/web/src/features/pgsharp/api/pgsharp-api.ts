@@ -4,11 +4,13 @@ import {
   createGamingMailboxSchema,
   createGamingProductSchema,
   gamingAccountResponseSchema,
+  gamingAccountsPageResponseSchema,
   gamingLookupQuerySchema,
   gamingLookupResponseSchema,
   gamingMetricsResponseSchema,
   gamingMailboxResponseSchema,
   gamingProductResponseSchema,
+  listGamingAccountsQuerySchema,
   listGamingMailboxesResponseSchema,
   migratePayersToExistingKeySchema,
   migratePayersToNewKeySchema,
@@ -24,6 +26,7 @@ import {
   type CreateGamingProductDto,
   type GamingDeviceResponseDto,
   type GamingMailboxResponseDto,
+  type ListGamingAccountsQueryDto,
   type MigratePayersToExistingKeyDto,
   type MigratePayersToNewKeyDto,
   type PrepaidGamingRenewalDto,
@@ -48,6 +51,7 @@ export type GamingDevice = {
   prepaidRenewalAmount: number | null;
   prepaidRenewalAt: string | null;
   notes: string | null;
+  claimId: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -131,6 +135,7 @@ function normalizeDevice(device: GamingDeviceResponseDto): GamingDevice {
     prepaidRenewalAmount: device.prepaidRenewalAmount,
     prepaidRenewalAt: toIso(device.prepaidRenewalAt),
     notes: device.notes,
+    claimId: device.claimId,
     createdAt: toIso(device.createdAt) ?? '',
     updatedAt: toIso(device.updatedAt) ?? '',
   };
@@ -181,16 +186,31 @@ export async function fetchGamingMetrics(): Promise<GamingMetrics> {
   return parseClient(gamingMetricsResponseSchema, raw);
 }
 
+export type GamingAccountsPage = {
+  items: GamingAccount[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export async function listGamingAccounts(
-  billingCycle?: 'MONTHLY' | 'QUARTERLY',
-  q?: string,
-): Promise<GamingAccount[]> {
+  query: Partial<ListGamingAccountsQueryDto> = {},
+): Promise<GamingAccountsPage> {
   const params = new URLSearchParams();
-  if (billingCycle) params.set('billingCycle', billingCycle);
-  if (q && q.trim().length > 0) params.set('q', q.trim());
+  if (query.billingCycle) params.set('billingCycle', query.billingCycle);
+  if (query.q && query.q.trim().length > 0) params.set('q', query.q.trim());
+  if (query.status) params.set('status', query.status);
+  if (query.page) params.set('page', String(query.page));
+  if (query.pageSize) params.set('pageSize', String(query.pageSize));
   const qs = params.toString() ? `?${params.toString()}` : '';
-  const raw = await apiFetch<unknown[]>(`/gaming/accounts${qs}`);
-  return raw.map((item) => normalizeAccount(item));
+  const raw = await apiFetch<unknown>(`/gaming/accounts${qs}`);
+  const parsed = parseClient(gamingAccountsPageResponseSchema, raw);
+  return {
+    items: parsed.items.map((item) => normalizeAccount(item)),
+    total: parsed.total,
+    page: parsed.page,
+    pageSize: parsed.pageSize,
+  };
 }
 
 export async function listRenewalsBoard(

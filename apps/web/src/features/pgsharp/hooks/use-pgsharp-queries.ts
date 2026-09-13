@@ -3,7 +3,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { GamingBillingCycle } from '@ms360/shared';
+import type {
+  GamingBillingCycle,
+  ListGamingAccountsQueryDto,
+} from '@ms360/shared';
 
 import {
   assignGamingSlot,
@@ -32,10 +35,12 @@ import {
 } from '../api/pgsharp-api';
 import { pgsharpKeys } from './pgsharp-keys';
 
-export function useGamingAccounts(billingCycle?: GamingBillingCycle, q?: string) {
+export function useGamingAccounts(
+  params?: Partial<ListGamingAccountsQueryDto>,
+) {
   return useQuery({
-    queryKey: pgsharpKeys.accounts(billingCycle, q),
-    queryFn: () => listGamingAccounts(billingCycle, q),
+    queryKey: pgsharpKeys.accounts(params),
+    queryFn: () => listGamingAccounts(params),
   });
 }
 
@@ -82,13 +87,13 @@ export function useDashboardHome() {
   return useQuery({
     queryKey: pgsharpKeys.dashboard(),
     queryFn: async () => {
-      const [metrics, accounts, expiring, expired] = await Promise.all([
+      const [metrics, accountsPage, expiring, expired] = await Promise.all([
         fetchGamingMetrics(),
-        listGamingAccounts(),
+        listGamingAccounts({ pageSize: 50 }),
         listRenewalsBoard('expiring'),
         listRenewalsBoard('expired'),
       ]);
-      return { metrics, accounts, expiring, expired };
+      return { metrics, accounts: accountsPage.items, expiring, expired };
     },
   });
 }

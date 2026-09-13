@@ -1,7 +1,6 @@
 import type { GamingAccount } from '../../domain/entities/gaming-account.entity';
 import type {
   AssignSlotResult,
-  MigratePayersResult,
   RenewKeyResult,
   SlotActionResult,
 } from '../../domain/repositories/gaming-account.repository';
@@ -57,6 +56,7 @@ export class GamingResponseMapper {
         prepaidRenewalAmount: device.prepaidRenewalAmount,
         prepaidRenewalAt: device.prepaidRenewalAt,
         notes: device.notes,
+        claimId: device.claimId,
         createdAt: device.createdAt,
         updatedAt: device.updatedAt,
       })),

@@ -83,10 +83,12 @@ export function RenewalsBoardPage() {
   const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_RENEWALS_VIEW_KEY);
 
   const {
-    data: accounts = [],
+    data,
     isLoading: loading,
     error: queryError,
-  } = useGamingAccounts(billingCycle);
+  } = useGamingAccounts({ billingCycle, pageSize: 50 });
+
+  const accounts = data?.items ?? [];
 
   const error = queryError
     ? getErrorMessage(queryError, 'No se pudo cargar renovaciones')

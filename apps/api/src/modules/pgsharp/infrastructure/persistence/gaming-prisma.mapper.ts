@@ -4,7 +4,16 @@ import { randomUUID } from 'node:crypto';
 import { GamingAccount } from '../../domain/entities/gaming-account.entity';
 
 export const accountWithDevicesInclude = {
-  devices: { include: { customer: true } },
+  devices: {
+    include: {
+      customer: true,
+      sales: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { claimId: true },
+      },
+    },
+  },
 } satisfies Prisma.GamingAccountInclude;
 
 type AccountWithDevices = Prisma.GamingAccountGetPayload<{
@@ -47,6 +56,7 @@ export function toGamingAccountDomain(row: AccountWithDevices): GamingAccount {
         : null,
       prepaidRenewalAt: device.prepaidRenewalAt ?? null,
       notes: device.notes,
+      claimId: device.sales[0]?.claimId ?? null,
       createdAt: device.createdAt,
       updatedAt: device.updatedAt,
     })),

@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { ListGamingAccountsQueryDto } from '@ms360/shared';
 
-import { GamingAccount } from '../../domain/entities/gaming-account.entity';
-import { GamingAccountRepository } from '../../domain/repositories/gaming-account.repository';
+import {
+  GamingAccountRepository,
+  type GamingAccountsPage,
+  type ListGamingAccountsFilter,
+} from '../../domain/repositories/gaming-account.repository';
 
 @Injectable()
 export class ListGamingAccountsUseCase {
@@ -10,13 +13,24 @@ export class ListGamingAccountsUseCase {
     private readonly gamingAccountRepository: GamingAccountRepository,
   ) {}
 
-  async execute(query: ListGamingAccountsQueryDto = {}): Promise<GamingAccount[]> {
-    const filter: { billingCycle?: 'MONTHLY' | 'QUARTERLY'; q?: string } = {};
+  async execute(
+    query: Partial<ListGamingAccountsQueryDto> = {},
+  ): Promise<GamingAccountsPage> {
+    const filter: ListGamingAccountsFilter = {};
     if (query.billingCycle) {
       filter.billingCycle = query.billingCycle;
     }
     if (query.q) {
       filter.q = query.q;
+    }
+    if (query.status) {
+      filter.status = query.status;
+    }
+    if (query.page) {
+      filter.page = query.page;
+    }
+    if (query.pageSize) {
+      filter.pageSize = query.pageSize;
     }
     return this.gamingAccountRepository.findAll(filter);
   }

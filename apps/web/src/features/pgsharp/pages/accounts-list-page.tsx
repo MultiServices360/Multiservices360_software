@@ -1,18 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
   PGSHARP_KEY_COST_USD,
+  type GamingAccountStatusFilter,
   type GamingBillingCycle,
+  type ListGamingAccountsQueryDto,
 } from '@ms360/shared';
 
 import {
   accountHealth,
-  type AccountHealth,
 } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
-import { PageToolbar, SegmentedControl } from '../../../shared/ui';
+import { PageToolbar, Pagination, SegmentedControl } from '../../../shared/ui';
 import {
   AccountsEmptyState,
   AccountsGridView,
@@ -25,7 +26,7 @@ type AccountsListPageProps = {
   billingCycle: GamingBillingCycle;
 };
 
-type StatusFilter = 'todos' | AccountHealth;
+type StatusFilter = GamingAccountStatusFilter;
 
 const PGSHARP_VIEW_KEY = 'ms360-pgsharp-accounts-view';
 
@@ -92,16 +93,41 @@ function StatCard({
 
 export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
   const meta = planMeta(billingCycle);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(12);
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('activo');
   const [mailboxOpen, setMailboxOpen] = useState(false);
   const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_VIEW_KEY);
 
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [query]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedQuery, statusFilter, billingCycle]);
+
+  const queryParams: Partial<ListGamingAccountsQueryDto> = {
+    billingCycle,
+    page,
+    pageSize,
+    status: statusFilter,
+  };
+  if (debouncedQuery) {
+    queryParams.q = debouncedQuery;
+  }
+
   const {
-    data: accounts = [],
+    data,
     isLoading,
     error: queryError,
-  } = useGamingAccounts(billingCycle);
+  } = useGamingAccounts(queryParams);
+
+  const accounts = data?.items ?? [];
+  const total = data?.total ?? 0;
   const error = queryError
     ? getErrorMessage(queryError, 'No se pudieron cargar las cuentas')
     : null;
@@ -120,25 +146,6 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
     (s, a) => s + a.devices.filter((d) => d.status === 'OCCUPIED').length,
     0,
   );
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return accounts.filter((account) => {
-      if (statusFilter !== 'todos' && accountHealth(account) !== statusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const devicesHay = account.devices
-        .map(
-          (d) =>
-            `${d.customerWhatsapp ?? ''} ${d.customerName ?? ''} ${d.deviceLabel ?? ''} ${d.notes ?? ''}`,
-        )
-        .join(' ');
-      const hay =
-        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''} ${account.accountId} ${devicesHay}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [accounts, query, statusFilter]);
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-5">
@@ -180,7 +187,7 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
       <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <StatCard
           label="Total KEY"
-          value={loading ? '…' : accounts.length}
+          value={loading ? '…' : total}
         />
         <StatCard
           label="Activas"
@@ -229,20 +236,31 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
         <p className="text-sm text-fg-muted">Cargando…</p>
       ) : accounts.length === 0 ? (
         <AccountsEmptyState>
-          No hay cuentas en este plan.{' '}
-          <Link className="font-medium text-brand underline" to={meta.nuevaHref}>
-            Crear la primera KEY
-          </Link>
-        </AccountsEmptyState>
-      ) : filtered.length === 0 ? (
-        <AccountsEmptyState>
-          Ninguna KEY coincide con el filtro.
+          {debouncedQuery || statusFilter !== 'todos' ? (
+            'Ninguna KEY coincide con el filtro.'
+          ) : (
+            <>
+              No hay cuentas en este plan.{' '}
+              <Link className="font-medium text-brand underline" to={meta.nuevaHref}>
+                Crear la primera KEY
+              </Link>
+            </>
+          )}
         </AccountsEmptyState>
       ) : viewMode === 'grid' ? (
-        <AccountsGridView accounts={filtered} />
+        <AccountsGridView accounts={accounts} />
       ) : (
-        <AccountsListView accounts={filtered} />
+        <AccountsListView accounts={accounts} />
       )}
+
+      {!loading && total > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={setPage}
+        />
+      ) : null}
 
       <CreateMailboxDialog
         open={mailboxOpen}

@@ -171,8 +171,8 @@ export function PlansHubPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const list = await listGamingAccounts();
-        if (!cancelled) setAccounts(list);
+        const res = await listGamingAccounts({ pageSize: 50 });
+        if (!cancelled) setAccounts(res.items);
       } catch (err) {
         if (!cancelled) {
           setError(getErrorMessage(err, 'No se pudieron cargar los planes'));

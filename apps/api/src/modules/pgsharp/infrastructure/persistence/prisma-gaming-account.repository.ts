@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  CreateGamingAccountDto,
-  MigratePayersToNewKeyDto,
-  RenewGamingKeyDto,
+import {
+  EXPIRING_SOON_DAYS,
+  GAMING_ACCOUNTS_MAX_PAGE_SIZE,
+  type CreateGamingAccountDto,
+  type MigratePayersToNewKeyDto,
+  type RenewGamingKeyDto,
 } from '@ms360/shared';
 import { Prisma } from '@ms360/database';
 import { randomUUID } from 'node:crypto';
@@ -24,6 +26,8 @@ import {
   GamingAccountRepository,
   type AssignSlotInput,
   type AssignSlotResult,
+  type GamingAccountsPage,
+  type ListGamingAccountsFilter,
   type MigrateExistingKeyResult,
   type MigratePayersResult,
   type RenewKeyResult,
@@ -96,10 +100,9 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     return toGamingAccountDomain(row);
   }
 
-  async findAll(filter?: {
-    billingCycle?: 'MONTHLY' | 'QUARTERLY';
-    q?: string;
-  }): Promise<GamingAccount[]> {
+  async findAll(
+    filter?: ListGamingAccountsFilter,
+  ): Promise<GamingAccountsPage> {
     const where: Prisma.GamingAccountWhereInput = {};
     if (filter?.billingCycle) {
       where.billingCycle = filter.billingCycle;
@@ -124,12 +127,44 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       ];
     }
 
-    const rows = await this.db.gamingAccount.findMany({
-      where,
-      include: accountWithDevicesInclude,
-      orderBy: { accountEndDate: 'asc' },
-    });
-    return rows.map((row) => toGamingAccountDomain(row));
+    if (filter?.status && filter.status !== 'todos') {
+      const now = new Date();
+      const soon = new Date(
+        now.getTime() + EXPIRING_SOON_DAYS * 24 * 60 * 60 * 1000,
+      );
+
+      if (filter.status === 'activo') {
+        where.accountEndDate = { gt: soon };
+      } else if (filter.status === 'pendiente') {
+        where.accountEndDate = { gte: now, lte: soon };
+      } else if (filter.status === 'expirado') {
+        where.accountEndDate = { lt: now };
+      }
+    }
+
+    const page = Math.max(1, filter?.page ?? 1);
+    const pageSize = Math.min(
+      GAMING_ACCOUNTS_MAX_PAGE_SIZE,
+      Math.max(1, filter?.pageSize ?? 12),
+    );
+
+    const [total, rows] = await Promise.all([
+      this.db.gamingAccount.count({ where }),
+      this.db.gamingAccount.findMany({
+        where,
+        include: accountWithDevicesInclude,
+        orderBy: { accountEndDate: 'asc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+
+    return {
+      items: rows.map((row) => toGamingAccountDomain(row)),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async update(
