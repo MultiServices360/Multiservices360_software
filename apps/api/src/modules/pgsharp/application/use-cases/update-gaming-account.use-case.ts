@@ -43,13 +43,17 @@ export class UpdateGamingAccountUseCase {
     const payload: Parameters<GamingAccountRepository['update']>[1] = {};
     if (mailboxId !== undefined) payload.mailboxId = mailboxId;
     if (email !== undefined) payload.email = email;
-    if (encryptedPassword !== undefined) payload.encryptedPassword = encryptedPassword;
+    if (encryptedPassword !== undefined)
+      payload.encryptedPassword = encryptedPassword;
     if (dto.groupLabel !== undefined) payload.groupLabel = dto.groupLabel;
     if (dto.billingCycle !== undefined) payload.billingCycle = dto.billingCycle;
-    if (dto.accountStartDate !== undefined) payload.accountStartDate = dto.accountStartDate;
-    if (dto.accountEndDate !== undefined) payload.accountEndDate = dto.accountEndDate;
+    if (dto.accountStartDate !== undefined)
+      payload.accountStartDate = dto.accountStartDate;
+    if (dto.accountEndDate !== undefined)
+      payload.accountEndDate = dto.accountEndDate;
     if (dto.costUsd !== undefined) payload.costUsd = dto.costUsd;
-    if (dto.exchangeRateBs !== undefined) payload.exchangeRateBs = dto.exchangeRateBs;
+    if (dto.exchangeRateBs !== undefined)
+      payload.exchangeRateBs = dto.exchangeRateBs;
     if (dto.costPrice !== undefined) payload.costPrice = dto.costPrice;
     if (dto.notes !== undefined) payload.notes = dto.notes;
     if (dto.isActive !== undefined) payload.isActive = dto.isActive;

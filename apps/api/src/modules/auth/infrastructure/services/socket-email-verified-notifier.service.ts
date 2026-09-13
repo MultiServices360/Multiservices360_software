@@ -9,7 +9,8 @@ export class SocketEmailVerifiedNotifier extends EmailVerifiedNotifier {
     super();
   }
 
-  async notify(userId: string): Promise<void> {
+  notify(userId: string): Promise<void> {
     this.gateway.emitEmailVerified(userId);
+    return Promise.resolve();
   }
 }

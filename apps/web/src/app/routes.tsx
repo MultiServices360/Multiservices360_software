@@ -10,6 +10,7 @@ import {
 import { StaffFormPage, StaffPage } from '../features/staff';
 import { SettingsRoutes } from '../features/settings';
 import { PgsharpRoutes } from '../features/pgsharp';
+import { FinanceHubPage } from '../features/finance';
 
 import { AdminShell } from './layout/admin-shell';
 import { ProtectedRoute } from './layout/protected-route';
@@ -29,6 +30,7 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<AdminShell />}>
           <Route index element={<HomePage />} />
+          <Route path="finanzas" element={<FinanceHubPage />} />
           <Route path="staff" element={<StaffPage />} />
           <Route path="staff/nuevo" element={<StaffFormPage mode="create" />} />
           <Route

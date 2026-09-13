@@ -15,7 +15,9 @@ export class CreateGamingMailboxUseCase {
     private readonly fieldEncryption: FieldEncryptionService,
   ) {}
 
-  async execute(dto: CreateGamingMailboxDto): Promise<GamingMailboxResponseDto> {
+  async execute(
+    dto: CreateGamingMailboxDto,
+  ): Promise<GamingMailboxResponseDto> {
     const encryptedPassword = this.fieldEncryption.encrypt(dto.password);
     const mailbox = await this.gamingMailboxRepository.create(
       dto,

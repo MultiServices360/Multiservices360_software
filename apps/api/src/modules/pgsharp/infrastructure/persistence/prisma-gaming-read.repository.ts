@@ -9,7 +9,10 @@ import {
   type LookupResult,
   type RenewalsBoardStatus,
 } from '../../domain/repositories/gaming-read.repository';
-import { accountWithDevicesInclude, toGamingAccountDomain } from './gaming-prisma.mapper';
+import {
+  accountWithDevicesInclude,
+  toGamingAccountDomain,
+} from './gaming-prisma.mapper';
 
 @Injectable()
 export class PrismaGamingReadRepository extends GamingReadRepository {
@@ -141,18 +144,22 @@ export class PrismaGamingReadRepository extends GamingReadRepository {
     soon.setDate(soon.getDate() + expiringWithinDays);
     const now = new Date();
 
-    const [availableSlots, occupiedSlots, activeAccounts, accountsExpiringSoon] =
-      await Promise.all([
-        this.db.gamingDevice.count({ where: { status: 'AVAILABLE' } }),
-        this.db.gamingDevice.count({ where: { status: 'OCCUPIED' } }),
-        this.db.gamingAccount.count({ where: { isActive: true } }),
-        this.db.gamingAccount.count({
-          where: {
-            isActive: true,
-            accountEndDate: { lte: soon, gte: now },
-          },
-        }),
-      ]);
+    const [
+      availableSlots,
+      occupiedSlots,
+      activeAccounts,
+      accountsExpiringSoon,
+    ] = await Promise.all([
+      this.db.gamingDevice.count({ where: { status: 'AVAILABLE' } }),
+      this.db.gamingDevice.count({ where: { status: 'OCCUPIED' } }),
+      this.db.gamingAccount.count({ where: { isActive: true } }),
+      this.db.gamingAccount.count({
+        where: {
+          isActive: true,
+          accountEndDate: { lte: soon, gte: now },
+        },
+      }),
+    ]);
 
     return {
       availableSlots,

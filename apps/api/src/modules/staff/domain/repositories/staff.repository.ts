@@ -1,10 +1,7 @@
 import { Staff } from '../entities/staff.entity';
 
 export type StaffListStatusFilter =
-  | 'all'
-  | 'active'
-  | 'inactive'
-  | 'mail_pending';
+  'all' | 'active' | 'inactive' | 'mail_pending';
 
 export type StaffPageQuery = {
   skip: number;

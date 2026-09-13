@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  scryptSync,
+} from 'node:crypto';
 
 import { ConfigService } from '../config/config.service';
 
@@ -15,7 +20,11 @@ export class FieldEncryptionService {
   private readonly key: Buffer;
 
   constructor(config: ConfigService) {
-    this.key = scryptSync(config.encryptionSecretKey, 'ms360-field-encryption', 32);
+    this.key = scryptSync(
+      config.encryptionSecretKey,
+      'ms360-field-encryption',
+      32,
+    );
   }
 
   encrypt(plainText: string): string {

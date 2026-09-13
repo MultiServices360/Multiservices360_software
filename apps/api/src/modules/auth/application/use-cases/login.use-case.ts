@@ -43,7 +43,10 @@ export class LoginUseCase {
       throw new InactiveStaffError();
     }
 
-    const valid = await this.passwordHasher.verify(dto.password, staff.password);
+    const valid = await this.passwordHasher.verify(
+      dto.password,
+      staff.password,
+    );
     if (!valid) {
       throw new InvalidCredentialsError();
     }

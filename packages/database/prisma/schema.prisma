@@ -199,17 +199,44 @@ model Sale {
   @@map("sales")
 }
 
-//* Registro de todos los costos operativos del negocio
-model Expense {
-  id          String   @id @default(cuid())
-  description String
-  // Categorías sugeridas: "pgsharp_account", "tools", "other"
-  category    String
-  amount      Decimal
-  platform    String? // "pgsharp" — para reportes por plataforma
-  expenseDate DateTime @map("expense_date")
-  createdAt   DateTime @default(now()) @map("created_at")
+// ────────────────────────────────────────────
+//* Finanzas, Control de Caja y Gastos Operativos
+// ────────────────────────────────────────────
 
+//* Control y conciliación mensual de caja (banca móvil)
+model CashPeriod {
+  id              String    @id @default(cuid())
+  year            Int
+  month           Int       // 1 - 12
+  startingBalance Decimal   @default(0) @map("starting_balance") // Saldo inicial en banco al inicio del mes
+  notes           String?
+  isClosed        Boolean   @default(false) @map("is_closed")
+  closedAt        DateTime? @map("closed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  expenses        Expense[]
+
+  @@unique([year, month])
+  @@map("cash_periods")
+}
+
+//* Registro de todos los costos operativos y gastos del negocio
+model Expense {
+  id           String      @id @default(cuid())
+  cashPeriodId String?     @map("cash_period_id")
+  description  String
+  // Categorías sugeridas: "ALIMENTACION", "RETIRO_PERSONAL", "HERRAMIENTAS", "SERVICIOS", "OTROS"
+  category     String
+  amount       Decimal
+  platform     String?     // "pgsharp", "personal", "general" — para reportes por plataforma
+  expenseDate  DateTime    @map("expense_date")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  cashPeriod   CashPeriod? @relation(fields: [cashPeriodId], references: [id])
+
+  @@index([cashPeriodId])
+  @@index([expenseDate])
   @@map("expenses")
 }
 

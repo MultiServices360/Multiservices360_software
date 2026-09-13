@@ -78,7 +78,13 @@ function monthKeyOf(date: Date): string {
 
 export type MonthRevenueSummary = {
   current: number;
+  currentRevenue: number;
+  currentCost: number;
+  currentProfit: number;
   previous: number;
+  previousRevenue: number;
+  previousCost: number;
+  previousProfit: number;
   currentAccounts: number;
 };
 
@@ -93,18 +99,34 @@ export function summarizeMonthRevenue(
 
   const summary: MonthRevenueSummary = {
     current: 0,
+    currentRevenue: 0,
+    currentCost: 0,
+    currentProfit: 0,
     previous: 0,
+    previousRevenue: 0,
+    previousCost: 0,
+    previousProfit: 0,
     currentAccounts: 0,
   };
 
   for (const account of accounts) {
     const start = new Date(account.accountStartDate || account.createdAt);
     const key = monthKeyOf(start);
+    const rev = accountRevenue(account);
+    const cost = Number(account.costPrice ?? 0);
+    const profit = rev - cost;
+
     if (key === currentKey) {
-      summary.current += accountRevenue(account);
+      summary.current += rev;
+      summary.currentRevenue += rev;
+      summary.currentCost += cost;
+      summary.currentProfit += profit;
       summary.currentAccounts += 1;
     } else if (key === previousKey) {
-      summary.previous += accountRevenue(account);
+      summary.previous += rev;
+      summary.previousRevenue += rev;
+      summary.previousCost += cost;
+      summary.previousProfit += profit;
     }
   }
 
@@ -117,6 +139,8 @@ export function buildMonthlySeries(accounts: GamingAccount[], months = 7) {
     key: string;
     label: string;
     ingresos: number;
+    ganancia: number;
+    costo: number;
     usuarios: number;
   }[] = [];
 
@@ -127,6 +151,8 @@ export function buildMonthlySeries(accounts: GamingAccount[], months = 7) {
       key,
       label: MONTH_SHORT[d.getMonth()] ?? '',
       ingresos: 0,
+      ganancia: 0,
+      costo: 0,
       usuarios: 0,
     });
   }
@@ -144,9 +170,12 @@ export function buildMonthlySeries(accounts: GamingAccount[], months = 7) {
     const occupied = account.devices.filter((d) => d.status === 'OCCUPIED');
     bucket.usuarios += occupied.length || (account.isActive ? 1 : 0);
 
-    bucket.ingresos += accountRevenue(account);
+    const rev = accountRevenue(account);
+    const cost = Number(account.costPrice ?? 0);
+    bucket.ingresos += rev;
+    bucket.costo += cost;
+    bucket.ganancia += rev - cost;
   }
-
 
   return buckets;
 }
