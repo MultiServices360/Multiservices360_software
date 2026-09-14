@@ -164,12 +164,23 @@ function IconChevron({ className }: { className?: string }) {
 
 function navItemClass(isActive: boolean, collapsed: boolean) {
   return [
-    'group relative flex items-center gap-3 rounded-lg text-sm transition-colors',
-    collapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5',
+    'group relative flex items-center gap-3 rounded-xl text-sm font-medium transition-all duration-150',
+    collapsed ? 'justify-center px-2.5 py-2.5' : 'px-3 py-2',
     isActive
-      ? 'bg-brand-soft font-semibold text-brand'
-      : 'font-medium text-fg-muted hover:bg-brand-soft/60 hover:text-fg',
+      ? 'bg-brand-soft text-brand font-semibold shadow-xs'
+      : 'text-fg-muted hover:bg-surface hover:text-fg',
   ].join(' ');
+}
+
+function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
+  if (collapsed) {
+    return <div className="my-2 border-t border-border/60" aria-hidden />;
+  }
+  return (
+    <p className="px-3 pt-4 pb-1 text-[10px] font-bold tracking-wider text-fg-muted/70 uppercase">
+      {label}
+    </p>
+  );
 }
 
 function BrandMark({ collapsed }: { collapsed: boolean }) {
@@ -181,7 +192,7 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
         collapsed ? 'justify-center' : 'gap-3',
       ].join(' ')}
     >
-      <span className="relative flex h-10 w-10 shrink-0 overflow-hidden rounded-[10px] bg-black shadow-sm ring-1 ring-black/10">
+      <span className="relative flex h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-black shadow-sm ring-1 ring-black/10">
         <img
           src={logoUrl}
           alt=""
@@ -190,10 +201,10 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
       </span>
       {collapsed ? null : (
         <div className="min-w-0 leading-tight">
-          <p className="truncate font-display text-[15px] font-semibold tracking-wide text-fg">
+          <p className="truncate font-display text-[15px] font-bold tracking-wide text-fg uppercase">
             MultiServices360
           </p>
-          <p className="text-[11px] text-fg-muted">Admin Panel</p>
+          <p className="text-[11px] font-medium text-fg-muted tracking-tight">Admin Console</p>
         </div>
       )}
     </Link>
@@ -211,7 +222,7 @@ function LiveClock() {
   return (
     <time
       dateTime={now.toISOString()}
-      className="font-mono text-[13px] tabular-nums tracking-wide text-fg-muted"
+      className="font-mono text-[12px] tabular-nums tracking-wide text-fg-muted font-medium"
     >
       {now.toLocaleTimeString('es-BO', {
         hour: '2-digit',
@@ -223,21 +234,29 @@ function LiveClock() {
   );
 }
 
-function StatusBlock({ collapsed }: { collapsed: boolean }) {
+function StatusCapsule({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
     return (
-      <div className="flex justify-center py-3" title="Servidor Online">
-        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.2)]" />
+      <div className="flex justify-center py-2" title="Servidor Online">
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="space-y-1.5 px-1 py-3">
-      <LiveClock />
-      <div className="flex items-center gap-2 text-[13px] text-fg-muted">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
-        <span>Servidor Online</span>
+    <div className="px-3 py-1.5">
+      <div className="flex items-center justify-between rounded-xl border border-border/80 bg-surface/70 px-2.5 py-1.5 shadow-xs backdrop-blur-xs">
+        <div className="flex items-center gap-1.5">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <span className="text-[11px] font-medium text-fg-muted">Online</span>
+        </div>
+        <LiveClock />
       </div>
     </div>
   );
@@ -256,22 +275,17 @@ function SidebarNav({
   const iconClass = 'size-4.5 shrink-0';
 
   return (
-    <nav className="flex flex-col gap-1 px-2 py-2" aria-label="Principal">
+    <nav className="flex flex-col gap-0.5 px-2.5 py-1" aria-label="Navegación principal">
+      <SectionLabel label="Operaciones" collapsed={collapsed} />
+
       <NavLink
         to="/app"
         end
         title={collapsed ? 'Dashboard' : undefined}
         className={({ isActive }) => navItemClass(isActive, collapsed)}
       >
-        {({ isActive }) => (
-          <>
-            {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-            ) : null}
-            <IconDashboard className={iconClass} />
-            {collapsed ? null : <span>Dashboard</span>}
-          </>
-        )}
+        <IconDashboard className={iconClass} />
+        {collapsed ? null : <span>Dashboard</span>}
       </NavLink>
 
       <NavLink
@@ -279,34 +293,11 @@ function SidebarNav({
         title={collapsed ? 'Finanzas & Caja' : undefined}
         className={({ isActive }) => navItemClass(isActive, collapsed)}
       >
-        {({ isActive }) => (
-          <>
-            {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-            ) : null}
-            <IconFinance className={iconClass} />
-            {collapsed ? null : <span>Finanzas & Caja</span>}
-          </>
-        )}
+        <IconFinance className={iconClass} />
+        {collapsed ? null : <span>Finanzas & Caja</span>}
       </NavLink>
 
-      {isAdmin ? (
-        <NavLink
-          to="/app/staff"
-          title={collapsed ? 'Staff' : undefined}
-          className={({ isActive }) => navItemClass(isActive, collapsed)}
-        >
-          {({ isActive }) => (
-            <>
-              {isActive ? (
-                <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-              ) : null}
-              <IconStaff className={iconClass} />
-              {collapsed ? null : <span>Staff</span>}
-            </>
-          )}
-        </NavLink>
-      ) : null}
+      <SectionLabel label="Gaming & Servicios" collapsed={collapsed} />
 
       <NavLink
         to="/app/pgsharp"
@@ -315,13 +306,8 @@ function SidebarNav({
           navItemClass(isPgsharpSection(location.pathname), collapsed)
         }
       >
-        <>
-          {isPgsharpSection(location.pathname) ? (
-            <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-          ) : null}
-          <IconBolt className={iconClass} />
-          {collapsed ? null : <span>PGSharp</span>}
-        </>
+        <IconBolt className={iconClass} />
+        {collapsed ? null : <span>PGSharp</span>}
       </NavLink>
 
       <NavLink
@@ -329,27 +315,20 @@ function SidebarNav({
         title={collapsed ? 'Renovaciones' : undefined}
         className={({ isActive }) => navItemClass(isActive, collapsed)}
       >
-        {({ isActive }) => (
+        <IconRenew className={iconClass} />
+        {collapsed ? null : (
           <>
-            {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-            ) : null}
-            <IconRenew className={iconClass} />
-            {collapsed ? null : (
-              <>
-                <span className="flex-1">Renovaciones</span>
-                {renewalsBadge > 0 ? (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white">
-                    {renewalsBadge > 99 ? '99+' : renewalsBadge}
-                  </span>
-                ) : null}
-              </>
-            )}
-            {collapsed && renewalsBadge > 0 ? (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-brand" />
+            <span className="flex-1">Renovaciones</span>
+            {renewalsBadge > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white shadow-xs">
+                {renewalsBadge > 99 ? '99+' : renewalsBadge}
+              </span>
             ) : null}
           </>
         )}
+        {collapsed && renewalsBadge > 0 ? (
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand" />
+        ) : null}
       </NavLink>
 
       <NavLink
@@ -357,31 +336,30 @@ function SidebarNav({
         title={collapsed ? 'Correos Gmail' : undefined}
         className={({ isActive }) => navItemClass(isActive, collapsed)}
       >
-        {({ isActive }) => (
-          <>
-            {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-            ) : null}
-            <IconMail className={iconClass} />
-            {collapsed ? null : <span>Correos</span>}
-          </>
-        )}
+        <IconMail className={iconClass} />
+        {collapsed ? null : <span>Correos</span>}
       </NavLink>
+
+      <SectionLabel label="Sistema" collapsed={collapsed} />
+
+      {isAdmin ? (
+        <NavLink
+          to="/app/staff"
+          title={collapsed ? 'Staff' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          <IconStaff className={iconClass} />
+          {collapsed ? null : <span>Staff</span>}
+        </NavLink>
+      ) : null}
 
       <NavLink
         to="/app/settings"
         title={collapsed ? 'Configuración' : undefined}
         className={({ isActive }) => navItemClass(isActive, collapsed)}
       >
-        {({ isActive }) => (
-          <>
-            {isActive ? (
-              <span className="absolute top-1.5 bottom-1.5 left-0 w-0.75 rounded-r-full bg-brand" />
-            ) : null}
-            <IconSettings className={iconClass} />
-            {collapsed ? null : <span>Configuración</span>}
-          </>
-        )}
+        <IconSettings className={iconClass} />
+        {collapsed ? null : <span>Configuración</span>}
       </NavLink>
     </nav>
   );
@@ -402,10 +380,10 @@ function UserFooter({
 
   if (collapsed) {
     return (
-      <div className="border-t border-border p-2">
-        <div className="flex flex-col items-center gap-1.5">
+      <div className="border-t border-border/70 p-2">
+        <div className="flex flex-col items-center gap-2">
           <div
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-display text-sm font-bold text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand/15 text-brand ring-1 ring-brand/25 font-display text-sm font-bold"
             title={`${name} · ${roleLabel(role)}`}
             aria-hidden
           >
@@ -426,26 +404,26 @@ function UserFooter({
   }
 
   return (
-    <div className="border-t border-border p-3">
-      <div className="flex items-center gap-2.5 rounded-xl border border-border/80 bg-[color-mix(in_srgb,var(--brand)_6%,var(--surface))] px-2.5 py-2.5">
+    <div className="border-t border-border/70 p-3">
+      <div className="flex items-center gap-2.5 rounded-xl border border-border/80 bg-surface/80 px-2.5 py-2 shadow-xs transition hover:bg-surface">
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand font-display text-sm font-bold text-white"
+          className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg bg-brand/15 font-display text-sm font-bold text-brand ring-1 ring-brand/25"
           aria-hidden
         >
           {initial}
         </div>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-semibold text-fg">{name}</p>
-          <p className="truncate text-[11px] text-fg-muted">{roleLabel(role)}</p>
+          <p className="truncate text-xs font-semibold text-fg">{name}</p>
+          <p className="truncate text-[10px] text-fg-muted tracking-wide">{roleLabel(role)}</p>
         </div>
         <button
           type="button"
           onClick={onLogout}
-          className="rounded-md p-1.5 text-fg-muted transition hover:bg-white/80 hover:text-brand dark:hover:bg-white/10"
+          className="rounded-lg p-1.5 text-fg-muted transition hover:bg-brand-soft hover:text-brand"
           aria-label="Cerrar sesión"
           title="Salir"
         >
-          <IconLogout className="size-4.5" />
+          <IconLogout className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -518,17 +496,11 @@ export function AdminShell() {
           collapsed ? 'w-18' : 'w-65',
         ].join(' ')}
       >
-        <div className={collapsed ? 'px-2 py-5' : 'px-4 py-5'}>
+        <div className={collapsed ? 'px-2 py-4' : 'px-4 py-4'}>
           <BrandMark collapsed={collapsed} />
         </div>
 
-        <div className={collapsed ? 'mx-2 border-t border-border' : 'mx-4 border-t border-border'}>
-          <StatusBlock collapsed={collapsed} />
-        </div>
-
-        <div className={collapsed ? 'mx-2 border-t border-border' : 'mx-4 border-t border-border'} />
-
-        <div className="min-h-0 flex-1 overflow-y-auto py-2">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           <SidebarNav
             isAdmin={isAdmin}
             collapsed={collapsed}
@@ -536,24 +508,26 @@ export function AdminShell() {
           />
         </div>
 
-        <div className={collapsed ? 'mx-2 border-t border-border' : 'mx-4 border-t border-border'}>
+        <StatusCapsule collapsed={collapsed} />
+
+        <div className="border-t border-border/70 px-2 py-1">
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             className={[
-              'flex w-full items-center gap-1.5 py-3 text-[13px] text-fg-muted transition hover:text-fg',
-              collapsed ? 'justify-center' : 'justify-center',
+              'flex w-full items-center gap-1.5 rounded-lg py-2 text-xs font-medium text-fg-muted transition hover:bg-surface hover:text-fg',
+              'justify-center',
             ].join(' ')}
             aria-expanded={!collapsed}
             aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
           >
             <IconChevron
               className={[
-                'h-4 w-4 transition-transform',
+                'h-3.5 w-3.5 transition-transform',
                 collapsed ? 'rotate-180' : '',
               ].join(' ')}
             />
-            {collapsed ? null : <span>Colapsar</span>}
+            {collapsed ? null : <span>Colapsar menú</span>}
           </button>
         </div>
 

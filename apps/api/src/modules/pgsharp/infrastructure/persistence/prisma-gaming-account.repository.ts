@@ -731,25 +731,40 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
         const payerDevices = occupied.filter((d) => payers.includes(d.id));
         const now = new Date();
+        const isOldExpired = old.accountEndDate <= now;
 
         for (const device of payerDevices) {
           await tx.gamingDeviceHistory.updateMany({
             where: { deviceId: device.id, status: 'ACTIVE' },
-            data: { status: 'CANCELLED', clientEndDate: now },
+            data: { status: 'EXPIRED', clientEndDate: now },
           });
-          await tx.gamingDevice.update({
-            where: { id: device.id },
-            data: {
-              status: 'AVAILABLE',
-              customerId: null,
-              customerWhatsapp: null,
-              clientStartDate: null,
-              pricePaid: null,
-              prepaidRenewalAmount: null,
-              prepaidRenewalAt: null,
-              notes: null,
-            },
-          });
+
+          if (isOldExpired) {
+            await tx.gamingDevice.update({
+              where: { id: device.id },
+              data: {
+                prepaidRenewalAmount: null,
+                prepaidRenewalAt: null,
+                notes: device.notes
+                  ? `${device.notes} | Migrado a nueva KEY`
+                  : 'Migrado a nueva KEY',
+              },
+            });
+          } else {
+            await tx.gamingDevice.update({
+              where: { id: device.id },
+              data: {
+                status: 'AVAILABLE',
+                customerId: null,
+                customerWhatsapp: null,
+                clientStartDate: null,
+                pricePaid: null,
+                prepaidRenewalAmount: null,
+                prepaidRenewalAt: null,
+                notes: null,
+              },
+            });
+          }
         }
 
         const newAccount = await tx.gamingAccount.findUniqueOrThrow({
@@ -771,7 +786,11 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           const target = available[i]!;
           const whatsapp = payer.customerWhatsapp!;
           const customer = await upsertCustomer(tx, whatsapp, whatsapp);
-          const price = payer.pricePaid ? Number(payer.pricePaid) : 22;
+          const advancePaid = payer.prepaidRenewalAmount
+            ? Number(payer.prepaidRenewalAmount)
+            : null;
+          const price =
+            advancePaid ?? (payer.pricePaid ? Number(payer.pricePaid) : 22);
           const claimId = randomUUID();
           claimIds.push(claimId);
           const money = saleMoney(Number(product.costPrice), price);
@@ -881,35 +900,56 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
         const now = new Date();
         const claimIds: string[] = [];
+        const isSourceExpired = source.accountEndDate <= now;
 
         for (let i = 0; i < sourcePayerDevices.length; i++) {
           const payer = sourcePayerDevices[i]!;
           const targetSlot = targetAvailableDevices[i]!;
           const whatsapp = payer.customerWhatsapp!;
           const customer = await upsertCustomer(tx, whatsapp, whatsapp);
-          const price = payer.pricePaid ? Number(payer.pricePaid) : 22;
+          const advancePaid = payer.prepaidRenewalAmount
+            ? Number(payer.prepaidRenewalAmount)
+            : null;
+          const price =
+            advancePaid ?? (payer.pricePaid ? Number(payer.pricePaid) : 22);
           const claimId = randomUUID();
           claimIds.push(claimId);
 
-          // 1. Reset source slot (clearing advance and marking available if expired)
+          // 1. Update history of source slot
           await tx.gamingDeviceHistory.updateMany({
             where: { deviceId: payer.id, status: 'ACTIVE' },
-            data: { status: 'CANCELLED', clientEndDate: now },
+            data: { status: 'EXPIRED', clientEndDate: now },
           });
 
-          await tx.gamingDevice.update({
-            where: { id: payer.id },
-            data: {
-              status: 'AVAILABLE',
-              customerId: null,
-              customerWhatsapp: null,
-              clientStartDate: null,
-              pricePaid: null,
-              prepaidRenewalAmount: null,
-              prepaidRenewalAt: null,
-              notes: null,
-            },
-          });
+          // 2. Update source slot:
+          // If source account has expired, keep occupant and pricePaid so the KEY retains its profit!
+          // Only clear the prepaid advance that was just transferred to target slot.
+          if (isSourceExpired) {
+            await tx.gamingDevice.update({
+              where: { id: payer.id },
+              data: {
+                prepaidRenewalAmount: null,
+                prepaidRenewalAt: null,
+                notes: payer.notes
+                  ? `${payer.notes} | Migrado a otra KEY`
+                  : 'Migrado a otra KEY',
+              },
+            });
+          } else {
+            await tx.gamingDevice.update({
+              where: { id: payer.id },
+              data: {
+                status: 'AVAILABLE',
+                customerId: null,
+                customerWhatsapp: null,
+                clientStartDate: null,
+                pricePaid: null,
+                prepaidRenewalAmount: null,
+                prepaidRenewalAt: null,
+                notes: null,
+              },
+            });
+          }
 
           // 2. Populate target slot
           await tx.gamingDevice.update({

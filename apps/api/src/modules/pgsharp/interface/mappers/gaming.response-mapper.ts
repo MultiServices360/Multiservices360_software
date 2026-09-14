@@ -8,7 +8,11 @@ import type { LookupResult } from '../../domain/repositories/gaming-read.reposit
 
 function marginOf(account: GamingAccount) {
   const revenue = account.devices
-    .filter((d) => d.status === 'OCCUPIED' && d.pricePaid != null)
+    .filter(
+      (d) =>
+        (d.status === 'OCCUPIED' || d.notes?.includes('Migrado')) &&
+        d.pricePaid != null,
+    )
     .reduce((sum, d) => sum + (d.pricePaid ?? 0), 0);
   const costPrice = account.costPrice;
   const profit = revenue - costPrice;

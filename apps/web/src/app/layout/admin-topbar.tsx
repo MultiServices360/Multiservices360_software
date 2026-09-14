@@ -80,6 +80,7 @@ function IconUser({ className }: { className?: string }) {
 
 function crumbLabel(pathname: string): string {
   if (pathname === '/app' || pathname === '/app/') return 'Dashboard';
+  if (pathname.startsWith('/app/finanzas')) return 'Finanzas & Caja';
   if (pathname.startsWith('/app/staff')) return 'Staff';
   if (pathname.startsWith('/app/pgsharp/correos')) return 'Correos Gmail';
   if (pathname.startsWith('/app/pgsharp/renovaciones')) return 'Renovaciones';

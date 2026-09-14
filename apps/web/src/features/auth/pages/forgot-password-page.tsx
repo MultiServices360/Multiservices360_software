@@ -24,20 +24,47 @@ export function ForgotPasswordPage() {
   return (
     <AuthShell title="Restablecer contraseña">
       {done ? (
-        <p className="text-sm text-slate-700">
-          Si el correo existe, te enviamos un enlace para restablecer la
-          contraseña.
-        </p>
+        <div className="space-y-4 text-center">
+          <p className="text-sm text-fg-muted">
+            Si el correo existe en nuestro sistema, te enviamos un enlace seguro para restablecer tu contraseña.
+          </p>
+          <p className="text-xs text-fg-muted">
+            Revisá tu bandeja de entrada o spam.
+          </p>
+          <div className="pt-2">
+            <a
+              href="/login"
+              className="text-xs font-semibold text-brand hover:underline"
+            >
+              ← Volver al inicio de sesión
+            </a>
+          </div>
+        </div>
       ) : (
         <form className="space-y-4" onSubmit={onSubmit}>
-          <Field label="Correo" value={email} onChange={setEmail} />
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          <Field
+            label="Correo electrónico"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            placeholder="tu-correo@multiservices360.com"
+            required
+          />
+          {error ? <p className="text-xs font-medium text-brand">{error}</p> : null}
           <button
             type="submit"
-            className="w-full rounded bg-slate-900 px-4 py-2 text-white"
+            className="w-full cursor-pointer rounded-xl bg-brand py-2.5 px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
           >
-            Enviar enlace
+            Enviar enlace de recuperación
           </button>
+          <div className="pt-1 text-center">
+            <a
+              href="/login"
+              className="text-xs font-medium text-fg-muted hover:text-brand"
+            >
+              ← Volver al login
+            </a>
+          </div>
         </form>
       )}
     </AuthShell>
