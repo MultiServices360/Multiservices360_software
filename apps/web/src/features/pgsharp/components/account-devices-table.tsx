@@ -26,8 +26,15 @@ type SlotActionHandlers = {
   onDeliveryMessageClick: (device: GamingDevice) => void;
 };
 
-function SlotStatusBadge({ status }: { status: GamingDevice['status'] }) {
-  const occupied = status === 'OCCUPIED';
+function SlotStatusBadge({ device }: { device: GamingDevice }) {
+  if (device.notes?.includes('Migrado')) {
+    return (
+      <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+        Migrado
+      </span>
+    );
+  }
+  const occupied = device.status === 'OCCUPIED';
   return (
     <span
       className={[
@@ -99,6 +106,42 @@ function SlotActions({
   device: GamingDevice;
   onAssignClick: (deviceId: string) => void;
 } & SlotActionHandlers) {
+  const isMigrated = device.notes?.includes('Migrado');
+  if (isMigrated) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {device.customerWhatsapp ? (
+          <>
+            <a
+              href={waLink(device.customerWhatsapp)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+              title="Abrir WhatsApp"
+              aria-label="Abrir WhatsApp"
+            >
+              <IconWhatsApp className="h-4 w-4" />
+            </a>
+            <button
+              type="button"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-fg-muted transition hover:bg-brand-soft hover:text-brand"
+              title="Copiar número"
+              aria-label="Copiar número"
+              onClick={() =>
+                void navigator.clipboard.writeText(device.customerWhatsapp!)
+              }
+            >
+              <IconCopy className="h-3.5 w-3.5" />
+            </button>
+          </>
+        ) : null}
+        <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
+          Migrado
+        </span>
+      </div>
+    );
+  }
+
   if (device.status === 'AVAILABLE') {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
@@ -195,6 +238,7 @@ function ClientCell({ device }: { device: GamingDevice }) {
     return <span className="text-fg-muted">—</span>;
   }
   const region = regionFromWhatsapp(device.customerWhatsapp);
+  const isMigrated = device.notes?.includes('Migrado');
   return (
     <div className="min-w-0">
       <p className="flex min-w-0 items-center gap-1.5 font-semibold text-fg">
@@ -207,6 +251,11 @@ function ClientCell({ device }: { device: GamingDevice }) {
       </p>
       <p className="mt-0.5 text-[11px] text-fg-muted">
         {region.iso} · {region.label}
+        {isMigrated ? (
+          <span className="ml-1.5 font-medium text-blue-600 dark:text-blue-400">
+            · Migrado
+          </span>
+        ) : null}
       </p>
     </div>
   );
@@ -254,7 +303,7 @@ function SlotMobileCard({
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <SlotStatusBadge status={device.status} />
+          <SlotStatusBadge device={device} />
           <PrepaidBadge device={device} />
         </div>
       </div>
@@ -371,7 +420,7 @@ export function AccountDevicesTable({
                 </td>
                 <td className="px-3 py-3.5">
                   <div className="flex flex-col items-start gap-1">
-                    <SlotStatusBadge status={device.status} />
+                    <SlotStatusBadge device={device} />
                     <PrepaidBadge device={device} />
                   </div>
                 </td>

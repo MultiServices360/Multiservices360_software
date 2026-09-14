@@ -52,6 +52,6 @@ yarn-error.log*
 #IAS
 .agent
 .cursor
-
+.agents
 # ATL local workspace state
 .atl/
