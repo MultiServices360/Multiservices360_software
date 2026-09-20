@@ -1,5 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import {
   addCalendarMonths,
   computeKeyCostBs,
@@ -77,7 +82,10 @@ export function MigrateKeyPage() {
     if (settings.usdBolivianoRate > 0) {
       setNewCost(
         String(
-          computeKeyCostBs(settings.defaultKeyCostUsd, settings.usdBolivianoRate),
+          computeKeyCostBs(
+            settings.defaultKeyCostUsd,
+            settings.usdBolivianoRate,
+          ),
         ),
       );
     }
@@ -87,7 +95,12 @@ export function MigrateKeyPage() {
     if (newCostManual) return;
     const usd = Number(newCostUsd);
     const rate = Number(newRate);
-    if (!Number.isFinite(usd) || !Number.isFinite(rate) || usd <= 0 || rate <= 0) {
+    if (
+      !Number.isFinite(usd) ||
+      !Number.isFinite(rate) ||
+      usd <= 0 ||
+      rate <= 0
+    ) {
       return;
     }
     setNewCost(String(computeKeyCostBs(usd, rate)));
@@ -103,9 +116,12 @@ export function MigrateKeyPage() {
     if (initialized.current || !account || mailboxesLoading) return;
     initialized.current = true;
     const match = mailboxes.find(
-      (mailbox) => mailbox.email.toLowerCase() === account.email.toLowerCase(),
+      (mailbox) =>
+        mailbox.isActive &&
+        mailbox.email.toLowerCase() === account.email.toLowerCase(),
     );
-    setMailboxChoice(match?.id ?? mailboxes[0]?.id ?? NEW_MAILBOX_OPTION);
+    const firstActive = mailboxes.find((mailbox) => mailbox.isActive);
+    setMailboxChoice(match?.id ?? firstActive?.id ?? NEW_MAILBOX_OPTION);
     setNewEmail(account.email);
     const start = new Date();
     const renewMonths = PGSHARP_RENEW_MONTHS[account.billingCycle] ?? 1;
@@ -122,7 +138,9 @@ export function MigrateKeyPage() {
   async function ensureProduct(): Promise<string> {
     if (products.length > 0) return products[0]!.id;
     if (user?.role !== 'ADMIN') {
-      throw new Error('No hay productos GAMING. Pedile a un admin que cree uno.');
+      throw new Error(
+        'No hay productos GAMING. Pedile a un admin que cree uno.',
+      );
     }
     const fallbackPrice = settings?.defaultSlotSalePriceBs ?? 22;
     const created = await createProductMutation.mutateAsync({
@@ -235,10 +253,12 @@ export function MigrateKeyPage() {
           ← Volver a la KEY
         </Link>
         <h1 className="mt-2 font-display text-[1.75rem] font-semibold tracking-tight text-fg sm:text-[2rem]">
-          Migración de Slots ({selected.length} seleccionado{selected.length === 1 ? '' : 's'})
+          Migración de Slots ({selected.length} seleccionado
+          {selected.length === 1 ? '' : 's'})
         </h1>
         <p className="mt-1.5 text-sm text-fg-muted">
-          Pasa a los clientes pagantes a una nueva licencia o redirígelos a una KEY activa existente.
+          Pasa a los clientes pagantes a una nueva licencia o redirígelos a una
+          KEY activa existente.
         </p>
       </div>
 
@@ -304,7 +324,9 @@ export function MigrateKeyPage() {
               disabled={!targetAccountId || saving}
               className="inline-flex items-center gap-1.5"
             >
-              {saving ? 'Migrando slots…' : `Migrar ${selected.length} slot(s) a KEY existente`}
+              {saving
+                ? 'Migrando slots…'
+                : `Migrar ${selected.length} slot(s) a KEY existente`}
             </Button>
           </div>
         </form>

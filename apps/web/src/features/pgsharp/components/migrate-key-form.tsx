@@ -85,13 +85,15 @@ export function MigrateKeyForm({
           onChange={(e) => onMailboxChoiceChange(e.target.value)}
           disabled={mailboxesLoading}
         >
-          {mailboxes.map((mailbox) => (
-            <option key={mailbox.id} value={mailbox.id}>
-              {mailbox.label
-                ? `${mailbox.label} (${mailbox.email})`
-                : mailbox.email}
-            </option>
-          ))}
+          {mailboxes
+            .filter((mailbox) => mailbox.isActive)
+            .map((mailbox) => (
+              <option key={mailbox.id} value={mailbox.id}>
+                {mailbox.label
+                  ? `${mailbox.label} (${mailbox.email})`
+                  : mailbox.email}
+              </option>
+            ))}
           <option value={NEW_MAILBOX_OPTION}>Nueva cuenta Gmail…</option>
         </select>
       </label>

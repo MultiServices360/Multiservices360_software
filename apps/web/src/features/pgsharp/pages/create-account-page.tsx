@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   addCalendarMonths,
@@ -16,15 +16,19 @@ import {
   useGamingMailboxes,
 } from '../hooks/use-pgsharp-queries';
 
+const SELECT_MAILBOX = '';
 const NEW_MAILBOX = '__new__';
 
 /** Parse `YYYY-MM-DD` as UTC noon (avoids local TZ shifting the calendar day). */
 function parseDateInput(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
+  const yearStr = match?.[1];
+  const monthStr = match?.[2];
+  const dayStr = match?.[3];
+  if (!yearStr || !monthStr || !dayStr) return null;
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
   const date = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
   if (
     date.getUTCFullYear() !== year ||
@@ -62,8 +66,7 @@ export function CreateAccountPage() {
     parsePlanParam(params.get('plan')),
   );
   const [pgsharpKey, setPgsharpKey] = useState('');
-  const [mailboxChoice, setMailboxChoice] = useState(NEW_MAILBOX);
-  const mailboxInitialized = useRef(false);
+  const [mailboxChoice, setMailboxChoice] = useState(SELECT_MAILBOX);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [groupLabel, setGroupLabel] = useState('');
@@ -82,6 +85,10 @@ export function CreateAccountPage() {
   const settingsReady = !settingsLoading;
   const renewMonths = PGSHARP_RENEW_MONTHS[billingCycle];
   const isNewMailbox = mailboxChoice === NEW_MAILBOX;
+  const assignableMailboxes = useMemo(
+    () => mailboxes.filter((mailbox) => mailbox.isActive),
+    [mailboxes],
+  );
 
   useEffect(() => {
     setBillingCycle(parsePlanParam(params.get('plan')));
@@ -104,7 +111,12 @@ export function CreateAccountPage() {
     if (costBsManual) return;
     const usd = Number(costUsd);
     const rate = Number(exchangeRateBs);
-    if (!Number.isFinite(usd) || !Number.isFinite(rate) || usd <= 0 || rate <= 0) {
+    if (
+      !Number.isFinite(usd) ||
+      !Number.isFinite(rate) ||
+      usd <= 0 ||
+      rate <= 0
+    ) {
       return;
     }
     setCostPrice(String(computeKeyCostBs(usd, rate)));
@@ -121,42 +133,62 @@ export function CreateAccountPage() {
     }
   }, [startDate, renewMonths]);
 
-  useEffect(() => {
-    if (mailboxInitialized.current || mailboxesLoading) return;
-    mailboxInitialized.current = true;
-    if (mailboxes.length > 0) {
-      setMailboxChoice(mailboxes[0]!.id);
-    }
-  }, [mailboxes, mailboxesLoading]);
-
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     try {
+      if (!pgsharpKey.trim()) {
+        setError('Ingresá la KEY PGSharp');
+        return;
+      }
+      if (mailboxChoice === SELECT_MAILBOX) {
+        setError('Seleccioná un correo o creá una cuenta Gmail nueva');
+        return;
+      }
+      if (isNewMailbox && (!email.trim() || !password.trim())) {
+        setError('Completá el Gmail y la contraseña de la cuenta nueva');
+        return;
+      }
       const accountStartDate = parseDateInput(startDate);
       const accountEndDate = parseDateInput(endDate);
       if (!accountStartDate || !accountEndDate) {
         setError('Revisá las fechas de inicio y fin');
         return;
       }
+      const usd = Number(costUsd);
+      const rate = Number(exchangeRateBs);
+      const costBs = Number(costPrice);
+      if (
+        !Number.isFinite(usd) ||
+        usd <= 0 ||
+        !Number.isFinite(rate) ||
+        rate <= 0 ||
+        !Number.isFinite(costBs) ||
+        costBs <= 0
+      ) {
+        setError('Completá costo USD, tasa y costo en Bs');
+        return;
+      }
 
       const gmailFields = isNewMailbox
-        ? { email, password }
+        ? { email: email.trim(), password }
         : { mailboxId: mailboxChoice };
+      const trimmedGroup = groupLabel.trim();
+      const trimmedNotes = notes.trim();
 
       const account = await createMutation.mutateAsync({
-        pgsharpKey,
+        pgsharpKey: pgsharpKey.trim(),
         ...gmailFields,
-        groupLabel: groupLabel || undefined,
         billingCycle,
         maxDevices: Number(maxDevices),
-        costUsd: Number(costUsd),
-        exchangeRateBs: Number(exchangeRateBs),
-        costPrice: Number(costPrice),
+        costUsd: usd,
+        exchangeRateBs: rate,
+        costPrice: costBs,
         accountStartDate,
         accountEndDate,
-        notes: notes || undefined,
         platform: 'pgsharp',
+        ...(trimmedGroup ? { groupLabel: trimmedGroup } : {}),
+        ...(trimmedNotes ? { notes: trimmedNotes } : {}),
       });
       navigate(`/app/pgsharp/${account.id}`);
     } catch (err) {
@@ -225,8 +257,12 @@ export function CreateAccountPage() {
             value={mailboxChoice}
             onChange={(e) => setMailboxChoice(e.target.value)}
             disabled={mailboxesLoading}
+            required
           >
-            {mailboxes.map((mailbox) => (
+            <option value={SELECT_MAILBOX} disabled>
+              Seleccionar correo
+            </option>
+            {assignableMailboxes.map((mailbox) => (
               <option key={mailbox.id} value={mailbox.id}>
                 {mailbox.label
                   ? `${mailbox.label} (${mailbox.email})`
@@ -266,8 +302,20 @@ export function CreateAccountPage() {
 
         {(
           [
-            ['groupLabel', 'Grupo (opcional)', groupLabel, setGroupLabel, 'text'],
-            ['maxDevices', 'Máx. dispositivos', maxDevices, setMaxDevices, 'number'],
+            [
+              'groupLabel',
+              'Grupo (opcional)',
+              groupLabel,
+              setGroupLabel,
+              'text',
+            ],
+            [
+              'maxDevices',
+              'Máx. dispositivos',
+              maxDevices,
+              setMaxDevices,
+              'number',
+            ],
             ['startDate', 'Inicio', startDate, setStartDate, 'date'],
             [
               'endDate',

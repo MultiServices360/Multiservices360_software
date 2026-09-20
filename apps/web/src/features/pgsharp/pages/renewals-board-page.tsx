@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  GAMING_BILLING_CYCLES,
-  type GamingBillingCycle,
-} from '@ms360/shared';
+import { GAMING_BILLING_CYCLES, type GamingBillingCycle } from '@ms360/shared';
 
 import {
   accountHealth,
+  compareRenewalsByFilter,
   type AccountHealth,
 } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
@@ -32,7 +30,8 @@ const STATUS_OPTIONS = [
 ];
 
 function parsePlan(raw: string | null): GamingBillingCycle | undefined {
-  if (raw === GAMING_BILLING_CYCLES.MONTHLY) return GAMING_BILLING_CYCLES.MONTHLY;
+  if (raw === GAMING_BILLING_CYCLES.MONTHLY)
+    return GAMING_BILLING_CYCLES.MONTHLY;
   if (raw === GAMING_BILLING_CYCLES.QUARTERLY) {
     return GAMING_BILLING_CYCLES.QUARTERLY;
   }
@@ -80,13 +79,17 @@ export function RenewalsBoardPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('pendiente');
   const [query, setQuery] = useState('');
   const [mailboxOpen, setMailboxOpen] = useState(false);
-  const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_RENEWALS_VIEW_KEY);
+  const [viewMode, setViewMode] = usePersistedViewMode(
+    PGSHARP_RENEWALS_VIEW_KEY,
+  );
 
   const {
     data,
     isLoading: loading,
     error: queryError,
-  } = useGamingAccounts({ billingCycle, pageSize: 50 });
+  } = useGamingAccounts(
+    billingCycle ? { billingCycle, pageSize: 50 } : { pageSize: 50 },
+  );
 
   const accounts = data?.items ?? [];
 
@@ -94,36 +97,39 @@ export function RenewalsBoardPage() {
     ? getErrorMessage(queryError, 'No se pudo cargar renovaciones')
     : null;
 
-  const sorted = useMemo(
-    () =>
-      [...accounts].sort(
-        (a, b) =>
-          new Date(a.accountEndDate).getTime() -
-          new Date(b.accountEndDate).getTime(),
-      ),
-    [accounts],
-  );
-
   const healthCounts = useMemo(() => {
     const counts = { activo: 0, pendiente: 0, expirado: 0 };
-    for (const account of sorted) {
+    for (const account of accounts) {
       counts[accountHealth(account)] += 1;
     }
     return counts;
-  }, [sorted]);
+  }, [accounts]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return sorted.filter((account) => {
-      if (statusFilter !== 'todos' && accountHealth(account) !== statusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const hay =
-        `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [sorted, query, statusFilter]);
+    return accounts
+      .filter((account) => {
+        if (
+          statusFilter !== 'todos' &&
+          accountHealth(account) !== statusFilter
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        const hay =
+          `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) =>
+        compareRenewalsByFilter(
+          a.accountEndDate,
+          b.accountEndDate,
+          accountHealth(a),
+          accountHealth(b),
+          statusFilter,
+        ),
+      );
+  }, [accounts, query, statusFilter]);
 
   const planLabel =
     billingCycle === 'MONTHLY'
@@ -167,7 +173,7 @@ export function RenewalsBoardPage() {
       </div>
 
       <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <StatCard label="Total KEY" value={loading ? '…' : sorted.length} />
+        <StatCard label="Total KEY" value={loading ? '…' : accounts.length} />
         <StatCard
           label="Activas"
           value={loading ? '…' : healthCounts.activo}

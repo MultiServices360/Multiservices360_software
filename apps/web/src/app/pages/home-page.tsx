@@ -1,7 +1,4 @@
-import {
-  useMemo,
-  type ReactNode,
-} from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Area,
@@ -15,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { useAuthStore } from '../../features/auth/store/auth-store';
 import {
   buildMonthlySeries,
   buildRecentRows,
@@ -22,11 +20,10 @@ import {
   formatBs,
   formatCompactBs,
   monthRangeLabel,
-  summarizeMonthRevenue,
   totalSlots,
   type AccountHealth,
 } from '../../features/dashboard/lib/dashboard-metrics';
-import { useAuthStore } from '../../features/auth/store/auth-store';
+import { useCashflowSummary } from '../../features/finance/hooks/use-finance';
 import { useDashboardHome } from '../../features/pgsharp/hooks/use-pgsharp-queries';
 import { getErrorMessage } from '../../shared/lib/zod-client';
 
@@ -40,7 +37,13 @@ function IconUsers({ className }: { className?: string }) {
         strokeWidth="1.75"
         strokeLinecap="round"
       />
-      <circle cx="16.5" cy="9" r="2.25" stroke="currentColor" strokeWidth="1.75" />
+      <circle
+        cx="16.5"
+        cy="9"
+        r="2.25"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
       <path
         d="M15.2 14.5c1.8.3 3.2 1.5 3.8 3.5"
         stroke="currentColor"
@@ -92,15 +95,21 @@ function IconRenew({ className }: { className?: string }) {
   );
 }
 
-function IconPulse({ className }: { className?: string }) {
+function IconNet({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
-        d="M3 12h3.5l2-5 3.5 10 2.5-5H21"
+        d="M4 16.5 9.5 11l3.5 3.5L20 7.5"
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+      <path
+        d="M7 19h10"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -108,8 +117,10 @@ function IconPulse({ className }: { className?: string }) {
 
 function StatusBadge({ estado }: { estado: AccountHealth }) {
   const styles: Record<AccountHealth, string> = {
-    activo: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-    pendiente: 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200',
+    activo:
+      'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+    pendiente:
+      'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200',
     expirado: 'bg-brand-soft text-brand',
   };
   const label: Record<AccountHealth, string> = {
@@ -136,7 +147,7 @@ function KpiCard({
   trend,
   trendUp,
   icon,
-  featured,
+  featured = false,
   to,
 }: {
   label: string;
@@ -204,7 +215,9 @@ function ChartCard({
     <section className="rounded-2xl border border-border/80 bg-surface p-5 shadow-[0_8px_24px_rgba(40,10,10,0.04)]">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-semibold text-fg">{title}</h2>
+          <h2 className="font-display text-lg font-semibold text-fg">
+            {title}
+          </h2>
           <p className="text-[13px] text-fg-muted">{subtitle}</p>
         </div>
         {badge ? (
@@ -220,7 +233,12 @@ function ChartCard({
 
 export function HomePage() {
   const user = useAuthStore((s) => s.user);
+  const now = new Date();
   const { data, error: queryError } = useDashboardHome();
+  const { data: cashflow, isLoading: cashflowLoading } = useCashflowSummary(
+    now.getFullYear(),
+    now.getMonth() + 1,
+  );
 
   const metrics = data?.metrics ?? null;
   const accounts = data?.accounts ?? [];
@@ -240,26 +258,10 @@ export function HomePage() {
     [accounts, expiring, expired],
   );
 
-  const monthRevenue = useMemo(
-    () => summarizeMonthRevenue(accounts),
-    [accounts],
-  );
-  const monthTrend = useMemo(() => {
-    if (monthRevenue.previous > 0) {
-      const delta =
-        ((monthRevenue.current - monthRevenue.previous) /
-          monthRevenue.previous) *
-        100;
-      return {
-        text: `${delta >= 0 ? '+' : ''}${delta.toFixed(0)}% vs mes anterior`,
-        up: delta >= 0,
-      };
-    }
-    if (monthRevenue.current > 0) {
-      return { text: 'sin ingresos el mes anterior', up: true };
-    }
-    return { text: 'sin ingresos registrados', up: true };
-  }, [monthRevenue]);
+  const monthShort = now
+    .toLocaleDateString('es-BO', { month: 'short' })
+    .replace('.', '')
+    .toUpperCase();
   const slotsTotal = metrics ? totalSlots(metrics) : 0;
   const occupied = metrics?.occupiedSlots ?? 0;
   const pendingMail = user ? !user.isEmailVerified : false;
@@ -271,17 +273,6 @@ export function HomePage() {
     month: 'long',
     year: 'numeric',
   });
-
-  const healthPct =
-    metrics == null
-      ? null
-      : Math.max(
-          0,
-          Math.min(
-            100,
-            100 - Math.min(8, metrics.accountsExpiringSoon) * 0.8,
-          ),
-        );
 
   return (
     <div className="relative space-y-6 animate-[dashIn_420ms_ease-out]">
@@ -296,9 +287,7 @@ export function HomePage() {
         <h1 className="font-display text-[2rem] leading-tight font-semibold tracking-tight text-fg sm:text-[2.15rem]">
           Panel de Control
         </h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          Resumen general — {today}
-        </p>
+        <p className="mt-1 text-sm text-fg-muted">Resumen general — {today}</p>
       </div>
 
       {pendingMail ? (
@@ -310,7 +299,6 @@ export function HomePage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          featured
           to="/app/pgsharp"
           label="Slots ocupados"
           value={metrics ? occupied.toLocaleString('es-BO') : '…'}
@@ -321,16 +309,38 @@ export function HomePage() {
         />
         <KpiCard
           to="/app/finanzas"
-          label={`Facturación — ${new Date().toLocaleDateString('es-BO', { month: 'short' }).toUpperCase()}`}
-          value={metrics ? formatCompactBs(monthRevenue.currentRevenue) : '…'}
-          detail={
-            metrics
-              ? `Ganancia neta: ${formatCompactBs(monthRevenue.currentProfit)} • Costo: ${formatCompactBs(monthRevenue.currentCost)}`
-              : '…'
+          label={`Facturación bruta (QR) — ${monthShort}`}
+          value={
+            cashflowLoading || !cashflow
+              ? '…'
+              : formatCompactBs(cashflow.revenue)
           }
-          trend={`${monthRevenue.currentProfit >= 0 ? '+' : ''}${formatBs(monthRevenue.currentProfit)} neta (${monthTrend.text})`}
-          trendUp={monthRevenue.currentProfit >= 0}
+          detail={
+            cashflow
+              ? `${cashflow.salesCount} venta${cashflow.salesCount === 1 ? '' : 's'} cobrada${cashflow.salesCount === 1 ? '' : 's'}`
+              : 'Cobranzas del mes'
+          }
+          trend="Ingresos QR del mes calendario"
+          trendUp
           icon={<IconTrend className="size-4.5" />}
+        />
+        <KpiCard
+          featured
+          to="/app/finanzas"
+          label="Ganancia neta real"
+          value={
+            cashflowLoading || !cashflow
+              ? '…'
+              : formatCompactBs(cashflow.netProfit)
+          }
+          detail={
+            cashflow
+              ? `− KEY ${formatCompactBs(cashflow.cogs)} − gastos ${formatCompactBs(cashflow.expenses)}`
+              : 'Después de KEY y gastos'
+          }
+          trend="Facturación − costo KEY − gastos"
+          trendUp={(cashflow?.netProfit ?? 0) >= 0}
+          icon={<IconNet className="size-4.5" />}
         />
         <KpiCard
           to="/app/pgsharp/renovaciones"
@@ -341,22 +351,6 @@ export function HomePage() {
           trendUp={(metrics?.accountsExpiringSoon ?? 0) === 0}
           icon={<IconRenew className="size-4.5" />}
         />
-        <KpiCard
-          label="Health del sistema"
-          value={healthPct != null ? `${healthPct.toFixed(1)}%` : '…'}
-          detail={
-            (metrics?.accountsExpiringSoon ?? 0) > 0
-              ? `${metrics?.accountsExpiringSoon} KEY por renovar`
-              : 'Servicios operativos'
-          }
-          trend={
-            (metrics?.accountsExpiringSoon ?? 0) > 0
-              ? 'atención en renovaciones'
-              : 'sin degradación'
-          }
-          trendUp={(metrics?.accountsExpiringSoon ?? 0) === 0}
-          icon={<IconPulse className="size-4.5" />}
-        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -366,7 +360,10 @@ export function HomePage() {
           badge={monthRangeLabel(6)}
         >
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <AreaChart
+              data={monthly}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+            >
               <defs>
                 <linearGradient id="ingresosFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#EB0309" stopOpacity={0.25} />
@@ -377,7 +374,11 @@ export function HomePage() {
                   <stop offset="100%" stopColor="#10B981" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="4 6" vertical={false} />
+              <CartesianGrid
+                stroke="var(--border)"
+                strokeDasharray="4 6"
+                vertical={false}
+              />
               <XAxis
                 dataKey="label"
                 tick={{ fill: 'var(--fg-muted)', fontSize: 12 }}
@@ -400,7 +401,8 @@ export function HomePage() {
                 formatter={(value, name) => {
                   const n = typeof value === 'number' ? value : Number(value);
                   if (name === 'ingresos') return [formatBs(n), 'Facturación'];
-                  if (name === 'ganancia') return [formatBs(n), 'Ganancia Neta'];
+                  if (name === 'ganancia')
+                    return [formatBs(n), 'Ganancia Neta'];
                   if (name === 'costo') return [formatBs(n), 'Costo KEYs'];
                   return [n, 'Usuarios'];
                 }}
@@ -429,8 +431,15 @@ export function HomePage() {
 
         <ChartCard title="Renovaciones / Semana" subtitle="Esta semana">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weekly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="4 6" vertical={false} />
+            <BarChart
+              data={weekly}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid
+                stroke="var(--border)"
+                strokeDasharray="4 6"
+                vertical={false}
+              />
               <XAxis
                 dataKey="label"
                 tick={{ fill: 'var(--fg-muted)', fontSize: 12 }}
@@ -493,7 +502,10 @@ export function HomePage() {
             <tbody>
               {recentRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-fg-muted">
+                  <td
+                    colSpan={7}
+                    className="px-5 py-8 text-center text-fg-muted"
+                  >
                     Todavía no hay cuentas para mostrar
                   </td>
                 </tr>
