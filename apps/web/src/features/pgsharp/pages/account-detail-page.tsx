@@ -13,6 +13,7 @@ import {
   DeliveryMessageDialog,
   PrepaidRenewalDialog,
   ReleaseSlotDialog,
+  ReportPriceDialog,
 } from '../components/slot-action-dialogs';
 import type { GamingDevice } from '../api/pgsharp-api';
 import {
@@ -26,6 +27,7 @@ type SlotDialog =
   | { kind: 'release'; device: GamingDevice }
   | { kind: 'delete'; device: GamingDevice }
   | { kind: 'delivery'; device: GamingDevice }
+  | { kind: 'report-price'; device: GamingDevice }
   | null;
 
 function formatMarginBs(value: number): string {
@@ -371,6 +373,9 @@ export function AccountDetailPage() {
         onDeliveryMessageClick={(device) =>
           setSlotDialog({ kind: 'delivery', device })
         }
+        onReportPriceClick={(device) =>
+          setSlotDialog({ kind: 'report-price', device })
+        }
       />
 
       {slotDialog?.kind === 'prepaid' ? (
@@ -395,6 +400,12 @@ export function AccountDetailPage() {
         <DeliveryMessageDialog
           device={slotDialog.device}
           account={account}
+          onClose={() => setSlotDialog(null)}
+        />
+      ) : null}
+      {slotDialog?.kind === 'report-price' ? (
+        <ReportPriceDialog
+          device={slotDialog.device}
           onClose={() => setSlotDialog(null)}
         />
       ) : null}

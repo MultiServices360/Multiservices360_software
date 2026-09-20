@@ -1,5 +1,7 @@
 import {
+  adminAdjustSlotPriceSchema,
   assignGamingSlotSchema,
+  createPriceCorrectionSchema,
   createGamingAccountSchema,
   createGamingMailboxSchema,
   createGamingProductSchema,
@@ -12,15 +14,21 @@ import {
   gamingProductResponseSchema,
   listGamingAccountsQuerySchema,
   listGamingMailboxesResponseSchema,
+  listPriceCorrectionsQuerySchema,
+  listPriceCorrectionsResponseSchema,
   migratePayersToExistingKeySchema,
   migratePayersToNewKeySchema,
   prepaidGamingRenewalSchema,
+  reviewPriceCorrectionSchema,
+  priceCorrectionResponseSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
   updateGamingAccountSchema,
   updateGamingMailboxSchema,
   updateGamingSlotSchema,
+  type AdminAdjustSlotPriceDto,
   type AssignGamingSlotDto,
+  type CreatePriceCorrectionDto,
   type CreateGamingAccountDto,
   type CreateGamingMailboxDto,
   type CreateGamingProductDto,
@@ -30,6 +38,9 @@ import {
   type MigratePayersToExistingKeyDto,
   type MigratePayersToNewKeyDto,
   type PrepaidGamingRenewalDto,
+  type ListPriceCorrectionsQueryDto,
+  type PriceCorrectionResponseDto,
+  type ReviewPriceCorrectionDto,
   type RenewGamingKeyDto,
   type UpdateGamingAccountDto,
   type UpdateGamingMailboxDto,
@@ -52,6 +63,7 @@ export type GamingDevice = {
   prepaidRenewalAt: string | null;
   notes: string | null;
   claimId: string | null;
+  pendingPriceCorrection: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -136,6 +148,7 @@ function normalizeDevice(device: GamingDeviceResponseDto): GamingDevice {
     prepaidRenewalAt: toIso(device.prepaidRenewalAt),
     notes: device.notes,
     claimId: device.claimId,
+    pendingPriceCorrection: device.pendingPriceCorrection === true,
     createdAt: toIso(device.createdAt) ?? '',
     updatedAt: toIso(device.updatedAt) ?? '',
   };
@@ -482,4 +495,95 @@ export async function createGamingProduct(
     body: JSON.stringify(parsed),
   });
   return normalizeProduct(raw);
+}
+
+export type PriceCorrection = {
+  id: string;
+  gamingDeviceId: string;
+  gamingAccountId: string;
+  saleId: string;
+  pgsharpKey: string;
+  deviceLabel: string;
+  customerName: string | null;
+  requestedByUsername: string;
+  reviewedByUsername: string | null;
+  currentPrice: number;
+  proposedPrice: number;
+  reason: string;
+  reviewNote: string | null;
+  status: PriceCorrectionResponseDto['status'];
+  createdAt: string;
+  reviewedAt: string | null;
+};
+
+function normalizePriceCorrection(
+  item: PriceCorrectionResponseDto,
+): PriceCorrection {
+  return {
+    id: item.id,
+    gamingDeviceId: item.gamingDeviceId,
+    gamingAccountId: item.gamingAccountId,
+    saleId: item.saleId,
+    pgsharpKey: item.pgsharpKey,
+    deviceLabel: item.deviceLabel,
+    customerName: item.customerName,
+    requestedByUsername: item.requestedByUsername,
+    reviewedByUsername: item.reviewedByUsername,
+    currentPrice: item.currentPrice,
+    proposedPrice: item.proposedPrice,
+    reason: item.reason,
+    reviewNote: item.reviewNote,
+    status: item.status,
+    createdAt: toIso(item.createdAt) ?? '',
+    reviewedAt: toIso(item.reviewedAt),
+  };
+}
+
+export async function createPriceCorrection(
+  deviceId: string,
+  dto: CreatePriceCorrectionDto,
+): Promise<PriceCorrection> {
+  const parsed = parseClient(createPriceCorrectionSchema, dto);
+  const raw = await apiFetch<unknown>(
+    `/gaming/devices/${deviceId}/price-corrections`,
+    { method: 'POST', body: JSON.stringify(parsed) },
+  );
+  return normalizePriceCorrection(parseClient(priceCorrectionResponseSchema, raw));
+}
+
+export async function listPriceCorrections(
+  query?: Partial<ListPriceCorrectionsQueryDto>,
+): Promise<PriceCorrection[]> {
+  const parsed = parseClient(listPriceCorrectionsQuerySchema, query ?? {});
+  const search = new URLSearchParams();
+  search.set('status', parsed.status);
+  const raw = await apiFetch<unknown>(
+    `/gaming/price-corrections?${search.toString()}`,
+  );
+  const page = parseClient(listPriceCorrectionsResponseSchema, raw);
+  return page.items.map((item) => normalizePriceCorrection(item));
+}
+
+export async function reviewPriceCorrection(
+  id: string,
+  dto: ReviewPriceCorrectionDto,
+): Promise<PriceCorrection> {
+  const parsed = parseClient(reviewPriceCorrectionSchema, dto);
+  const raw = await apiFetch<unknown>(
+    `/gaming/price-corrections/${id}/review`,
+    { method: 'POST', body: JSON.stringify(parsed) },
+  );
+  return normalizePriceCorrection(parseClient(priceCorrectionResponseSchema, raw));
+}
+
+export async function adminAdjustSlotPrice(
+  deviceId: string,
+  dto: AdminAdjustSlotPriceDto,
+): Promise<PriceCorrection> {
+  const parsed = parseClient(adminAdjustSlotPriceSchema, dto);
+  const raw = await apiFetch<unknown>(`/gaming/devices/${deviceId}/price`, {
+    method: 'PATCH',
+    body: JSON.stringify(parsed),
+  });
+  return normalizePriceCorrection(parseClient(priceCorrectionResponseSchema, raw));
 }

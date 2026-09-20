@@ -9,10 +9,12 @@ import type {
 } from '@ms360/shared';
 
 import {
+  adminAdjustSlotPrice,
   assignGamingSlot,
   createGamingAccount,
   createGamingMailbox,
   createGamingProduct,
+  createPriceCorrection,
   deleteGamingAccount,
   deleteGamingDevice,
   deleteGamingMailbox,
@@ -21,11 +23,13 @@ import {
   listGamingAccounts,
   listGamingMailboxes,
   listGamingProducts,
+  listPriceCorrections,
   listRenewalsBoard,
   migratePayersToExistingKey,
   migratePayersToNewKey,
   releaseGamingSlot,
   renewGamingKey,
+  reviewPriceCorrection,
   setPrepaidRenewal,
   unsetPrepaidRenewal,
   updateGamingAccount,
@@ -336,6 +340,69 @@ export function useCreateGamingProduct() {
     mutationFn: createGamingProduct,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: pgsharpKeys.products() });
+    },
+  });
+}
+
+export function usePriceCorrections(
+  status: 'PENDING' | 'APPLIED' | 'REJECTED',
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: pgsharpKeys.priceCorrections(status),
+    queryFn: () => listPriceCorrections({ status }),
+    enabled,
+  });
+}
+
+export function useCreatePriceCorrection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deviceId,
+      dto,
+    }: {
+      deviceId: string;
+      dto: Parameters<typeof createPriceCorrection>[1];
+    }) => createPriceCorrection(deviceId, dto),
+    onSuccess: async () => {
+      await invalidateGaming(queryClient);
+    },
+  });
+}
+
+export function useReviewPriceCorrection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string;
+      dto: Parameters<typeof reviewPriceCorrection>[1];
+    }) => reviewPriceCorrection(id, dto),
+    onSuccess: async () => {
+      await invalidateGaming(queryClient);
+      await queryClient.invalidateQueries({ queryKey: financeQueryKey });
+    },
+  });
+}
+
+const financeQueryKey = ['finance'] as const;
+
+export function useAdminAdjustSlotPrice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deviceId,
+      dto,
+    }: {
+      deviceId: string;
+      dto: Parameters<typeof adminAdjustSlotPrice>[1];
+    }) => adminAdjustSlotPrice(deviceId, dto),
+    onSuccess: async () => {
+      await invalidateGaming(queryClient);
+      await queryClient.invalidateQueries({ queryKey: financeQueryKey });
     },
   });
 }

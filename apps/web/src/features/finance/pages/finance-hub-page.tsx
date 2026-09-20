@@ -5,14 +5,18 @@ import {
 } from '@ms360/shared';
 import { Button } from '../../../shared/ui';
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
+import { useAuthStore } from '../../auth/store/auth-store';
 import { CashflowHeroCard } from '../components/cashflow-hero-card';
 import { BankReconciliationModal } from '../components/bank-reconciliation-modal';
 import { ExpenseCreateModal } from '../components/expense-create-modal';
 import { ExpensesTable } from '../components/expenses-table';
+import { PriceCorrectionsPanel } from '../components/price-corrections-panel';
 import { useCashflowSummary, useExpensesList } from '../hooks/use-finance';
 
 export function FinanceHubPage() {
   const now = new Date();
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = user?.role === 'ADMIN';
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
 
@@ -132,6 +136,8 @@ export function FinanceHubPage() {
           onEditStartingBalance={() => setIsStartingBalanceModalOpen(true)}
         />
       )}
+
+      {isAdmin ? <PriceCorrectionsPanel /> : null}
 
       {/* 4 Financial Stat Cards */}
       {summary ? (

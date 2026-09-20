@@ -26,6 +26,10 @@ import { UnsetPrepaidRenewalUseCase } from './application/use-cases/unset-prepai
 import { UpdateGamingAccountUseCase } from './application/use-cases/update-gaming-account.use-case';
 import { UpdateGamingMailboxUseCase } from './application/use-cases/update-gaming-mailbox.use-case';
 import { UpdateGamingSlotUseCase } from './application/use-cases/update-gaming-slot.use-case';
+import { CreatePriceCorrectionUseCase } from './application/use-cases/create-price-correction.use-case';
+import { ListPriceCorrectionsUseCase } from './application/use-cases/list-price-corrections.use-case';
+import { ReviewPriceCorrectionUseCase } from './application/use-cases/review-price-correction.use-case';
+import { AdminAdjustSlotPriceUseCase } from './application/use-cases/admin-adjust-slot-price.use-case';
 import { GamingAccountRepository } from './domain/repositories/gaming-account.repository';
 import { GamingMailboxRepository } from './domain/repositories/gaming-mailbox.repository';
 import { GamingProductRepository } from './domain/repositories/gaming-product.repository';
@@ -64,6 +68,10 @@ import { PgsharpController } from './interface/controllers/pgsharp.controller';
     UnsetPrepaidRenewalUseCase,
     ReleaseGamingSlotUseCase,
     DeleteGamingDeviceUseCase,
+    CreatePriceCorrectionUseCase,
+    ListPriceCorrectionsUseCase,
+    ReviewPriceCorrectionUseCase,
+    AdminAdjustSlotPriceUseCase,
     {
       provide: GamingAccountRepository,
       useClass: PrismaGamingAccountRepository,

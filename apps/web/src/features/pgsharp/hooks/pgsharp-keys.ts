@@ -16,4 +16,6 @@ export const pgsharpKeys = {
   products: () => [...pgsharpKeys.all, 'products'] as const,
   mailboxes: () => [...pgsharpKeys.all, 'mailboxes'] as const,
   dashboard: () => [...pgsharpKeys.all, 'dashboard'] as const,
+  priceCorrections: (status?: string) =>
+    [...pgsharpKeys.all, 'price-corrections', status ?? 'PENDING'] as const,
 };

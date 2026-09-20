@@ -12,6 +12,11 @@ export const accountWithDevicesInclude = {
         take: 1,
         select: { claimId: true },
       },
+      priceCorrections: {
+        where: { status: 'PENDING' },
+        select: { id: true },
+        take: 1,
+      },
     },
   },
 } satisfies Prisma.GamingAccountInclude;
@@ -57,6 +62,7 @@ export function toGamingAccountDomain(row: AccountWithDevices): GamingAccount {
       prepaidRenewalAt: device.prepaidRenewalAt ?? null,
       notes: device.notes,
       claimId: device.sales[0]?.claimId ?? null,
+      pendingPriceCorrection: device.priceCorrections.length > 0,
       createdAt: device.createdAt,
       updatedAt: device.updatedAt,
     })),

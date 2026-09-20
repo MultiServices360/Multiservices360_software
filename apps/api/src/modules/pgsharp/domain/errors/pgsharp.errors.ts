@@ -158,3 +158,48 @@ export class GamingMailboxCredentialsRequiredError extends Error {
     this.name = 'GamingMailboxCredentialsRequiredError';
   }
 }
+
+export class PriceCorrectionSaleNotFoundError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super('El slot no tiene una venta registrada para corregir el precio');
+    this.name = 'PriceCorrectionSaleNotFoundError';
+  }
+}
+
+export class PriceCorrectionAlreadyPendingError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super('Ya hay un informe de precio pendiente para este slot');
+    this.name = 'PriceCorrectionAlreadyPendingError';
+  }
+}
+
+export class PriceCorrectionUnchangedError extends Error {
+  readonly httpStatus = 400 as const;
+
+  constructor() {
+    super('El precio propuesto es igual al precio actual');
+    this.name = 'PriceCorrectionUnchangedError';
+  }
+}
+
+export class PriceCorrectionNotFoundError extends Error {
+  readonly httpStatus = 404 as const;
+
+  constructor(id: string) {
+    super(`No se encontró el informe de precio con id ${id}`);
+    this.name = 'PriceCorrectionNotFoundError';
+  }
+}
+
+export class PriceCorrectionNotPendingError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor() {
+    super('Este informe ya fue revisado');
+    this.name = 'PriceCorrectionNotPendingError';
+  }
+}
