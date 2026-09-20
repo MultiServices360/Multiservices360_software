@@ -7,6 +7,7 @@ import type {
 } from '@ms360/shared';
 
 import type { GamingAccount } from '../entities/gaming-account.entity';
+import type { PriceCorrectionRequest } from '../entities/price-correction.entity';
 import type { ResolvedGmailCredentials } from '../policies/resolve-gmail-credentials';
 
 export type AssignSlotInput = {
@@ -145,4 +146,29 @@ export abstract class GamingAccountRepository {
     payerDeviceIds: string[],
     productId?: string,
   ): Promise<MigrateExistingKeyResult>;
+
+  abstract createPriceCorrection(input: {
+    deviceId: string;
+    proposedPrice: number;
+    reason: string;
+    requestedByUserId: string;
+  }): Promise<PriceCorrectionRequest>;
+
+  abstract listPriceCorrections(
+    status: PriceCorrectionRequest['status'],
+  ): Promise<PriceCorrectionRequest[]>;
+
+  abstract reviewPriceCorrection(input: {
+    requestId: string;
+    action: 'apply' | 'reject';
+    reviewedByUserId: string;
+    note?: string;
+  }): Promise<PriceCorrectionRequest>;
+
+  abstract adminAdjustSlotPrice(input: {
+    deviceId: string;
+    pricePaid: number;
+    reason: string;
+    reviewedByUserId: string;
+  }): Promise<PriceCorrectionRequest>;
 }

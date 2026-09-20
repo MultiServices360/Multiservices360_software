@@ -8,7 +8,11 @@ import {
   TextField,
   WhatsappPhoneInput,
 } from '../../../shared/ui';
+import { useAuthStore } from '../../auth/store/auth-store';
+import { formatBs } from '../../dashboard/lib/dashboard-metrics';
+import { ReportPriceDialog } from '../components/slot-action-dialogs';
 import {
+  useAdminAdjustSlotPrice,
   useGamingAccount,
   useUpdateGamingSlot,
 } from '../hooks/use-pgsharp-queries';
@@ -16,6 +20,8 @@ import {
 export function EditSlotPage() {
   const { id, deviceId } = useParams<{ id: string; deviceId: string }>();
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = user?.role === 'ADMIN';
 
   const {
     data: account,
@@ -23,11 +29,16 @@ export function EditSlotPage() {
     error: loadError,
   } = useGamingAccount(id);
   const updateMutation = useUpdateGamingSlot();
+  const adjustPriceMutation = useAdminAdjustSlotPrice();
 
   const [customerName, setCustomerName] = useState('');
   const [customerWhatsapp, setCustomerWhatsapp] = useState('');
   const [notes, setNotes] = useState('');
+  const [pricePaid, setPricePaid] = useState('');
+  const [priceReason, setPriceReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const device = account?.devices.find((d) => d.id === deviceId);
 
@@ -36,6 +47,7 @@ export function EditSlotPage() {
       setCustomerName(device.customerName ?? '');
       setCustomerWhatsapp(device.customerWhatsapp ?? '');
       setNotes(device.notes ?? '');
+      setPricePaid(device.pricePaid != null ? String(device.pricePaid) : '');
     }
   }, [device]);
 
@@ -49,17 +61,45 @@ export function EditSlotPage() {
     setError(null);
 
     try {
+      const dto: {
+        customerWhatsapp: string;
+        customerName?: string;
+        notes: string;
+      } = {
+        customerWhatsapp,
+        notes: notes.trim(),
+      };
+      const trimmedName = customerName.trim();
+      if (trimmedName) {
+        dto.customerName = trimmedName;
+      }
       await updateMutation.mutateAsync({
         deviceId,
-        dto: {
-          customerWhatsapp,
-          customerName: customerName.trim() || undefined,
-          notes: notes.trim(),
-        },
+        dto,
       });
       navigate(`/app/pgsharp/${id}`);
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo guardar el slot'));
+    }
+  }
+
+  async function onSavePrice(event: FormEvent) {
+    event.preventDefault();
+    if (!deviceId) return;
+    setPriceError(null);
+    const value = Number(pricePaid);
+    if (!Number.isFinite(value) || value <= 0) {
+      setPriceError('Ingresá un precio válido');
+      return;
+    }
+    try {
+      await adjustPriceMutation.mutateAsync({
+        deviceId,
+        dto: { pricePaid: value, reason: priceReason.trim() },
+      });
+      setPriceReason('');
+    } catch (err) {
+      setPriceError(getErrorMessage(err, 'No se pudo corregir el precio'));
     }
   }
 
@@ -104,10 +144,75 @@ export function EditSlotPage() {
           Editar {device.deviceLabel}
         </h1>
         <p className="mt-1.5 text-sm text-fg-muted">
-          Corregí los datos del cliente. El precio y la venta original no se
-          modifican.
+          Corregí los datos del cliente. El precio de la venta solo lo cambia un
+          administrador.
         </p>
       </div>
+
+      <section className="rounded-2xl border border-border/80 bg-surface p-4 shadow-[0_8px_28px_rgba(40,10,10,0.06)] sm:p-6">
+        <h2 className="font-display text-base font-semibold text-fg">Precio</h2>
+        <p className="mt-1 text-sm text-fg-muted">
+          Precio actual:{' '}
+          <span className="font-semibold tabular-nums text-fg">
+            {device.pricePaid != null ? formatBs(device.pricePaid) : '—'}
+          </span>
+          {device.pendingPriceCorrection ? (
+            <span className="ml-2 text-amber-700 dark:text-amber-300">
+              Hay un informe pendiente.
+            </span>
+          ) : null}
+        </p>
+
+        {isAdmin ? (
+          <form onSubmit={(e) => void onSavePrice(e)} className="mt-4 space-y-3">
+            <TextField
+              label="Nuevo precio (Bs)"
+              value={pricePaid}
+              onChange={(e) => setPricePaid(e.target.value)}
+              inputMode="decimal"
+              required
+            />
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-fg">Motivo de auditoría</span>
+              <textarea
+                className={[inputBaseClass, 'min-h-20 px-3 py-2'].join(' ')}
+                value={priceReason}
+                onChange={(e) => setPriceReason(e.target.value)}
+                maxLength={500}
+                required
+                minLength={8}
+                placeholder="Por qué se corrige este precio"
+              />
+            </label>
+            {priceError ? (
+              <p className="text-sm text-brand">{priceError}</p>
+            ) : null}
+            <Button
+              type="submit"
+              disabled={adjustPriceMutation.isPending}
+              className="rounded-xl"
+            >
+              {adjustPriceMutation.isPending
+                ? 'Corrigiendo…'
+                : 'Guardar precio'}
+            </Button>
+          </form>
+        ) : (
+          <div className="mt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={device.pendingPriceCorrection}
+              onClick={() => setReportOpen(true)}
+              className="rounded-xl"
+            >
+              {device.pendingPriceCorrection
+                ? 'Informe ya enviado'
+                : 'Reportar precio'}
+            </Button>
+          </div>
+        )}
+      </section>
 
       <form
         onSubmit={(e) => void onSubmit(e)}
@@ -164,6 +269,13 @@ export function EditSlotPage() {
           </Button>
         </div>
       </form>
+
+      {reportOpen ? (
+        <ReportPriceDialog
+          device={device}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -17,11 +17,15 @@ import { ZodValidationPipe } from '../../../../core/pipes';
 import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../auth/interface/guards/roles.guard';
 import { Roles } from '../../../auth/interface/decorators/roles.decorator';
+import { CurrentUser } from '../../../auth/interface/decorators/current-user.decorator';
+import type { AccessTokenPayload } from '../../../auth/domain/services/jwt-token.service';
 
 import { AssignGamingSlotUseCase } from '../../application/use-cases/assign-gaming-slot.use-case';
+import { AdminAdjustSlotPriceUseCase } from '../../application/use-cases/admin-adjust-slot-price.use-case';
 import { CreateGamingAccountUseCase } from '../../application/use-cases/create-gaming-account.use-case';
 import { CreateGamingMailboxUseCase } from '../../application/use-cases/create-gaming-mailbox.use-case';
 import { CreateGamingProductUseCase } from '../../application/use-cases/create-gaming-product.use-case';
+import { CreatePriceCorrectionUseCase } from '../../application/use-cases/create-price-correction.use-case';
 import { DeleteGamingAccountUseCase } from '../../application/use-cases/delete-gaming-account.use-case';
 import { DeleteGamingDeviceUseCase } from '../../application/use-cases/delete-gaming-device.use-case';
 import { DeleteGamingMailboxUseCase } from '../../application/use-cases/delete-gaming-mailbox.use-case';
@@ -30,49 +34,61 @@ import { GetGamingMetricsUseCase } from '../../application/use-cases/get-gaming-
 import { ListGamingAccountsUseCase } from '../../application/use-cases/list-gaming-accounts.use-case';
 import { ListGamingMailboxesUseCase } from '../../application/use-cases/list-gaming-mailboxes.use-case';
 import { ListGamingProductsUseCase } from '../../application/use-cases/list-gaming-products.use-case';
+import { ListPriceCorrectionsUseCase } from '../../application/use-cases/list-price-corrections.use-case';
 import { ListRenewalsBoardUseCase } from '../../application/use-cases/list-renewals-board.use-case';
 import { LookupGamingUseCase } from '../../application/use-cases/lookup-gaming.use-case';
 import { MigratePayersToExistingKeyUseCase } from '../../application/use-cases/migrate-payers-to-existing-key.use-case';
 import { MigratePayersToNewKeyUseCase } from '../../application/use-cases/migrate-payers-to-new-key.use-case';
 import { ReleaseGamingSlotUseCase } from '../../application/use-cases/release-gaming-slot.use-case';
 import { RenewGamingKeyUseCase } from '../../application/use-cases/renew-gaming-key.use-case';
+import { ReviewPriceCorrectionUseCase } from '../../application/use-cases/review-price-correction.use-case';
 import { SetPrepaidRenewalUseCase } from '../../application/use-cases/set-prepaid-renewal.use-case';
 import { UnsetPrepaidRenewalUseCase } from '../../application/use-cases/unset-prepaid-renewal.use-case';
 import { UpdateGamingAccountUseCase } from '../../application/use-cases/update-gaming-account.use-case';
 import { UpdateGamingMailboxUseCase } from '../../application/use-cases/update-gaming-mailbox.use-case';
 import { UpdateGamingSlotUseCase } from '../../application/use-cases/update-gaming-slot.use-case';
 import {
+  adminAdjustSlotPriceSchema,
   assignGamingSlotSchema,
   createGamingAccountSchema,
   createGamingMailboxSchema,
   createGamingProductSchema,
+  createPriceCorrectionSchema,
   gamingAccountIdSchema,
   gamingDeviceIdSchema,
   gamingLookupQuerySchema,
   gamingMailboxIdSchema,
   listGamingAccountsQuerySchema,
+  listPriceCorrectionsQuerySchema,
   migratePayersToExistingKeySchema,
   migratePayersToNewKeySchema,
   prepaidGamingRenewalSchema,
+  priceCorrectionIdSchema,
   renewalsBoardQuerySchema,
   renewGamingKeySchema,
+  reviewPriceCorrectionSchema,
   updateGamingAccountSchema,
   updateGamingMailboxSchema,
   updateGamingSlotSchema,
+  type AdminAdjustSlotPriceDto,
   type AssignGamingSlotDto,
   type CreateGamingAccountDto,
   type CreateGamingMailboxDto,
   type CreateGamingProductDto,
+  type CreatePriceCorrectionDto,
   type GamingAccountIdDto,
   type GamingDeviceIdDto,
   type GamingLookupQueryDto,
   type GamingMailboxIdDto,
   type ListGamingAccountsQueryDto,
+  type ListPriceCorrectionsQueryDto,
   type MigratePayersToExistingKeyDto,
   type MigratePayersToNewKeyDto,
   type PrepaidGamingRenewalDto,
+  type PriceCorrectionIdDto,
   type RenewalsBoardQueryDto,
   type RenewGamingKeyDto,
+  type ReviewPriceCorrectionDto,
   type UpdateGamingAccountDto,
   type UpdateGamingMailboxDto,
   type UpdateGamingSlotDto,
@@ -106,6 +122,10 @@ export class PgsharpController {
     private readonly unsetPrepaidRenewal: UnsetPrepaidRenewalUseCase,
     private readonly releaseGamingSlot: ReleaseGamingSlotUseCase,
     private readonly deleteGamingDevice: DeleteGamingDeviceUseCase,
+    private readonly createPriceCorrection: CreatePriceCorrectionUseCase,
+    private readonly listPriceCorrections: ListPriceCorrectionsUseCase,
+    private readonly reviewPriceCorrection: ReviewPriceCorrectionUseCase,
+    private readonly adminAdjustSlotPrice: AdminAdjustSlotPriceUseCase,
   ) {}
 
   @Get('metrics')
@@ -357,5 +377,71 @@ export class PgsharpController {
   ) {
     const result = await this.deleteGamingDevice.execute(params.id);
     return GamingResponseMapper.toSlotActionResponse(result);
+  }
+
+  @Post('devices/:id/price-corrections')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async createPriceCorrectionRequest(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+    @Body(new ZodValidationPipe(createPriceCorrectionSchema))
+    dto: CreatePriceCorrectionDto,
+    @CurrentUser() user: AccessTokenPayload,
+  ) {
+    const row = await this.createPriceCorrection.execute(
+      params.id,
+      dto,
+      user.sub,
+    );
+    return GamingResponseMapper.toPriceCorrectionResponse(row);
+  }
+
+  @Get('price-corrections')
+  @Roles(USER_ROLES.ADMIN)
+  async priceCorrections(
+    @Query(new ZodValidationPipe(listPriceCorrectionsQuerySchema))
+    query: ListPriceCorrectionsQueryDto,
+  ) {
+    const items = await this.listPriceCorrections.execute(query.status);
+    return {
+      items: items.map((row) =>
+        GamingResponseMapper.toPriceCorrectionResponse(row),
+      ),
+    };
+  }
+
+  @Post('price-corrections/:id/review')
+  @Roles(USER_ROLES.ADMIN)
+  async reviewPriceCorrectionRequest(
+    @Param(new ZodValidationPipe(priceCorrectionIdSchema))
+    params: PriceCorrectionIdDto,
+    @Body(new ZodValidationPipe(reviewPriceCorrectionSchema))
+    dto: ReviewPriceCorrectionDto,
+    @CurrentUser() user: AccessTokenPayload,
+  ) {
+    const row = await this.reviewPriceCorrection.execute(
+      params.id,
+      dto,
+      user.sub,
+    );
+    return GamingResponseMapper.toPriceCorrectionResponse(row);
+  }
+
+  @Patch('devices/:id/price')
+  @Roles(USER_ROLES.ADMIN)
+  async adjustSlotPrice(
+    @Param(new ZodValidationPipe(gamingDeviceIdSchema))
+    params: GamingDeviceIdDto,
+    @Body(new ZodValidationPipe(adminAdjustSlotPriceSchema))
+    dto: AdminAdjustSlotPriceDto,
+    @CurrentUser() user: AccessTokenPayload,
+  ) {
+    const row = await this.adminAdjustSlotPrice.execute(
+      params.id,
+      dto,
+      user.sub,
+    );
+    return GamingResponseMapper.toPriceCorrectionResponse(row);
   }
 }

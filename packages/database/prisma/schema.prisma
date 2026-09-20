@@ -55,6 +55,12 @@ enum MailOutboxStatus {
   FAILED
 }
 
+enum PriceCorrectionStatus {
+  PENDING
+  APPLIED
+  REJECTED
+}
+
 // ────────────────────────────────────────────
 //* Authentication & Authorization
 // ────────────────────────────────────────────
@@ -77,9 +83,11 @@ model User {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  refreshTokens          RefreshToken[]
+  refreshTokens           RefreshToken[]
   emailVerificationTokens EmailVerificationToken[]
-  passwordResetTokens    PasswordResetToken[]
+  passwordResetTokens     PasswordResetToken[]
+  priceCorrectionsRequested PriceCorrectionRequest[] @relation("PriceCorrectionRequestedBy")
+  priceCorrectionsReviewed  PriceCorrectionRequest[] @relation("PriceCorrectionReviewedBy")
 
   @@map("users")
 }
@@ -190,9 +198,10 @@ model Sale {
   soldAt         DateTime @default(now()) @map("sold_at")
   createdAt      DateTime @default(now()) @map("created_at")
 
-  customer     Customer?     @relation(fields: [customerId], references: [id])
-  product      Product       @relation(fields: [productId], references: [id])
-  gamingDevice GamingDevice? @relation(fields: [gamingDeviceId], references: [id])
+  customer          Customer?                @relation(fields: [customerId], references: [id])
+  product           Product                  @relation(fields: [productId], references: [id])
+  gamingDevice      GamingDevice?            @relation(fields: [gamingDeviceId], references: [id])
+  priceCorrections  PriceCorrectionRequest[]
 
   @@index([gamingDeviceId])
   @@index([claimId])
@@ -331,10 +340,36 @@ model GamingDevice {
 
   gamingAccount GamingAccount         @relation(fields: [gamingAccountId], references: [id])
   customer      Customer?             @relation(fields: [customerId], references: [id])
-  history       GamingDeviceHistory[]
-  sales         Sale[]
+  history          GamingDeviceHistory[]
+  sales            Sale[]
+  priceCorrections PriceCorrectionRequest[]
 
   @@map("gaming_devices")
+}
+
+//* Informe de corrección de precio: el operador reporta, solo ADMIN aplica
+model PriceCorrectionRequest {
+  id                String                 @id @default(cuid())
+  gamingDeviceId    String                 @map("gaming_device_id")
+  saleId            String                 @map("sale_id")
+  requestedByUserId String                 @map("requested_by_user_id")
+  reviewedByUserId  String?                @map("reviewed_by_user_id")
+  currentPrice      Decimal                @map("current_price")
+  proposedPrice     Decimal                @map("proposed_price")
+  reason            String
+  reviewNote        String?                @map("review_note")
+  status            PriceCorrectionStatus  @default(PENDING)
+  createdAt         DateTime               @default(now()) @map("created_at")
+  reviewedAt        DateTime?              @map("reviewed_at")
+
+  gamingDevice GamingDevice @relation(fields: [gamingDeviceId], references: [id])
+  sale         Sale         @relation(fields: [saleId], references: [id])
+  requestedBy  User         @relation("PriceCorrectionRequestedBy", fields: [requestedByUserId], references: [id])
+  reviewedBy   User?        @relation("PriceCorrectionReviewedBy", fields: [reviewedByUserId], references: [id])
+
+  @@index([status])
+  @@index([gamingDeviceId, status])
+  @@map("price_correction_requests")
 }
 
 //* Singleton app configuration (id = 1) — daily FX + defaults + branding hooks

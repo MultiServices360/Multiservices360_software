@@ -1,4 +1,5 @@
 import type { GamingAccount } from '../../domain/entities/gaming-account.entity';
+import type { PriceCorrectionRequest } from '../../domain/entities/price-correction.entity';
 import type {
   AssignSlotResult,
   RenewKeyResult,
@@ -61,6 +62,7 @@ export class GamingResponseMapper {
         prepaidRenewalAt: device.prepaidRenewalAt,
         notes: device.notes,
         claimId: device.claimId,
+        pendingPriceCorrection: device.pendingPriceCorrection,
         createdAt: device.createdAt,
         updatedAt: device.updatedAt,
       })),
@@ -111,6 +113,27 @@ export class GamingResponseMapper {
       claimId: result.claimId,
       deviceId: result.deviceId,
       account: this.toAccountResponse(result.account),
+    };
+  }
+
+  static toPriceCorrectionResponse(row: PriceCorrectionRequest) {
+    return {
+      id: row.id,
+      gamingDeviceId: row.gamingDeviceId,
+      gamingAccountId: row.gamingAccountId,
+      saleId: row.saleId,
+      pgsharpKey: row.pgsharpKey,
+      deviceLabel: row.deviceLabel,
+      customerName: row.customerName,
+      requestedByUsername: row.requestedByUsername,
+      reviewedByUsername: row.reviewedByUsername,
+      currentPrice: row.currentPrice,
+      proposedPrice: row.proposedPrice,
+      reason: row.reason,
+      reviewNote: row.reviewNote,
+      status: row.status,
+      createdAt: row.createdAt,
+      reviewedAt: row.reviewedAt,
     };
   }
 }

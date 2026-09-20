@@ -2,7 +2,7 @@ import type { GamingAccount, GamingDevice } from '../api/pgsharp-api';
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
 import { ActionMenu } from '../../../shared/ui';
 import { regionFromWhatsapp } from '../lib/whatsapp-region';
-import { PrepaidBadge } from './slot-action-dialogs';
+import { PrepaidBadge, PendingPriceBadge } from './slot-action-dialogs';
 
 type AccountDevicesTableProps = {
   account: GamingAccount;
@@ -15,6 +15,7 @@ type AccountDevicesTableProps = {
   onReleaseClick: (device: GamingDevice) => void;
   onDeleteClick: (device: GamingDevice) => void;
   onDeliveryMessageClick: (device: GamingDevice) => void;
+  onReportPriceClick: (device: GamingDevice) => void;
 };
 
 type SlotActionHandlers = {
@@ -24,6 +25,7 @@ type SlotActionHandlers = {
   onReleaseClick: (device: GamingDevice) => void;
   onDeleteClick: (device: GamingDevice) => void;
   onDeliveryMessageClick: (device: GamingDevice) => void;
+  onReportPriceClick: (device: GamingDevice) => void;
 };
 
 function SlotStatusBadge({ device }: { device: GamingDevice }) {
@@ -102,6 +104,7 @@ function SlotActions({
   onReleaseClick,
   onDeleteClick,
   onDeliveryMessageClick,
+  onReportPriceClick,
 }: {
   device: GamingDevice;
   onAssignClick: (deviceId: string) => void;
@@ -205,6 +208,14 @@ function SlotActions({
             onSelect: () => onEditClick(device.id),
           },
           {
+            id: 'report-price',
+            label: device.pendingPriceCorrection
+              ? 'Informe de precio enviado'
+              : 'Reportar precio',
+            onSelect: () => onReportPriceClick(device),
+            disabled: device.pendingPriceCorrection,
+          },
+          {
             id: 'delivery-message',
             label: 'Ver mensaje',
             onSelect: () => onDeliveryMessageClick(device),
@@ -272,6 +283,7 @@ function SlotMobileCard({
   onReleaseClick,
   onDeleteClick,
   onDeliveryMessageClick,
+  onReportPriceClick,
 }: {
   device: GamingDevice;
   selected: boolean;
@@ -305,6 +317,7 @@ function SlotMobileCard({
         <div className="flex shrink-0 flex-col items-end gap-1">
           <SlotStatusBadge device={device} />
           <PrepaidBadge device={device} />
+          <PendingPriceBadge device={device} />
         </div>
       </div>
 
@@ -327,6 +340,7 @@ function SlotMobileCard({
           onReleaseClick={onReleaseClick}
           onDeleteClick={onDeleteClick}
           onDeliveryMessageClick={onDeliveryMessageClick}
+          onReportPriceClick={onReportPriceClick}
         />
       </div>
     </article>
@@ -344,6 +358,7 @@ export function AccountDevicesTable({
   onReleaseClick,
   onDeleteClick,
   onDeliveryMessageClick,
+  onReportPriceClick,
 }: AccountDevicesTableProps) {
   const devices = [...account.devices].sort((a, b) =>
     a.deviceLabel.localeCompare(b.deviceLabel, 'es'),
@@ -373,6 +388,7 @@ export function AccountDevicesTable({
               onReleaseClick={onReleaseClick}
               onDeleteClick={onDeleteClick}
               onDeliveryMessageClick={onDeliveryMessageClick}
+              onReportPriceClick={onReportPriceClick}
             />
           </li>
         ))}
@@ -422,6 +438,7 @@ export function AccountDevicesTable({
                   <div className="flex flex-col items-start gap-1">
                     <SlotStatusBadge device={device} />
                     <PrepaidBadge device={device} />
+                    <PendingPriceBadge device={device} />
                   </div>
                 </td>
                 <td className="px-3 py-3.5 xl:px-5">
@@ -434,6 +451,7 @@ export function AccountDevicesTable({
                     onReleaseClick={onReleaseClick}
                     onDeleteClick={onDeleteClick}
                     onDeliveryMessageClick={onDeliveryMessageClick}
+                    onReportPriceClick={onReportPriceClick}
                   />
                 </td>
               </tr>

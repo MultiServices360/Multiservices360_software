@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   GAMING_BILLING_CYCLES,
   GamingBillingCycleList,
+  PriceCorrectionStatusList,
 } from "../../constants/gaming";
 import {
   GAMING_ACCOUNTS_MAX_PAGE_SIZE,
@@ -288,6 +289,60 @@ export const prepaidGamingRenewalSchema = z.object({
   amount: z.number().positive("El monto debe ser mayor a 0"),
 });
 
+export const createPriceCorrectionSchema = z.object({
+  proposedPrice: z.number().positive("El precio propuesto debe ser mayor a 0"),
+  reason: z
+    .string({ error: "El motivo es requerido" })
+    .trim()
+    .min(8, "Explicá el motivo (mínimo 8 caracteres)")
+    .max(500),
+});
+
+export const reviewPriceCorrectionSchema = z.object({
+  action: z.enum(["apply", "reject"]),
+  note: z.string().trim().max(500).optional(),
+});
+
+export const adminAdjustSlotPriceSchema = z.object({
+  pricePaid: z.number().positive("El precio debe ser mayor a 0"),
+  reason: z
+    .string({ error: "El motivo de auditoría es requerido" })
+    .trim()
+    .min(8, "Explicá el motivo (mínimo 8 caracteres)")
+    .max(500),
+});
+
+export const listPriceCorrectionsQuerySchema = z.object({
+  status: z.enum(PriceCorrectionStatusList).default("PENDING"),
+});
+
+export const priceCorrectionIdSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const priceCorrectionResponseSchema = z.object({
+  id: z.string().min(1),
+  gamingDeviceId: z.string().min(1),
+  gamingAccountId: z.string().min(1),
+  saleId: z.string().min(1),
+  pgsharpKey: z.string(),
+  deviceLabel: z.string(),
+  customerName: z.string().nullable(),
+  requestedByUsername: z.string(),
+  reviewedByUsername: z.string().nullable(),
+  currentPrice: z.number(),
+  proposedPrice: z.number(),
+  reason: z.string(),
+  reviewNote: z.string().nullable(),
+  status: z.enum(PriceCorrectionStatusList),
+  createdAt: z.coerce.date(),
+  reviewedAt: z.coerce.date().nullable(),
+});
+
+export const listPriceCorrectionsResponseSchema = z.object({
+  items: z.array(priceCorrectionResponseSchema),
+});
+
 export const gamingDeviceResponseSchema = z.object({
   id: z.string().min(1),
   deviceLabel: z.string(),
@@ -301,6 +356,7 @@ export const gamingDeviceResponseSchema = z.object({
   prepaidRenewalAt: z.coerce.date().nullable(),
   notes: z.string().nullable(),
   claimId: z.string().nullable(),
+  pendingPriceCorrection: z.boolean().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -367,4 +423,23 @@ export type GamingMetricsResponseDto = z.infer<
 export type GamingLookupResponseDto = z.infer<typeof gamingLookupResponseSchema>;
 export type GamingAccountsPageResponseDto = z.infer<
   typeof gamingAccountsPageResponseSchema
+>;
+export type CreatePriceCorrectionDto = z.infer<
+  typeof createPriceCorrectionSchema
+>;
+export type ReviewPriceCorrectionDto = z.infer<
+  typeof reviewPriceCorrectionSchema
+>;
+export type AdminAdjustSlotPriceDto = z.infer<
+  typeof adminAdjustSlotPriceSchema
+>;
+export type ListPriceCorrectionsQueryDto = z.infer<
+  typeof listPriceCorrectionsQuerySchema
+>;
+export type PriceCorrectionIdDto = z.infer<typeof priceCorrectionIdSchema>;
+export type PriceCorrectionResponseDto = z.infer<
+  typeof priceCorrectionResponseSchema
+>;
+export type ListPriceCorrectionsResponseDto = z.infer<
+  typeof listPriceCorrectionsResponseSchema
 >;

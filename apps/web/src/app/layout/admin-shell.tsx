@@ -11,6 +11,7 @@ import { logoutStaff, resendVerification } from '../../features/auth/api/auth-ap
 import { useAuthSocket } from '../../features/auth/hooks/use-auth-socket';
 import { useAuthStore } from '../../features/auth/store/auth-store';
 import { fetchGamingMetrics } from '../../features/pgsharp/api/pgsharp-api';
+import { usePriceCorrections } from '../../features/pgsharp/hooks/use-pgsharp-queries';
 import logoUrl from '../../assets/brand/ms360_logo.png';
 import { AdminTopBar } from './admin-topbar';
 
@@ -273,6 +274,8 @@ function SidebarNav({
 }) {
   const location = useLocation();
   const iconClass = 'size-4.5 shrink-0';
+  const { data: pendingCorrections } = usePriceCorrections('PENDING', isAdmin);
+  const priceCorrectionsBadge = isAdmin ? (pendingCorrections?.length ?? 0) : 0;
 
   return (
     <nav className="flex flex-col gap-0.5 px-2.5 py-1" aria-label="Navegación principal">
@@ -286,15 +289,6 @@ function SidebarNav({
       >
         <IconDashboard className={iconClass} />
         {collapsed ? null : <span>Dashboard</span>}
-      </NavLink>
-
-      <NavLink
-        to="/app/finanzas"
-        title={collapsed ? 'Finanzas & Caja' : undefined}
-        className={({ isActive }) => navItemClass(isActive, collapsed)}
-      >
-        <IconFinance className={iconClass} />
-        {collapsed ? null : <span>Finanzas & Caja</span>}
       </NavLink>
 
       <SectionLabel label="Gaming & Servicios" collapsed={collapsed} />
@@ -338,6 +332,29 @@ function SidebarNav({
       >
         <IconMail className={iconClass} />
         {collapsed ? null : <span>Correos</span>}
+      </NavLink>
+
+      <SectionLabel label="Finanzas" collapsed={collapsed} />
+
+      <NavLink
+        to={priceCorrectionsBadge > 0 ? '/app/finanzas#correcciones' : '/app/finanzas'}
+        title={collapsed ? 'Finanzas & Caja' : undefined}
+        className={({ isActive }) => navItemClass(isActive, collapsed)}
+      >
+        <IconFinance className={iconClass} />
+        {collapsed ? null : (
+          <>
+            <span className="flex-1">Finanzas & Caja</span>
+            {priceCorrectionsBadge > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white shadow-xs">
+                {priceCorrectionsBadge > 99 ? '99+' : priceCorrectionsBadge}
+              </span>
+            ) : null}
+          </>
+        )}
+        {collapsed && priceCorrectionsBadge > 0 ? (
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand" />
+        ) : null}
       </NavLink>
 
       <SectionLabel label="Sistema" collapsed={collapsed} />

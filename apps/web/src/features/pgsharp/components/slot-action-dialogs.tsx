@@ -13,6 +13,7 @@ import {
   useDeleteGamingDevice,
   useReleaseGamingSlot,
   useSetPrepaidRenewal,
+  useCreatePriceCorrection,
 } from '../hooks/use-pgsharp-queries';
 
 type BaseDialogProps = {
@@ -316,5 +317,88 @@ export function PrepaidBadge({ device }: { device: GamingDevice }) {
         ? formatBs(device.prepaidRenewalAmount)
         : ''}
     </span>
+  );
+}
+
+export function PendingPriceBadge({ device }: { device: GamingDevice }) {
+  if (!device.pendingPriceCorrection) return null;
+  return (
+    <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+      Precio a revisar
+    </span>
+  );
+}
+
+export function ReportPriceDialog({ device, onClose }: BaseDialogProps) {
+  const createCorrection = useCreatePriceCorrection();
+  const [proposedPrice, setProposedPrice] = useState(
+    device.pricePaid != null ? String(device.pricePaid) : '',
+  );
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const value = Number(proposedPrice);
+    if (!Number.isFinite(value) || value <= 0) {
+      setError('Ingresá un precio válido');
+      return;
+    }
+    try {
+      await createCorrection.mutateAsync({
+        deviceId: device.id,
+        dto: { proposedPrice: value, reason: reason.trim() },
+      });
+      onClose();
+    } catch (err) {
+      setError(getErrorMessage(err, 'No se pudo enviar el informe'));
+    }
+  }
+
+  return (
+    <DialogShell
+      title="Reportar precio"
+      subtitle="El administrador revisará el informe y corregirá la venta y el slot juntos."
+      onClose={onClose}
+      labelledBy="report-price-title"
+    >
+      <form onSubmit={(e) => void onSubmit(e)} className="mt-4 space-y-3">
+        <p className="text-sm text-fg-muted">
+          Precio actual:{' '}
+          <span className="font-semibold tabular-nums text-fg">
+            {device.pricePaid != null ? formatBs(device.pricePaid) : '—'}
+          </span>
+        </p>
+        <TextField
+          label="Precio correcto (Bs)"
+          value={proposedPrice}
+          onChange={(e) => setProposedPrice(e.target.value)}
+          inputMode="decimal"
+          required
+        />
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-fg">Motivo</span>
+          <textarea
+            className="min-h-20 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-fg"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            maxLength={500}
+            required
+            minLength={8}
+            placeholder="Ej. se cargó 22 Bs y el cliente pagó 20 Bs"
+          />
+        </label>
+        {error ? <p className="text-sm text-brand">{error}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={createCorrection.isPending}>
+            {createCorrection.isPending ? 'Enviando…' : 'Enviar informe'}
+          </Button>
+        </div>
+      </form>
+    </DialogShell>
   );
 }

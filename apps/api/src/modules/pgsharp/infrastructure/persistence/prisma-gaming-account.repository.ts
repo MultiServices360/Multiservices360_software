@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 
 import { PostgresqlService } from '../../../../core/database';
 import { GamingAccount } from '../../domain/entities/gaming-account.entity';
+import type { PriceCorrectionRequest } from '../../domain/entities/price-correction.entity';
 import {
   GamingAccountAlreadyExistsError,
   GamingAccountNotFoundError,
@@ -21,6 +22,11 @@ import {
   GamingSlotNotAvailableError,
   GamingSlotNotOccupiedError,
   GamingSlotOccupiedError,
+  PriceCorrectionAlreadyPendingError,
+  PriceCorrectionNotFoundError,
+  PriceCorrectionNotPendingError,
+  PriceCorrectionSaleNotFoundError,
+  PriceCorrectionUnchangedError,
   ProductNotFoundError,
 } from '../../domain/errors/pgsharp.errors';
 import {
@@ -1013,4 +1019,268 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   }
+
+  async createPriceCorrection(input: {
+    deviceId: string;
+    proposedPrice: number;
+    reason: string;
+    requestedByUserId: string;
+  }): Promise<PriceCorrectionRequest> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await loadOccupiedDeviceWithLatestSale(
+          tx,
+          input.deviceId,
+        );
+        const sale = device.sales[0];
+        if (!sale) {
+          throw new PriceCorrectionSaleNotFoundError();
+        }
+
+        const currentPrice = Number(device.pricePaid ?? sale.unitSalePrice);
+        if (currentPrice === input.proposedPrice) {
+          throw new PriceCorrectionUnchangedError();
+        }
+
+        const pending = await tx.priceCorrectionRequest.findFirst({
+          where: { gamingDeviceId: device.id, status: 'PENDING' },
+        });
+        if (pending) {
+          throw new PriceCorrectionAlreadyPendingError();
+        }
+
+        const created = await tx.priceCorrectionRequest.create({
+          data: {
+            id: randomUUID(),
+            gamingDeviceId: device.id,
+            saleId: sale.id,
+            requestedByUserId: input.requestedByUserId,
+            currentPrice,
+            proposedPrice: input.proposedPrice,
+            reason: input.reason,
+            status: 'PENDING',
+          },
+        });
+
+        return loadPriceCorrectionById(tx, created.id);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async listPriceCorrections(
+    status: PriceCorrectionRequest['status'],
+  ): Promise<PriceCorrectionRequest[]> {
+    const rows = await this.db.priceCorrectionRequest.findMany({
+      where: { status },
+      orderBy: { createdAt: 'desc' },
+      include: priceCorrectionInclude,
+    });
+    return rows.map(toPriceCorrection);
+  }
+
+  async reviewPriceCorrection(input: {
+    requestId: string;
+    action: 'apply' | 'reject';
+    reviewedByUserId: string;
+    note?: string;
+  }): Promise<PriceCorrectionRequest> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const existing = await tx.priceCorrectionRequest.findUnique({
+          where: { id: input.requestId },
+        });
+        if (!existing) {
+          throw new PriceCorrectionNotFoundError(input.requestId);
+        }
+        if (existing.status !== 'PENDING') {
+          throw new PriceCorrectionNotPendingError();
+        }
+
+        if (input.action === 'apply') {
+          await applySlotSalePrice(
+            tx,
+            existing.gamingDeviceId,
+            Number(existing.proposedPrice),
+          );
+        }
+
+        const reviewNote =
+          input.note !== undefined && input.note !== '' ? input.note : null;
+
+        await tx.priceCorrectionRequest.update({
+          where: { id: existing.id },
+          data: {
+            status: input.action === 'apply' ? 'APPLIED' : 'REJECTED',
+            reviewedByUserId: input.reviewedByUserId,
+            reviewedAt: new Date(),
+            reviewNote,
+          },
+        });
+
+        return loadPriceCorrectionById(tx, existing.id);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+
+  async adminAdjustSlotPrice(input: {
+    deviceId: string;
+    pricePaid: number;
+    reason: string;
+    reviewedByUserId: string;
+  }): Promise<PriceCorrectionRequest> {
+    return this.db.runInTransaction(
+      async (tx) => {
+        const device = await loadOccupiedDeviceWithLatestSale(
+          tx,
+          input.deviceId,
+        );
+        const sale = device.sales[0];
+        if (!sale) {
+          throw new PriceCorrectionSaleNotFoundError();
+        }
+
+        const currentPrice = Number(device.pricePaid ?? sale.unitSalePrice);
+        if (currentPrice === input.pricePaid) {
+          throw new PriceCorrectionUnchangedError();
+        }
+
+        const pending = await tx.priceCorrectionRequest.findFirst({
+          where: { gamingDeviceId: device.id, status: 'PENDING' },
+        });
+
+        await applySlotSalePrice(tx, device.id, input.pricePaid);
+
+        if (pending) {
+          await tx.priceCorrectionRequest.update({
+            where: { id: pending.id },
+            data: {
+              status: 'APPLIED',
+              proposedPrice: input.pricePaid,
+              reviewedByUserId: input.reviewedByUserId,
+              reviewedAt: new Date(),
+              reviewNote: input.reason,
+            },
+          });
+          return loadPriceCorrectionById(tx, pending.id);
+        }
+
+        const created = await tx.priceCorrectionRequest.create({
+          data: {
+            id: randomUUID(),
+            gamingDeviceId: device.id,
+            saleId: sale.id,
+            requestedByUserId: input.reviewedByUserId,
+            reviewedByUserId: input.reviewedByUserId,
+            currentPrice,
+            proposedPrice: input.pricePaid,
+            reason: input.reason,
+            reviewNote: input.reason,
+            status: 'APPLIED',
+            reviewedAt: new Date(),
+          },
+        });
+
+        return loadPriceCorrectionById(tx, created.id);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  }
+}
+
+const priceCorrectionInclude = {
+  gamingDevice: {
+    include: {
+      customer: true,
+      gamingAccount: { select: { id: true, pgsharpKey: true } },
+    },
+  },
+  requestedBy: { select: { username: true } },
+  reviewedBy: { select: { username: true } },
+} satisfies Prisma.PriceCorrectionRequestInclude;
+
+type PriceCorrectionRow = Prisma.PriceCorrectionRequestGetPayload<{
+  include: typeof priceCorrectionInclude;
+}>;
+
+function toPriceCorrection(row: PriceCorrectionRow): PriceCorrectionRequest {
+  return {
+    id: row.id,
+    gamingDeviceId: row.gamingDeviceId,
+    gamingAccountId: row.gamingDevice.gamingAccount.id,
+    saleId: row.saleId,
+    pgsharpKey: row.gamingDevice.gamingAccount.pgsharpKey,
+    deviceLabel: row.gamingDevice.deviceLabel,
+    customerName: row.gamingDevice.customer?.name ?? null,
+    requestedByUsername: row.requestedBy.username,
+    reviewedByUsername: row.reviewedBy?.username ?? null,
+    currentPrice: Number(row.currentPrice),
+    proposedPrice: Number(row.proposedPrice),
+    reason: row.reason,
+    reviewNote: row.reviewNote,
+    status: row.status,
+    createdAt: row.createdAt,
+    reviewedAt: row.reviewedAt,
+  };
+}
+
+async function loadPriceCorrectionById(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<PriceCorrectionRequest> {
+  const row = await tx.priceCorrectionRequest.findUniqueOrThrow({
+    where: { id },
+    include: priceCorrectionInclude,
+  });
+  return toPriceCorrection(row);
+}
+
+async function loadOccupiedDeviceWithLatestSale(
+  tx: Prisma.TransactionClient,
+  deviceId: string,
+) {
+  const device = await tx.gamingDevice.findUnique({
+    where: { id: deviceId },
+    include: {
+      sales: { orderBy: { createdAt: 'desc' }, take: 1 },
+    },
+  });
+  if (!device) {
+    throw new GamingDeviceNotFoundError(deviceId);
+  }
+  if (device.status !== 'OCCUPIED') {
+    throw new GamingSlotNotOccupiedError();
+  }
+  return device;
+}
+
+async function applySlotSalePrice(
+  tx: Prisma.TransactionClient,
+  deviceId: string,
+  newPrice: number,
+): Promise<void> {
+  const device = await loadOccupiedDeviceWithLatestSale(tx, deviceId);
+  const sale = device.sales[0];
+  if (!sale) {
+    throw new PriceCorrectionSaleNotFoundError();
+  }
+
+  const money = saleMoney(Number(sale.unitCostPrice), newPrice);
+  await tx.sale.update({
+    where: { id: sale.id },
+    data: {
+      unitSalePrice: money.unitSalePrice,
+      totalRevenue: money.totalRevenue,
+      profit: money.profit,
+    },
+  });
+  await tx.gamingDevice.update({
+    where: { id: deviceId },
+    data: { pricePaid: newPrice },
+  });
+  await tx.gamingDeviceHistory.updateMany({
+    where: { deviceId, status: 'ACTIVE' },
+    data: { pricePaid: newPrice },
+  });
 }

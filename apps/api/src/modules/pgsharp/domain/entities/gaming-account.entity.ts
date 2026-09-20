@@ -13,6 +13,7 @@ export interface GamingDeviceProps {
   notes: string | null;
   /** claimId of the device's latest sale — used to regenerate the delivery message. */
   claimId: string | null;
+  pendingPriceCorrection: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

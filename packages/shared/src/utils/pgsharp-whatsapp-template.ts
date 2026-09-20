@@ -9,7 +9,7 @@ export function formatDateEs(date: Date | string): string {
   if (typeof date === "string") {
     const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
     if (match && match[1] && match[2] && match[3]) {
-      return `${match[3]}/${match[2]}/${match[1].slice(-2)}`;
+      return `${match[3]}/${match[2]}/${match[1]}`;
     }
     date = new Date(date);
   }
@@ -21,13 +21,13 @@ export function formatDateEs(date: Date | string): string {
   ) {
     const day = String(date.getUTCDate()).padStart(2, "0");
     const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-    const year = String(date.getUTCFullYear()).slice(-2);
+    const year = String(date.getUTCFullYear());
     return `${day}/${month}/${year}`;
   }
   // Otherwise use local components to avoid UTC timezone day-shift
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = String(date.getFullYear()).slice(-2);
+  const year = String(date.getFullYear());
   return `${day}/${month}/${year}`;
 }
 
@@ -43,7 +43,7 @@ export function buildPgsharpWhatsAppTemplate(
     "",
     "Aquí tienes los datos de tu servicio activo:",
     "",
-    "📱 Servicio: PGSharp (1 Dispositivo)",
+    "📱 Servicio: PGSharp (1 cuenta Pokémon GO)",
     `📅 Adquirido el: ${acquired}`,
     `⏳ Duración: ${duration}`,
     "",
@@ -56,11 +56,15 @@ export function buildPgsharpWhatsAppTemplate(
     "",
     `🆔 ID de Reclamos: ${input.claimId}`,
     "",
-    "Importante si adquiriste (1 mes 1 dispositivo) no coloques en mas dispositivos, evita problemas gracias.",
+    "⚠️ NORMATIVA DE USO:",
+    "Esta KEY es para UNA sola cuenta de Pokémon GO.",
+    "Prohibido usarla en modo dual / apps clonadas (varias cuentas en el mismo celular).",
+    "Prohibido usarla en más de un dispositivo.",
+    "Si se detecta uso compartido, el servicio se cancela sin derecho a reembolso o reposición.",
   ].join("\n");
 }
 
 /** Quick single-line template for direct key delivery */
 export function buildPgsharpDirectKeyTemplate(pgsharpKey: string): string {
-  return `key directo -> ${pgsharpKey}`;
+  return `key directo -> ${pgsharpKey} | 1 cuenta Pokémon GO (sin dual, 1 dispositivo)`;
 }
