@@ -28,9 +28,20 @@ const MONTH_SHORT = [
   'Dic',
 ] as const;
 
-const WEEKDAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
+const WEEKDAY_SHORT = [
+  'Lun',
+  'Mar',
+  'Mié',
+  'Jue',
+  'Vie',
+  'Sáb',
+  'Dom',
+] as const;
 
-export function accountHealth(account: GamingAccount, now = new Date()): AccountHealth {
+export function accountHealth(
+  account: GamingAccount,
+  now = new Date(),
+): AccountHealth {
   const end = new Date(account.accountEndDate);
   const ms = end.getTime() - now.getTime();
   if (ms < 0) return 'expirado';
@@ -225,8 +236,7 @@ export function buildRecentRows(
   limit = 6,
 ): DashboardRow[] {
   const sorted = [...accounts].sort(
-    (a, b) =>
-      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
 
   const rows: DashboardRow[] = [];
@@ -271,4 +281,77 @@ export function monthRangeLabel(monthsBack = 6): string {
   const end = new Date();
   const start = new Date(end.getFullYear(), end.getMonth() - monthsBack, 1);
   return `${MONTH_SHORT[start.getMonth()]} — ${MONTH_SHORT[end.getMonth()]} ${end.getFullYear()}`;
+}
+
+const HEALTH_RANK: Record<AccountHealth, number> = {
+  pendiente: 0,
+  activo: 1,
+  expirado: 2,
+};
+
+function calendarLocalDate(iso: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  const yearStr = match?.[1];
+  const monthStr = match?.[2];
+  const dayStr = match?.[3];
+  if (yearStr && monthStr && dayStr) {
+    return new Date(Number(yearStr), Number(monthStr) - 1, Number(dayStr));
+  }
+  const date = new Date(iso);
+  if (
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0
+  ) {
+    return new Date(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+    );
+  }
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+export function formatRenewalDate(
+  iso: string,
+  now = new Date(),
+): { label: string; relative: string } {
+  const date = calendarLocalDate(iso);
+  const label = date.toLocaleDateString('es-BO', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const startDate = Date.UTC(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
+  const startNow = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((startDate - startNow) / 86_400_000);
+
+  let relative: string;
+  if (days === 0) relative = 'Hoy';
+  else if (days === -1) relative = 'Ayer';
+  else if (days === 1) relative = 'Mañana';
+  else if (days < 0) relative = `hace ${-days} días`;
+  else relative = `en ${days} días`;
+
+  return { label, relative };
+}
+
+export function compareRenewalsByFilter(
+  aEnd: string,
+  bEnd: string,
+  aHealth: AccountHealth,
+  bHealth: AccountHealth,
+  filter: 'todos' | AccountHealth,
+): number {
+  if (filter === 'todos' && aHealth !== bHealth) {
+    return HEALTH_RANK[aHealth] - HEALTH_RANK[bHealth];
+  }
+
+  const health = filter === 'todos' ? aHealth : filter;
+  const diff = new Date(aEnd).getTime() - new Date(bEnd).getTime();
+  return health === 'expirado' ? -diff : diff;
 }

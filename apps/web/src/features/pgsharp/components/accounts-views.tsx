@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import {
   accountHealth,
   formatBs,
+  formatRenewalDate,
   type AccountHealth,
 } from '../../dashboard/lib/dashboard-metrics';
 import { EntityMetaRow } from '../../../shared/ui';
@@ -19,7 +20,13 @@ function IconEye({ className }: { className?: string }) {
         strokeWidth="1.75"
         strokeLinejoin="round"
       />
-      <circle cx="12" cy="12" r="2.75" stroke="currentColor" strokeWidth="1.75" />
+      <circle
+        cx="12"
+        cy="12"
+        r="2.75"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
     </svg>
   );
 }
@@ -29,8 +36,14 @@ function truncateKey(key: string): string {
   return `${key.slice(0, 12)}…`;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-BO');
+function RenewalDate({ iso }: { iso: string }) {
+  const { label, relative } = formatRenewalDate(iso);
+  return (
+    <span className="min-w-0">
+      <span className="tabular-nums">{label}</span>
+      <span className="text-fg-muted"> · {relative}</span>
+    </span>
+  );
 }
 
 function planLabel(cycle: GamingAccount['billingCycle']): string {
@@ -86,7 +99,10 @@ function AccountCard({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-fg" title={account.email}>
+              <p
+                className="truncate text-sm font-semibold text-fg"
+                title={account.email}
+              >
                 {account.email}
               </p>
               <p
@@ -128,7 +144,7 @@ function AccountCard({
           <span className="tabular-nums">{formatBs(account.costPrice)}</span>
         </EntityMetaRow>
         <EntityMetaRow label="Vence">
-          <span className="tabular-nums">{formatDate(account.accountEndDate)}</span>
+          <RenewalDate iso={account.accountEndDate} />
         </EntityMetaRow>
         {prepaidCount > 0 ? (
           <EntityMetaRow label="Adelantos">
@@ -181,6 +197,7 @@ export function AccountsListView({
           (d) => d.prepaidRenewalAt != null,
         ).length;
         const initial = keyInitial(account);
+        const renewal = formatRenewalDate(account.accountEndDate);
 
         return (
           <li
@@ -219,9 +236,10 @@ export function AccountsListView({
                 <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
                   {truncateKey(account.pgsharpKey)} · {occupied}/
                   {account.maxDevices}
-                  {account.groupLabel ? ` · Grupo ${account.groupLabel}` : ''} ·{' '}
-                  {formatBs(account.costPrice)} · vence{' '}
-                  {formatDate(account.accountEndDate)}
+                  {account.groupLabel
+                    ? ` · Grupo ${account.groupLabel}`
+                    : ''} · {formatBs(account.costPrice)} · vence{' '}
+                  {renewal.label} ({renewal.relative})
                   {prepaidCount > 0
                     ? ` · adelantos ${prepaidCount}/${occupied}`
                     : ''}

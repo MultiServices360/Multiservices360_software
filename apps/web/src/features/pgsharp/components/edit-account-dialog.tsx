@@ -1,8 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import {
-  GAMING_BILLING_CYCLES,
-  type GamingBillingCycle,
-} from '@ms360/shared';
+import { GAMING_BILLING_CYCLES, type GamingBillingCycle } from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button } from '../../../shared/ui/button';
@@ -150,11 +147,14 @@ export function EditAccountDialog({
               className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-brand focus:outline-hidden"
             >
               <option value={NEW_MAILBOX}>+ Ingresar correo manual</option>
-              {mailboxes.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.email} {m.label ? `(${m.label})` : ''}
-                </option>
-              ))}
+              {mailboxes
+                .filter((m) => m.isActive || m.id === mailboxChoice)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.email} {m.label ? `(${m.label})` : ''}
+                    {!m.isActive ? ' (inactivo)' : ''}
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -189,7 +189,9 @@ export function EditAccountDialog({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-fg">Ciclo de facturación</label>
+              <label className="text-xs font-medium text-fg">
+                Ciclo de facturación
+              </label>
               <select
                 value={billingCycle}
                 onChange={(e) =>
@@ -198,7 +200,9 @@ export function EditAccountDialog({
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-brand focus:outline-hidden"
               >
                 <option value={GAMING_BILLING_CYCLES.MONTHLY}>Mensual</option>
-                <option value={GAMING_BILLING_CYCLES.QUARTERLY}>Trimestral</option>
+                <option value={GAMING_BILLING_CYCLES.QUARTERLY}>
+                  Trimestral
+                </option>
               </select>
             </div>
 
