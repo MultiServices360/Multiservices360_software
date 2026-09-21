@@ -10,6 +10,7 @@ import {
 import { EntityMetaRow } from '../../../shared/ui';
 import type { GamingAccount } from '../api/pgsharp-api';
 import { AccountStatusBadge } from './account-status-badge';
+import { RenewalDate } from './renewal-date';
 
 function IconEye({ className }: { className?: string }) {
   return (
@@ -34,16 +35,6 @@ function IconEye({ className }: { className?: string }) {
 function truncateKey(key: string): string {
   if (key.length <= 14) return key;
   return `${key.slice(0, 12)}…`;
-}
-
-function RenewalDate({ iso }: { iso: string }) {
-  const { label, relative } = formatRenewalDate(iso);
-  return (
-    <span className="min-w-0">
-      <span className="tabular-nums">{label}</span>
-      <span className="text-fg-muted"> · {relative}</span>
-    </span>
-  );
 }
 
 function planLabel(cycle: GamingAccount['billingCycle']): string {
@@ -144,7 +135,7 @@ function AccountCard({
           <span className="tabular-nums">{formatBs(account.costPrice)}</span>
         </EntityMetaRow>
         <EntityMetaRow label="Vence">
-          <RenewalDate iso={account.accountEndDate} />
+          <RenewalDate iso={account.accountEndDate} stacked />
         </EntityMetaRow>
         {prepaidCount > 0 ? (
           <EntityMetaRow label="Adelantos">

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@ms360/database';
+import { gamingLicenseSearchTerms } from '@ms360/shared';
 
 import { PostgresqlService } from '../../../../core/database';
 import { GamingAccount } from '../../domain/entities/gaming-account.entity';
@@ -62,16 +63,23 @@ export class PrismaGamingReadRepository extends GamingReadRepository {
 
   async lookup(q: string): Promise<LookupResult | null> {
     const trimmed = q.trim();
+    const keyTerms = gamingLicenseSearchTerms(trimmed);
+    const keyOr: Prisma.GamingAccountWhereInput[] = keyTerms.flatMap(
+      (keyTerm) => [
+        { pgsharpKey: { equals: keyTerm, mode: 'insensitive' as const } },
+        { pgsharpKey: { contains: keyTerm, mode: 'insensitive' as const } },
+        { accountId: { equals: keyTerm, mode: 'insensitive' as const } },
+        { accountId: { contains: keyTerm, mode: 'insensitive' as const } },
+      ],
+    );
 
-    const byKey = await this.db.gamingAccount.findFirst({
-      where: {
-        OR: [
-          { pgsharpKey: { equals: trimmed, mode: 'insensitive' } },
-          { pgsharpKey: { contains: trimmed, mode: 'insensitive' } },
-        ],
-      },
-      include: accountWithDevicesInclude,
-    });
+    const byKey =
+      keyOr.length > 0
+        ? await this.db.gamingAccount.findFirst({
+            where: { OR: keyOr },
+            include: accountWithDevicesInclude,
+          })
+        : null;
     if (byKey) {
       return {
         account: toGamingAccountDomain(byKey),

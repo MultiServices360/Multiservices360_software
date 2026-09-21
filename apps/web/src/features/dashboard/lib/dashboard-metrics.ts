@@ -245,11 +245,8 @@ export function buildRecentRows(
     const occupied = account.devices.filter((d) => d.status === 'OCCUPIED');
     const sample = occupied[0];
     const estado = accountHealth(account);
-    const fecha = new Date(account.accountEndDate).toLocaleDateString('es-BO', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    const renewal = formatRenewalDate(account.accountEndDate);
+    const fecha = `${renewal.label} · ${renewal.relative}`;
 
     rows.push({
       id: account.accountId,

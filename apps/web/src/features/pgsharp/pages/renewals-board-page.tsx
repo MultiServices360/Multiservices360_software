@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { GAMING_BILLING_CYCLES, type GamingBillingCycle } from '@ms360/shared';
+import {
+  GAMING_BILLING_CYCLES,
+  gamingLicenseSearchTerms,
+  type GamingBillingCycle,
+} from '@ms360/shared';
 
 import {
   accountHealth,
@@ -106,19 +110,28 @@ export function RenewalsBoardPage() {
   }, [accounts]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     return accounts
       .filter((account) => {
+        if (q) {
+          const hay =
+            `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''}`.toLowerCase();
+          const compactHay = hay.replace(/-/g, '');
+          return gamingLicenseSearchTerms(q).some((term) => {
+            const lowered = term.toLowerCase();
+            return (
+              hay.includes(lowered) ||
+              compactHay.includes(lowered.replace(/-/g, ''))
+            );
+          });
+        }
         if (
           statusFilter !== 'todos' &&
           accountHealth(account) !== statusFilter
         ) {
           return false;
         }
-        if (!q) return true;
-        const hay =
-          `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''}`.toLowerCase();
-        return hay.includes(q);
+        return true;
       })
       .sort((a, b) =>
         compareRenewalsByFilter(
@@ -126,7 +139,7 @@ export function RenewalsBoardPage() {
           b.accountEndDate,
           accountHealth(a),
           accountHealth(b),
-          statusFilter,
+          q ? 'todos' : statusFilter,
         ),
       );
   }, [accounts, query, statusFilter]);

@@ -23,7 +23,7 @@ export class ListGamingAccountsUseCase {
     if (query.q) {
       filter.q = query.q;
     }
-    if (query.status) {
+    if (query.status && !query.q?.trim()) {
       filter.status = query.status;
     }
     if (query.sortBy) {
