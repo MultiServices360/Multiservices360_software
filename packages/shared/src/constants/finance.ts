@@ -27,6 +27,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 /** Platforms associated with expenses or operations. */
 export const FINANCE_PLATFORMS = {
   PGSHARP: "pgsharp",
+  TOPUP: "topup",
   PERSONAL: "personal",
   GENERAL: "general",
 } as const;
