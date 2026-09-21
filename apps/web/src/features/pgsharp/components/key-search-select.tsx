@@ -3,6 +3,7 @@ import type { GamingBillingCycle } from '@ms360/shared';
 
 import type { GamingAccount } from '../api/pgsharp-api';
 import { useGamingAccounts } from '../hooks/use-pgsharp-queries';
+import { RenewalDate } from './renewal-date';
 
 type KeySearchSelectProps = {
   billingCycle?: GamingBillingCycle;
@@ -121,8 +122,7 @@ export function KeySearchSelect({
                     <span>{acc.email}</span>
                     <span>·</span>
                     <span>
-                      Vence:{' '}
-                      {new Date(acc.accountEndDate).toLocaleDateString('es-BO')}
+                      Vence: <RenewalDate iso={acc.accountEndDate} />
                     </span>
                   </div>
                 </div>
@@ -145,9 +145,10 @@ export function KeySearchSelect({
             {selectedAccount.pgsharpKey}
           </p>
           <p className="mt-1 text-fg-muted">
-            Los clientes migrados ocuparán los slots libres de esta licencia y mantendrán la fecha de vencimiento{' '}
+            Los clientes migrados ocuparán los slots libres de esta licencia y
+            mantendrán la fecha de vencimiento{' '}
             <strong>
-              {new Date(selectedAccount.accountEndDate).toLocaleDateString('es-BO')}
+              <RenewalDate iso={selectedAccount.accountEndDate} />
             </strong>
             .
           </p>

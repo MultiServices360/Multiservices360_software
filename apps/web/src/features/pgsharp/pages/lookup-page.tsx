@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button } from '../../../shared/ui/button';
 import { AccountStatusBadge } from '../components/account-status-badge';
+import { RenewalDate } from '../components/renewal-date';
 import { accountHealth } from '../../dashboard/lib/dashboard-metrics';
 import { lookupGaming, type GamingAccount } from '../api/pgsharp-api';
 
@@ -64,7 +65,8 @@ export function LookupPage() {
           Búsqueda Global de Licencias
         </h1>
         <p className="mt-1 text-sm text-fg-muted">
-          Busca instantáneamente por licencia KEY, número de WhatsApp, nombre del cliente, correo Gmail o ID de reclamo.
+          Busca instantáneamente por licencia KEY, número de WhatsApp, nombre
+          del cliente, correo Gmail o ID de reclamo.
         </p>
       </div>
 
@@ -102,7 +104,9 @@ export function LookupPage() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-medium text-fg-muted uppercase">Licencia KEY</p>
+            <p className="text-xs font-medium text-fg-muted uppercase">
+              Licencia KEY
+            </p>
             <p className="font-mono text-sm font-semibold text-fg break-all">
               {result.account.pgsharpKey}
             </p>
@@ -111,12 +115,14 @@ export function LookupPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
             <div>
               <span className="text-fg-muted">Correo Gmail:</span>
-              <p className="font-mono font-medium text-fg">{result.account.email}</p>
+              <p className="font-mono font-medium text-fg">
+                {result.account.email}
+              </p>
             </div>
             <div>
               <span className="text-fg-muted">Vencimiento:</span>
               <p className="font-medium text-fg">
-                {new Date(result.account.accountEndDate).toLocaleDateString('es-BO')}
+                <RenewalDate iso={result.account.accountEndDate} />
               </p>
             </div>
           </div>
@@ -124,7 +130,9 @@ export function LookupPage() {
           {result.claimId ? (
             <div className="rounded-lg bg-surface-muted p-2.5 text-xs">
               <span className="text-fg-muted">ID Reclamo: </span>
-              <span className="font-mono font-semibold text-fg">{result.claimId}</span>
+              <span className="font-mono font-semibold text-fg">
+                {result.claimId}
+              </span>
             </div>
           ) : null}
 

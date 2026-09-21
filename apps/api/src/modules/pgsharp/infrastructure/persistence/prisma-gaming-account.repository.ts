@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   EXPIRING_SOON_DAYS,
   GAMING_ACCOUNTS_MAX_PAGE_SIZE,
+  gamingLicenseSearchTerms,
   normalizeWhatsapp,
   type CreateGamingAccountDto,
   type MigratePayersToNewKeyDto,
@@ -116,6 +117,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
     }
     if (filter?.q && filter.q.trim().length > 0) {
       const term = filter.q.trim();
+      const keyTerms = gamingLicenseSearchTerms(term);
       const digits = term.replace(/\D/g, '');
       const normalizedPhone = normalizeWhatsapp(term);
 
@@ -153,9 +155,15 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         );
       }
 
+      const licenseOr: Prisma.GamingAccountWhereInput[] = keyTerms.flatMap(
+        (keyTerm) => [
+          { accountId: { contains: keyTerm, mode: 'insensitive' as const } },
+          { pgsharpKey: { contains: keyTerm, mode: 'insensitive' as const } },
+        ],
+      );
+
       where.OR = [
-        { accountId: { contains: term, mode: 'insensitive' } },
-        { pgsharpKey: { contains: term, mode: 'insensitive' } },
+        ...licenseOr,
         { email: { contains: term, mode: 'insensitive' } },
         { groupLabel: { contains: term, mode: 'insensitive' } },
         { notes: { contains: term, mode: 'insensitive' } },
@@ -163,7 +171,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       ];
     }
 
-    if (filter?.status && filter.status !== 'todos') {
+    const hasSearch = Boolean(filter?.q && filter.q.trim().length > 0);
+    if (!hasSearch && filter?.status && filter.status !== 'todos') {
       const now = new Date();
       const soon = new Date(
         now.getTime() + EXPIRING_SOON_DAYS * 24 * 60 * 60 * 1000,

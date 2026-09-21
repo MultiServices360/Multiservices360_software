@@ -8,9 +8,7 @@ import {
   type ListGamingAccountsQueryDto,
 } from '@ms360/shared';
 
-import {
-  accountHealth,
-} from '../../dashboard/lib/dashboard-metrics';
+import { accountHealth } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import { PageToolbar, Pagination, SegmentedControl } from '../../../shared/ui';
@@ -114,18 +112,15 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
     billingCycle,
     page,
     pageSize,
-    status: statusFilter,
     sortBy: 'newest',
   };
   if (debouncedQuery) {
     queryParams.q = debouncedQuery;
+  } else {
+    queryParams.status = statusFilter;
   }
 
-  const {
-    data,
-    isLoading,
-    error: queryError,
-  } = useGamingAccounts(queryParams);
+  const { data, isLoading, error: queryError } = useGamingAccounts(queryParams);
 
   const accounts = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -186,10 +181,7 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
       </div>
 
       <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <StatCard
-          label="Total KEY"
-          value={loading ? '…' : total}
-        />
+        <StatCard label="Total KEY" value={loading ? '…' : total} />
         <StatCard
           label="Activas"
           value={loading ? '…' : healthCounts.activo}
@@ -228,7 +220,9 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
         }
       />
       <p className="-mt-3 text-[12px] text-fg-muted">
-        Búsqueda solo dentro de este plan (no mezcla con el otro ciclo).
+        {debouncedQuery
+          ? 'Coincidencias en todos los estados de este plan (activo, por vencer y expirado).'
+          : 'Búsqueda solo dentro de este plan (no mezcla con el otro ciclo).'}
       </p>
 
       {error ? <p className="text-sm text-brand">{error}</p> : null}
@@ -240,7 +234,7 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
           {debouncedQuery || statusFilter !== 'todos' ? (
             <div className="space-y-2">
               <p>Ninguna KEY coincide con el filtro.</p>
-              {statusFilter !== 'todos' ? (
+              {!debouncedQuery && statusFilter !== 'todos' ? (
                 <button
                   type="button"
                   onClick={() => setStatusFilter('todos')}
@@ -253,7 +247,10 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
           ) : (
             <>
               No hay cuentas en este plan.{' '}
-              <Link className="font-medium text-brand underline" to={meta.nuevaHref}>
+              <Link
+                className="font-medium text-brand underline"
+                to={meta.nuevaHref}
+              >
                 Crear la primera KEY
               </Link>
             </>

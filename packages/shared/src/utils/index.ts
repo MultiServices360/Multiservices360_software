@@ -1,4 +1,5 @@
 export * from './add-calendar-month';
 export * from './compute-key-cost-bs';
 export * from './gaming-health';
+export * from './gaming-license-search';
 export * from './pgsharp-whatsapp-template';

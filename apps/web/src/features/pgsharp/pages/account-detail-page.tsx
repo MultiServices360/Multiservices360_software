@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addCalendarMonths, PGSHARP_RENEW_MONTHS } from '@ms360/shared';
 
-import { accountHealth } from '../../dashboard/lib/dashboard-metrics';
+import {
+  accountHealth,
+  formatRenewalDate,
+} from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { AccountDevicesTable } from '../components/account-devices-table';
 import { AccountStatusBadge } from '../components/account-status-badge';
 import { DeleteAccountDialog } from '../components/delete-account-dialog';
 import { EditAccountDialog } from '../components/edit-account-dialog';
+import { RenewalDate } from '../components/renewal-date';
 import {
   DeleteSlotDialog,
   DeliveryMessageDialog,
@@ -120,7 +124,8 @@ export function AccountDetailPage() {
 
   const saving = renewMutation.isPending;
 
-  const occupied = account?.devices.filter((d) => d.status === 'OCCUPIED') ?? [];
+  const occupied =
+    account?.devices.filter((d) => d.status === 'OCCUPIED') ?? [];
   const allOccupiedSelected =
     occupied.length > 0 &&
     occupied.every((d) => selected.includes(d.id)) &&
@@ -135,9 +140,7 @@ export function AccountDetailPage() {
 
   function toggleDevice(devId: string) {
     setSelected((prev) =>
-      prev.includes(devId)
-        ? prev.filter((x) => x !== devId)
-        : [...prev, devId],
+      prev.includes(devId) ? prev.filter((x) => x !== devId) : [...prev, devId],
     );
   }
 
@@ -153,7 +156,7 @@ export function AccountDetailPage() {
         },
       });
       setMessage(
-        `KEY renovada hasta ${new Date(result.account.accountEndDate).toLocaleDateString('es-BO')}`,
+        `KEY renovada hasta ${formatRenewalDate(result.account.accountEndDate).label}`,
       );
       setSelected([]);
     } catch (err) {
@@ -213,7 +216,7 @@ export function AccountDetailPage() {
       : '/app/pgsharp/mensual';
 
   const renewHint = canRenew
-    ? `Extiende esta KEY hasta ~${suggestedEnd.toLocaleDateString('es-BO')}`
+    ? `Extiende esta KEY hasta ~${formatRenewalDate(suggestedEnd.toISOString()).label}`
     : occupied.length === 0
       ? 'No hay slots ocupados para renovar'
       : 'Seleccioná TODOS los slots ocupados';
@@ -268,13 +271,15 @@ export function AccountDetailPage() {
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-sm text-fg-muted">
           <span className="truncate font-medium text-fg">{account.email}</span>
           <span aria-hidden>·</span>
-          <span className="text-[#9a4a4a] dark:text-[#e0a8a8]">{planLabel}</span>
+          <span className="text-[#9a4a4a] dark:text-[#e0a8a8]">
+            {planLabel}
+          </span>
           <AccountStatusBadge estado={health} />
         </div>
         <p className="mt-1.5 text-sm text-fg-muted">
           Vence{' '}
-          <span className="font-semibold tabular-nums text-fg">
-            {new Date(account.accountEndDate).toLocaleDateString('es-BO')}
+          <span className="font-semibold text-fg">
+            <RenewalDate iso={account.accountEndDate} />
           </span>
           {account.groupLabel ? (
             <>
@@ -433,7 +438,9 @@ export function AccountDetailPage() {
           <p className="text-[12px] text-fg-muted sm:ml-1">
             {selected.length} seleccionado
             {selected.length === 1 ? '' : 's'}
-            {allOccupiedSelected ? ' · renovación total' : ' · migración parcial'}
+            {allOccupiedSelected
+              ? ' · renovación total'
+              : ' · migración parcial'}
           </p>
         ) : (
           <p className="text-[12px] text-fg-muted sm:ml-1">{renewHint}</p>
