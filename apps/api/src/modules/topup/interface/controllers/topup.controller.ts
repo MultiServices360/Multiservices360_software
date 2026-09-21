@@ -1,0 +1,194 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { USER_ROLES } from '@ms360/shared';
+
+import { ZodValidationPipe } from '../../../../core/pipes';
+import { CurrentUser } from '../../../auth/interface/decorators/current-user.decorator';
+import { Roles } from '../../../auth/interface/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../auth/interface/guards/roles.guard';
+import type { AccessTokenPayload } from '../../../auth/domain/services/jwt-token.service';
+import { CreateTopUpOfferUseCase } from '../../application/use-cases/create-topup-offer.use-case';
+import { CreateTopUpOrderUseCase } from '../../application/use-cases/create-topup-order.use-case';
+import { CreateTopUpSkuUseCase } from '../../application/use-cases/create-topup-sku.use-case';
+import { CreateTopUpSupplierUseCase } from '../../application/use-cases/create-topup-supplier.use-case';
+import { GetTopUpComparisonUseCase } from '../../application/use-cases/get-topup-comparison.use-case';
+import { ListTopUpOffersUseCase } from '../../application/use-cases/list-topup-offers.use-case';
+import { ListTopUpOrdersUseCase } from '../../application/use-cases/list-topup-orders.use-case';
+import { ListTopUpSkusUseCase } from '../../application/use-cases/list-topup-skus.use-case';
+import { ListTopUpSuppliersUseCase } from '../../application/use-cases/list-topup-suppliers.use-case';
+import { SeedTopUpCatalogUseCase } from '../../application/use-cases/seed-topup-catalog.use-case';
+import { UpdateTopUpOfferUseCase } from '../../application/use-cases/update-topup-offer.use-case';
+import { UpdateTopUpSkuUseCase } from '../../application/use-cases/update-topup-sku.use-case';
+import { UpdateTopUpSupplierUseCase } from '../../application/use-cases/update-topup-supplier.use-case';
+import {
+  createTopUpOfferSchema,
+  createTopUpOrderSchema,
+  createTopUpSkuSchema,
+  createTopUpSupplierSchema,
+  listTopUpOrdersQuerySchema,
+  topUpComparisonQuerySchema,
+  updateTopUpOfferSchema,
+  updateTopUpSkuSchema,
+  updateTopUpSupplierSchema,
+  type CreateTopUpOfferDto,
+  type CreateTopUpOrderDto,
+  type CreateTopUpSkuDto,
+  type CreateTopUpSupplierDto,
+  type ListTopUpOrdersQueryDto,
+  type TopUpComparisonQueryDto,
+  type UpdateTopUpOfferDto,
+  type UpdateTopUpSkuDto,
+  type UpdateTopUpSupplierDto,
+} from '../dto';
+import { TopUpResponseMapper } from '../mappers/topup.response-mapper';
+
+@Controller('topups')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class TopUpController {
+  constructor(
+    private readonly listSuppliers: ListTopUpSuppliersUseCase,
+    private readonly createSupplier: CreateTopUpSupplierUseCase,
+    private readonly updateSupplier: UpdateTopUpSupplierUseCase,
+    private readonly listSkus: ListTopUpSkusUseCase,
+    private readonly createSku: CreateTopUpSkuUseCase,
+    private readonly updateSku: UpdateTopUpSkuUseCase,
+    private readonly listOffers: ListTopUpOffersUseCase,
+    private readonly createOffer: CreateTopUpOfferUseCase,
+    private readonly updateOffer: UpdateTopUpOfferUseCase,
+    private readonly listOrders: ListTopUpOrdersUseCase,
+    private readonly createOrder: CreateTopUpOrderUseCase,
+    private readonly getComparison: GetTopUpComparisonUseCase,
+    private readonly seedCatalog: SeedTopUpCatalogUseCase,
+  ) {}
+
+  @Get('suppliers')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async getSuppliers() {
+    const items = await this.listSuppliers.execute();
+    return items.map((item) => TopUpResponseMapper.toSupplier(item));
+  }
+
+  @Post('suppliers')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async postSupplier(
+    @Body(new ZodValidationPipe(createTopUpSupplierSchema))
+    dto: CreateTopUpSupplierDto,
+  ) {
+    const supplier = await this.createSupplier.execute(dto);
+    return TopUpResponseMapper.toSupplier(supplier);
+  }
+
+  @Patch('suppliers/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async patchSupplier(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateTopUpSupplierSchema))
+    dto: UpdateTopUpSupplierDto,
+  ) {
+    const supplier = await this.updateSupplier.execute(id, dto);
+    return TopUpResponseMapper.toSupplier(supplier);
+  }
+
+  @Get('skus')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async getSkus() {
+    const items = await this.listSkus.execute();
+    return items.map((item) => TopUpResponseMapper.toSku(item));
+  }
+
+  @Post('skus')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async postSku(
+    @Body(new ZodValidationPipe(createTopUpSkuSchema)) dto: CreateTopUpSkuDto,
+  ) {
+    const sku = await this.createSku.execute(dto);
+    return TopUpResponseMapper.toSku(sku);
+  }
+
+  @Patch('skus/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async patchSku(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateTopUpSkuSchema)) dto: UpdateTopUpSkuDto,
+  ) {
+    const sku = await this.updateSku.execute(id, dto);
+    return TopUpResponseMapper.toSku(sku);
+  }
+
+  @Get('offers')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async getOffers() {
+    const items = await this.listOffers.execute();
+    return items.map((item) => TopUpResponseMapper.toOffer(item));
+  }
+
+  @Post('offers')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async postOffer(
+    @Body(new ZodValidationPipe(createTopUpOfferSchema))
+    dto: CreateTopUpOfferDto,
+  ) {
+    const offer = await this.createOffer.execute(dto);
+    return TopUpResponseMapper.toOffer(offer);
+  }
+
+  @Patch('offers/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async patchOffer(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateTopUpOfferSchema))
+    dto: UpdateTopUpOfferDto,
+  ) {
+    const offer = await this.updateOffer.execute(id, dto);
+    return TopUpResponseMapper.toOffer(offer);
+  }
+
+  @Get('orders')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async getOrders(
+    @Query(new ZodValidationPipe(listTopUpOrdersQuerySchema))
+    query: ListTopUpOrdersQueryDto,
+  ) {
+    const page = await this.listOrders.execute(query);
+    return TopUpResponseMapper.toOrderPage(page);
+  }
+
+  @Post('orders')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async postOrder(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body(new ZodValidationPipe(createTopUpOrderSchema))
+    dto: CreateTopUpOrderDto,
+  ) {
+    const order = await this.createOrder.execute(dto, user.sub);
+    return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Get('compare')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async compare(
+    @Query(new ZodValidationPipe(topUpComparisonQuerySchema))
+    query: TopUpComparisonQueryDto,
+  ) {
+    const comparison =
+      query.skuId !== undefined
+        ? await this.getComparison.execute(query.skuId)
+        : await this.getComparison.execute();
+    return TopUpResponseMapper.toComparison(comparison);
+  }
+
+  @Post('catalog/seed')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  seed() {
+    return this.seedCatalog.execute();
+  }
+}

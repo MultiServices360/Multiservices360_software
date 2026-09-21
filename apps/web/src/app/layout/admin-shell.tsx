@@ -95,6 +95,24 @@ function IconBolt({ className }: { className?: string }) {
   );
 }
 
+function IconCoins({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <ellipse cx="12" cy="7" rx="7" ry="3" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M5 7v5c0 1.66 3.13 3 7 3s7-1.34 7-3V7"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M5 12v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+    </svg>
+  );
+}
+
 function IconRenew({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -302,6 +320,17 @@ function SidebarNav({
       >
         <IconBolt className={iconClass} />
         {collapsed ? null : <span>PGSharp</span>}
+      </NavLink>
+
+      <NavLink
+        to="/app/topups"
+        title={collapsed ? 'Top-Ups' : undefined}
+        className={() =>
+          navItemClass(location.pathname.startsWith('/app/topups'), collapsed)
+        }
+      >
+        <IconCoins className={iconClass} />
+        {collapsed ? null : <span>Top-Ups</span>}
       </NavLink>
 
       <NavLink

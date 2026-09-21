@@ -3,3 +3,4 @@ export * from './compute-key-cost-bs';
 export * from './gaming-health';
 export * from './gaming-license-search';
 export * from './pgsharp-whatsapp-template';
+export * from './topup-cost';

@@ -1,0 +1,284 @@
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  computeTopUpCostBs,
+  computeTopUpCostPerUnit,
+  createTopUpOrderSchema,
+  TOPUP_ORDER_STATUSES,
+  TOPUP_SKU_KIND_LABELS,
+  TOPUP_SUPPLIER_KIND_LABELS,
+} from '@ms360/shared';
+
+import { formatBs } from '../../dashboard/lib/dashboard-metrics';
+import { useAppSettings } from '../../settings/hooks/use-app-settings';
+import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { Button, TextField, WhatsappPhoneInput } from '../../../shared/ui';
+import {
+  useCreateTopUpOrder,
+  useTopUpOffers,
+  useTopUpSkus,
+} from '../hooks/use-topup-queries';
+
+function formatUsd(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(value);
+}
+
+export function NewTopUpOrderPage() {
+  const navigate = useNavigate();
+  const { data: settings } = useAppSettings();
+  const { data: skus = [] } = useTopUpSkus();
+  const { data: offers = [] } = useTopUpOffers();
+  const createMutation = useCreateTopUpOrder();
+
+  const activeSkus = skus.filter((sku) => sku.isActive);
+  const [skuId, setSkuId] = useState('');
+  const [supplierId, setSupplierId] = useState('');
+  const [costUsd, setCostUsd] = useState('');
+  const [fxRateBs, setFxRateBs] = useState('');
+  const [salePriceBs, setSalePriceBs] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [trainerNickname, setTrainerNickname] = useState('');
+  const [ptcUsername, setPtcUsername] = useState('');
+  const [paymentLabel, setPaymentLabel] = useState('');
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (settings && fxRateBs === '' && settings.usdBolivianoRate > 0) {
+      setFxRateBs(String(settings.usdBolivianoRate));
+    }
+  }, [settings, fxRateBs]);
+
+  const skuOffers = useMemo(
+    () =>
+      offers
+        .filter((offer) => offer.skuId === skuId && offer.isActive)
+        .sort((a, b) => a.costUsd - b.costUsd),
+    [offers, skuId],
+  );
+
+  useEffect(() => {
+    const cheapest = skuOffers[0];
+    if (!cheapest) {
+      setSupplierId('');
+      return;
+    }
+    setSupplierId(cheapest.supplierId);
+    setCostUsd(String(cheapest.costUsd));
+  }, [skuOffers]);
+
+  const selectedSku = activeSkus.find((sku) => sku.id === skuId);
+  const costUsdNum = Number(costUsd);
+  const fxNum = Number(fxRateBs);
+  const saleNum = Number(salePriceBs);
+  const costBs =
+    costUsdNum > 0 && fxNum > 0 ? computeTopUpCostBs(costUsdNum, fxNum) : 0;
+  const profit = saleNum > 0 ? saleNum - costBs : 0;
+  const perUnit =
+    selectedSku && costUsdNum > 0
+      ? computeTopUpCostPerUnit(
+          costUsdNum,
+          selectedSku.baseUnits,
+          selectedSku.bonusUnits,
+        )
+      : null;
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const payload: Record<string, unknown> = {
+      skuId,
+      supplierId,
+      customerWhatsapp: whatsapp,
+      costUsd: costUsdNum,
+      fxRateBs: fxNum,
+      salePriceBs: saleNum,
+      status: TOPUP_ORDER_STATUSES.DELIVERED,
+    };
+    if (trainerNickname.trim()) payload.trainerNickname = trainerNickname.trim();
+    if (ptcUsername.trim()) payload.ptcUsername = ptcUsername.trim();
+    if (paymentLabel.trim()) payload.paymentLabel = paymentLabel.trim();
+    if (notes.trim()) payload.notes = notes.trim();
+
+    const parsed = createTopUpOrderSchema.safeParse(payload);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Revisá los datos');
+      return;
+    }
+
+    try {
+      await createMutation.mutateAsync(parsed.data);
+      navigate('/app/topups');
+    } catch (err) {
+      setError(getErrorMessage(err, 'No se pudo registrar la venta'));
+    }
+  }
+
+  return (
+    <div className="w-full min-w-0 max-w-full space-y-5">
+      <div>
+        <Link
+          to="/app/topups"
+          className="text-sm font-medium text-brand hover:opacity-80"
+        >
+          ← Volver a pedidos
+        </Link>
+        <h1 className="mt-2 font-display text-[24px] leading-none font-semibold tracking-tight text-fg sm:text-[28px]">
+          Nueva venta Top-Up
+        </h1>
+        <p className="mt-1.5 text-sm text-fg-muted">
+          Pedí PTC por WhatsApp, recargá y registrá costo USD + venta en Bs. No
+          guardamos la contraseña.
+        </p>
+      </div>
+
+      <form
+        onSubmit={(event) => void onSubmit(event)}
+        className="mx-auto w-full max-w-3xl space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-6"
+      >
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-fg">SKU</span>
+          <select
+            className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
+            value={skuId}
+            onChange={(e) => setSkuId(e.target.value)}
+            required
+          >
+            <option value="">Seleccionar producto</option>
+            {activeSkus.map((sku) => (
+              <option key={sku.id} value={sku.id}>
+                {sku.name} · {TOPUP_SKU_KIND_LABELS[sku.kind]}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-fg">Proveedor</span>
+          <select
+            className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
+            value={supplierId}
+            onChange={(e) => {
+              const next = e.target.value;
+              setSupplierId(next);
+              const offer = skuOffers.find((item) => item.supplierId === next);
+              if (offer) setCostUsd(String(offer.costUsd));
+            }}
+            required
+          >
+            <option value="">
+              {skuId
+                ? skuOffers.length === 0
+                  ? 'Sin ofertas — cargá un costo en Ofertas'
+                  : 'Seleccionar proveedor'
+                : 'Elegí un SKU primero'}
+            </option>
+            {skuOffers.map((offer) => (
+              <option key={offer.id} value={offer.supplierId}>
+                {offer.supplierName} ({TOPUP_SUPPLIER_KIND_LABELS[offer.supplierKind]})
+                {' · '}
+                {formatUsd(offer.costUsd)}
+                {offer === skuOffers[0] ? ' · más barato' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label="Costo USD"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={costUsd}
+            onChange={(e) => setCostUsd(e.target.value)}
+            required
+          />
+          <TextField
+            label="Tipo de cambio (Bs por USD)"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={fxRateBs}
+            onChange={(e) => setFxRateBs(e.target.value)}
+            hint="Sale de Configuración; podés cambiarlo si el dólar ya se movió."
+            required
+          />
+          <TextField
+            label="Precio de venta (Bs)"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={salePriceBs}
+            onChange={(e) => setSalePriceBs(e.target.value)}
+            required
+          />
+          <TextField
+            label="Tarjeta / medio (opcional)"
+            value={paymentLabel}
+            onChange={(e) => setPaymentLabel(e.target.value)}
+            placeholder="Tarjeta 1"
+          />
+        </div>
+
+        <div className="rounded-xl border border-border bg-[color-mix(in_srgb,var(--brand)_6%,var(--surface))] px-3 py-3 text-sm">
+          <p className="text-fg">
+            Costo: <span className="font-semibold tabular-nums">{formatBs(costBs)}</span>
+            {' · '}
+            Margen:{' '}
+            <span className="font-semibold tabular-nums">{formatBs(profit)}</span>
+            {perUnit != null ? (
+              <>
+                {' · '}
+                {formatUsd(perUnit)} / unidad
+              </>
+            ) : null}
+          </p>
+        </div>
+
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-fg">WhatsApp del cliente</span>
+          <WhatsappPhoneInput value={whatsapp} onChange={setWhatsapp} />
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            label="Apodo de entrenador"
+            value={trainerNickname}
+            onChange={(e) => setTrainerNickname(e.target.value)}
+          />
+          <TextField
+            label="Usuario PTC (sin contraseña)"
+            value={ptcUsername}
+            onChange={(e) => setPtcUsername(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+
+        <TextField
+          label="Notas"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+
+        {error ? <p className="text-sm text-brand">{error}</p> : null}
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => navigate('/app/topups')}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={createMutation.isPending}>
+            {createMutation.isPending ? 'Guardando…' : 'Registrar venta'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -11,6 +11,7 @@ import { StaffFormPage, StaffPage } from '../features/staff';
 import { SettingsRoutes } from '../features/settings';
 import { PgsharpRoutes } from '../features/pgsharp';
 import { FinanceHubPage } from '../features/finance';
+import { TopUpRoutes } from '../features/topup';
 
 import { AdminShell } from './layout/admin-shell';
 import { ProtectedRoute } from './layout/protected-route';
@@ -39,6 +40,7 @@ export function AppRoutes() {
           />
           <Route path="settings/*" element={<SettingsRoutes />} />
           <Route path="pgsharp/*" element={<PgsharpRoutes />} />
+          <Route path="topups/*" element={<TopUpRoutes />} />
         </Route>
       </Route>
 

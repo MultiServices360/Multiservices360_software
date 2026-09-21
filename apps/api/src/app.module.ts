@@ -5,6 +5,7 @@ import { FinanceModule } from './modules/finance/finance.module';
 import { PgsharpModule } from './modules/pgsharp/pgsharp.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StaffModule } from './modules/staff/staff.module';
+import { TopUpModule } from './modules/topup/topup.module';
 import { ConfigModule } from './core/config/index';
 import { DatabaseModule } from './core/database/index';
 import { MailModule } from './core/mail/index';
@@ -19,6 +20,7 @@ import { MailModule } from './core/mail/index';
     SettingsModule,
     PgsharpModule,
     FinanceModule,
+    TopUpModule,
   ],
 })
 export class AppModule {}

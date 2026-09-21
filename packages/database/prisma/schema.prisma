@@ -14,7 +14,27 @@ datasource db {
 
 enum ProductCategory {
   GAMING //? PGSharp (slots)
-  // TOPUP  //? Comentado por ahora (YAGNI) — recargas tipo Pokémonedas / diamantes FF
+  TOPUP //? Pokémon GO recargas (monedas, pases, tickets, storage)
+}
+
+enum TopUpSupplierKind {
+  MARKETPLACE
+  SELF_OPERATED
+}
+
+enum TopUpSkuKind {
+  POKECOINS
+  BATTLE_PASS
+  POKEMON_STORAGE
+  ITEM_BAG
+  EVENT_TICKET
+  OTHER
+}
+
+enum TopUpOrderStatus {
+  PENDING
+  DELIVERED
+  FAILED
 }
 
 enum SlotStatus {
@@ -88,6 +108,7 @@ model User {
   passwordResetTokens     PasswordResetToken[]
   priceCorrectionsRequested PriceCorrectionRequest[] @relation("PriceCorrectionRequestedBy")
   priceCorrectionsReviewed  PriceCorrectionRequest[] @relation("PriceCorrectionReviewedBy")
+  topUpOrdersSold           TopUpOrder[]             @relation("TopUpOrdersSoldBy")
 
   @@map("users")
 }
@@ -176,7 +197,8 @@ model Product {
   createdAt DateTime        @default(now()) @map("created_at")
   updatedAt DateTime        @updatedAt @map("updated_at")
 
-  sales Sale[]
+  sales     Sale[]
+  topUpSkus TopUpSku[]
 
   @@map("products")
 }
@@ -202,6 +224,7 @@ model Sale {
   product           Product                  @relation(fields: [productId], references: [id])
   gamingDevice      GamingDevice?            @relation(fields: [gamingDeviceId], references: [id])
   priceCorrections  PriceCorrectionRequest[]
+  topUpOrder        TopUpOrder?
 
   @@index([gamingDeviceId])
   @@index([claimId])
@@ -405,26 +428,90 @@ model GamingDeviceHistory {
 }
 
 // ────────────────────────────────────────────
-//* TopUp Stock — comentado por ahora (YAGNI)
-//* Se implementará en el futuro para recargas tipo:
-//*   - Pokémonedas
-//*   - Diamantes de Free Fire
-//*   - Cualquier stock de unidades comprado al mayorista
+//* Top-Ups Pokémon GO — catálogo + proveedores + pedidos (sin stock almacén)
 // ────────────────────────────────────────────
 
-// model TopUpStock {
-//   id             String   @id @default(cuid())
-//   platform       String // "pokemonedas", "freefire_diamonds", etc.
-//   description    String // "1200 Pokémonedas", "1080 Diamantes FF"
-//   unitsBought    Int      @map("units_bought") // cantidad de unidades compradas
-//   unitCostPrice  Decimal  @map("unit_cost_price") // costo por unidad
-//   unitSalePrice  Decimal  @map("unit_sale_price") // precio de venta por unidad
-//   totalCost      Decimal  @map("total_cost") // unitsBought × unitCostPrice
-//   unitsAvailable Int      @map("units_available") // stock restante
-//   purchaseDate   DateTime @map("purchase_date")
-//   notes          String?
-//   createdAt      DateTime @default(now()) @map("created_at")
-//   updatedAt      DateTime @updatedAt @map("updated_at")
-//
-//   @@map("topup_stock")
-// }
+model TopUpSupplier {
+  id         String            @id @default(cuid())
+  name       String
+  kind       TopUpSupplierKind
+  regionCode String?           @map("region_code")
+  notes      String?
+  isActive   Boolean           @default(true) @map("is_active")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+
+  offers TopUpOffer[]
+  orders TopUpOrder[]
+
+  @@index([isActive])
+  @@map("topup_suppliers")
+}
+
+model TopUpSku {
+  id              String       @id @default(cuid())
+  productId       String       @unique @map("product_id")
+  kind            TopUpSkuKind
+  name            String
+  baseUnits       Int          @map("base_units")
+  bonusUnits      Int          @default(0) @map("bonus_units")
+  officialUsdHint Decimal?     @map("official_usd_hint")
+  isActive        Boolean      @default(true) @map("is_active")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  product Product      @relation(fields: [productId], references: [id])
+  offers  TopUpOffer[]
+  orders  TopUpOrder[]
+
+  @@index([kind, isActive])
+  @@map("topup_skus")
+}
+
+model TopUpOffer {
+  id         String   @id @default(cuid())
+  supplierId String   @map("supplier_id")
+  skuId      String   @map("sku_id")
+  costUsd    Decimal  @map("cost_usd")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  supplier TopUpSupplier @relation(fields: [supplierId], references: [id])
+  sku      TopUpSku      @relation(fields: [skuId], references: [id])
+
+  @@unique([supplierId, skuId])
+  @@index([skuId, isActive])
+  @@map("topup_offers")
+}
+
+model TopUpOrder {
+  id               String           @id @default(cuid())
+  skuId            String           @map("sku_id")
+  supplierId       String           @map("supplier_id")
+  saleId           String           @unique @map("sale_id")
+  soldByUserId     String           @map("sold_by_user_id")
+  customerWhatsapp String           @map("customer_whatsapp")
+  trainerNickname  String?          @map("trainer_nickname")
+  ptcUsername      String?          @map("ptc_username")
+  costUsd          Decimal          @map("cost_usd")
+  fxRateBs         Decimal          @map("fx_rate_bs")
+  costBs           Decimal          @map("cost_bs")
+  salePriceBs      Decimal          @map("sale_price_bs")
+  status           TopUpOrderStatus @default(DELIVERED)
+  paymentLabel     String?          @map("payment_label")
+  notes            String?
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  sku      TopUpSku      @relation(fields: [skuId], references: [id])
+  supplier TopUpSupplier @relation(fields: [supplierId], references: [id])
+  sale     Sale          @relation(fields: [saleId], references: [id])
+  soldBy   User          @relation("TopUpOrdersSoldBy", fields: [soldByUserId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([customerWhatsapp])
+  @@index([skuId])
+  @@index([supplierId])
+  @@map("topup_orders")
+}
