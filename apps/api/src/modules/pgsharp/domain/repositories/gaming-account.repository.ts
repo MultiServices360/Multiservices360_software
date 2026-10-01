@@ -14,6 +14,8 @@ export type AssignSlotInput = {
   deviceId: string;
   customerWhatsapp: string;
   customerName: string;
+  customerId?: string;
+  customerUsername?: string;
   pricePaid: number;
   productId: string;
   notes?: string;

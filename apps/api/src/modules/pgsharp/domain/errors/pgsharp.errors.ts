@@ -81,6 +81,24 @@ export class ProductNotFoundError extends Error {
   }
 }
 
+export class AssignCustomerNotFoundError extends Error {
+  readonly httpStatus = 404 as const;
+
+  constructor(id: string) {
+    super(`No se encontró el cliente con id ${id}`);
+    this.name = 'AssignCustomerNotFoundError';
+  }
+}
+
+export class AssignCustomerUsernameTakenError extends Error {
+  readonly httpStatus = 409 as const;
+
+  constructor(username: string) {
+    super(`El usuario @${username} ya pertenece a otro cliente`);
+    this.name = 'AssignCustomerUsernameTakenError';
+  }
+}
+
 export class RenewRequiresAllOccupiedError extends Error {
   readonly httpStatus = 400 as const;
 

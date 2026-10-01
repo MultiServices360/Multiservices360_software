@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from './modules/auth/auth.module';
+import { CustomersModule } from './modules/customers/customers.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { PgsharpModule } from './modules/pgsharp/pgsharp.module';
 import { SettingsModule } from './modules/settings/settings.module';
@@ -21,6 +22,7 @@ import { MailModule } from './core/mail/index';
     PgsharpModule,
     FinanceModule,
     TopUpModule,
+    CustomersModule,
   ],
 })
 export class AppModule {}

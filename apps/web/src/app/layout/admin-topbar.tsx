@@ -87,6 +87,7 @@ function crumbLabel(pathname: string): string {
   if (pathname.startsWith('/app/pgsharp/buscar')) return 'Buscar';
   if (pathname.startsWith('/app/pgsharp')) return 'PGSharp';
   if (pathname.startsWith('/app/topups')) return 'Top-Ups';
+  if (pathname.startsWith('/app/clientes')) return 'Clientes';
   if (pathname.startsWith('/app/settings')) return 'Configuración';
   return 'Admin';
 }

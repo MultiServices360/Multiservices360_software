@@ -3,6 +3,7 @@ import type { AssignGamingSlotDto } from '@ms360/shared';
 
 import {
   GamingAccountRepository,
+  type AssignSlotInput,
   type AssignSlotResult,
 } from '../../domain/repositories/gaming-account.repository';
 
@@ -16,15 +17,7 @@ export class AssignGamingSlotUseCase {
     deviceId: string,
     dto: AssignGamingSlotDto,
   ): Promise<AssignSlotResult> {
-    const input: {
-      deviceId: string;
-      customerWhatsapp: string;
-      customerName: string;
-      pricePaid: number;
-      productId: string;
-      notes?: string;
-      clientStartDate?: Date;
-    } = {
+    const input: AssignSlotInput = {
       deviceId,
       customerWhatsapp: dto.customerWhatsapp,
       customerName: dto.customerName,
@@ -32,6 +25,10 @@ export class AssignGamingSlotUseCase {
       productId: dto.productId,
     };
 
+    if (dto.customerId !== undefined) input.customerId = dto.customerId;
+    if (dto.customerUsername !== undefined) {
+      input.customerUsername = dto.customerUsername;
+    }
     if (dto.notes !== undefined) input.notes = dto.notes;
     if (dto.clientStartDate !== undefined) {
       input.clientStartDate = dto.clientStartDate;
