@@ -278,6 +278,7 @@ model Expense {
 
 model Customer {
   id        String   @id @default(cuid())
+  username  String?  @unique // usuario interno que el cliente dicta para recompras
   name      String
   whatsapp  String?
   email     String?
@@ -288,6 +289,7 @@ model Customer {
   sales         Sale[]
   gamingDevices GamingDevice[]
 
+  @@index([whatsapp])
   @@map("customers")
 }
 

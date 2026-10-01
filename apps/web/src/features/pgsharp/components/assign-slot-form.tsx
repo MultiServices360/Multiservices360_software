@@ -1,5 +1,7 @@
 import { FormEvent } from 'react';
+import { normalizeCustomerUsername } from '@ms360/shared';
 
+import { CustomerPicker, type CustomerListItem } from '../../customers';
 import {
   Button,
   inputBaseClass,
@@ -9,15 +11,20 @@ import {
 import type { GamingProduct } from '../api/pgsharp-api';
 
 type AssignSlotFormProps = {
+  selectedCustomer: CustomerListItem | null;
   customerName: string;
   customerWhatsapp: string;
+  customerUsername: string;
   pricePaid: string;
   clientStartDate: string;
   productId: string;
   products: GamingProduct[];
   saving: boolean;
+  onSelectCustomer: (customer: CustomerListItem) => void;
+  onClearCustomer: () => void;
   onCustomerNameChange: (value: string) => void;
   onCustomerWhatsappChange: (value: string) => void;
+  onCustomerUsernameChange: (value: string) => void;
   onPricePaidChange: (value: string) => void;
   onClientStartDateChange: (value: string) => void;
   onProductIdChange: (value: string) => void;
@@ -26,43 +33,80 @@ type AssignSlotFormProps = {
 };
 
 export function AssignSlotForm({
+  selectedCustomer,
   customerName,
   customerWhatsapp,
+  customerUsername,
   pricePaid,
   clientStartDate,
   productId,
   products,
   saving,
+  onSelectCustomer,
+  onClearCustomer,
   onCustomerNameChange,
   onCustomerWhatsappChange,
+  onCustomerUsernameChange,
   onPricePaidChange,
   onClientStartDateChange,
   onProductIdChange,
   onSubmit,
   onCancel,
 }: AssignSlotFormProps) {
+  const showNameField = !selectedCustomer;
+  const showWhatsappField = !selectedCustomer || !selectedCustomer.whatsapp;
+  const showUsernameField = !selectedCustomer || !selectedCustomer.username;
+  const normalizedUsername = normalizeCustomerUsername(customerUsername);
+
   return (
     <form
       className="w-full min-w-0 space-y-4 rounded-2xl border border-border/80 bg-surface p-4 shadow-[0_8px_28px_rgba(40,10,10,0.06)] sm:p-6"
       onSubmit={onSubmit}
     >
-      <TextField
-        label="Nombre cliente"
-        value={customerName}
-        onChange={(e) => onCustomerNameChange(e.target.value)}
-        placeholder="Juan"
-        required
+      <CustomerPicker
+        selected={selectedCustomer}
+        onSelect={onSelectCustomer}
+        onClear={onClearCustomer}
+        disabled={saving}
       />
-      <label className="block space-y-1 text-sm">
-        <span className="font-medium text-fg">WhatsApp</span>
-        <WhatsappPhoneInput
-          value={customerWhatsapp}
-          onChange={onCustomerWhatsappChange}
+      {showNameField ? (
+        <TextField
+          label="Nombre cliente"
+          value={customerName}
+          onChange={(e) => onCustomerNameChange(e.target.value)}
+          placeholder="Juan"
+          required
         />
-        <span className="block text-[12px] text-fg-muted">
-          Elegí el país (bandera) y anotá solo el número. Se guarda como +591…
-        </span>
-      </label>
+      ) : null}
+      {showWhatsappField ? (
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-fg">WhatsApp</span>
+          <WhatsappPhoneInput
+            value={customerWhatsapp}
+            onChange={onCustomerWhatsappChange}
+          />
+          <span className="block text-[12px] text-fg-muted">
+            Elegí el país (bandera) y anotá solo el número. Se guarda como +591…
+          </span>
+        </label>
+      ) : null}
+      {showUsernameField ? (
+        <TextField
+          label="Usuario (para la próxima compra)"
+          value={customerUsername}
+          onChange={(e) => onCustomerUsernameChange(e.target.value)}
+          placeholder="opcional, ej. juanperez"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          startAdornment={<span className="text-sm">@</span>}
+          hint={
+            normalizedUsername
+              ? `Se guarda como @${normalizedUsername}`
+              : 'Opcional. Dáselo al cliente para que lo dicte la próxima vez.'
+          }
+        />
+      ) : null}
       <TextField
         label="Precio cobrado (Bs)"
         type="number"

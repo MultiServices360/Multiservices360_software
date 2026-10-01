@@ -8,6 +8,7 @@ import {
   GAMING_ACCOUNTS_MAX_PAGE_SIZE,
   GamingAccountStatusFilterList,
 } from "../../utils/gaming-health";
+import { customerUsernameSchema } from "../customers/customer.schema";
 import { whatsappSchema } from "../fields/whatsapp.schema";
 
 const pgsharpKeySchema = z
@@ -129,6 +130,8 @@ export const assignGamingSlotSchema = z.object({
   productId: z.uuid({ error: "productId inválido" }),
   notes: z.string().max(1000).optional(),
   clientStartDate: z.coerce.date().optional(),
+  customerId: z.string().min(1).optional(),
+  customerUsername: customerUsernameSchema.optional(),
 });
 
 export const gamingAccountIdSchema = z.object({

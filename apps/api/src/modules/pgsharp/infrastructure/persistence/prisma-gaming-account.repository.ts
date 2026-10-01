@@ -15,6 +15,8 @@ import { PostgresqlService } from '../../../../core/database';
 import { GamingAccount } from '../../domain/entities/gaming-account.entity';
 import type { PriceCorrectionRequest } from '../../domain/entities/price-correction.entity';
 import {
+  AssignCustomerNotFoundError,
+  AssignCustomerUsernameTakenError,
   GamingAccountAlreadyExistsError,
   GamingAccountNotFoundError,
   GamingDeviceHasHistoryError,
@@ -332,11 +334,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           throw new ProductNotFoundError(input.productId);
         }
 
-        const customer = await upsertCustomer(
-          tx,
-          input.customerWhatsapp,
-          input.customerName,
-        );
+        const customer = await this.resolveAssignCustomer(tx, input);
+        const customerWhatsapp = customer.whatsapp ?? input.customerWhatsapp;
 
         const clientStartDate =
           input.clientStartDate ?? device.gamingAccount.accountStartDate;
@@ -349,7 +348,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           data: {
             status: 'OCCUPIED',
             customerId: customer.id,
-            customerWhatsapp: input.customerWhatsapp,
+            customerWhatsapp,
             clientStartDate,
             pricePaid: input.pricePaid,
             notes: input.notes ?? null,
@@ -360,7 +359,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           data: {
             id: randomUUID(),
             deviceId: device.id,
-            customerWhatsapp: input.customerWhatsapp,
+            customerWhatsapp,
             accountEndDate: device.gamingAccount.accountEndDate,
             clientStartDate,
             clientEndDate: device.gamingAccount.accountEndDate,
@@ -397,6 +396,39 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+  }
+
+  private async resolveAssignCustomer(
+    tx: Prisma.TransactionClient,
+    input: AssignSlotInput,
+  ) {
+    const customer =
+      input.customerId !== undefined
+        ? await tx.customer.findUnique({ where: { id: input.customerId } })
+        : await upsertCustomer(tx, input.customerWhatsapp, input.customerName);
+    if (!customer) {
+      throw new AssignCustomerNotFoundError(input.customerId ?? '');
+    }
+
+    const data: Prisma.CustomerUpdateInput = {};
+    if (!customer.whatsapp) {
+      data.whatsapp = input.customerWhatsapp;
+    }
+    if (input.customerUsername !== undefined && !customer.username) {
+      const owner = await tx.customer.findUnique({
+        where: { username: input.customerUsername },
+        select: { id: true },
+      });
+      if (owner && owner.id !== customer.id) {
+        throw new AssignCustomerUsernameTakenError(input.customerUsername);
+      }
+      data.username = input.customerUsername;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return customer;
+    }
+    return tx.customer.update({ where: { id: customer.id }, data });
   }
 
   async updateSlot(input: UpdateSlotInput): Promise<SlotActionResult> {

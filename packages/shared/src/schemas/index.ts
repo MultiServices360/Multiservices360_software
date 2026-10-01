@@ -7,4 +7,5 @@ export * from "./gaming/product.schema";
 export * from "./settings/app-settings.schema";
 export * from "./finance/finance.schema";
 export * from "./topup/topup.schema";
+export * from "./customers/customer.schema";
 

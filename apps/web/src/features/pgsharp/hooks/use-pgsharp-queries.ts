@@ -37,6 +37,7 @@ import {
   updateGamingSlot,
   type RenewalsStatus,
 } from '../api/pgsharp-api';
+import { customersKeys } from '../../customers/hooks/customers-keys';
 import { pgsharpKeys } from './pgsharp-keys';
 
 export function useGamingAccounts(
@@ -131,6 +132,7 @@ export function useAssignGamingSlot() {
         pgsharpKeys.account(result.account.id),
         result.account,
       );
+      void queryClient.invalidateQueries({ queryKey: customersKeys.all });
       await invalidateGaming(queryClient);
     },
   });

@@ -82,6 +82,22 @@ function IconStaff({ className }: { className?: string }) {
   );
 }
 
+function IconCustomer({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.75" />
+      <circle cx="9" cy="10.5" r="2.25" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M5.5 16.5c.6-1.8 1.9-2.75 3.5-2.75s2.9.95 3.5 2.75"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <path d="M15 9.5h3M15 13h3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function IconBolt({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -307,6 +323,15 @@ function SidebarNav({
       >
         <IconDashboard className={iconClass} />
         {collapsed ? null : <span>Dashboard</span>}
+      </NavLink>
+
+      <NavLink
+        to="/app/clientes"
+        title={collapsed ? 'Clientes' : undefined}
+        className={({ isActive }) => navItemClass(isActive, collapsed)}
+      >
+        <IconCustomer className={iconClass} />
+        {collapsed ? null : <span>Clientes</span>}
       </NavLink>
 
       <SectionLabel label="Gaming & Servicios" collapsed={collapsed} />

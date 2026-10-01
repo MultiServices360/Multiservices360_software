@@ -3,9 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   buildPgsharpDirectKeyTemplate,
   buildPgsharpWhatsAppTemplate,
+  type AssignGamingSlotDto,
 } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
+import type { CustomerListItem } from '../../customers';
 import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button } from '../../../shared/ui';
@@ -33,8 +35,11 @@ export function AssignSlotPage() {
   const assignMutation = useAssignGamingSlot();
   const createProductMutation = useCreateGamingProduct();
 
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<CustomerListItem | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerWhatsapp, setCustomerWhatsapp] = useState('');
+  const [customerUsername, setCustomerUsername] = useState('');
   const [pricePaid, setPricePaid] = useState('');
   const [clientStartDate, setClientStartDate] = useState('');
   const [defaultSlotPrice, setDefaultSlotPrice] = useState(22);
@@ -87,22 +92,36 @@ export function AssignSlotPage() {
     return created.id;
   }
 
+  function selectCustomer(customer: CustomerListItem) {
+    setSelectedCustomer(customer);
+    setCustomerName(customer.name);
+    setCustomerWhatsapp(customer.whatsapp ?? '');
+    setCustomerUsername('');
+  }
+
+  function clearCustomer() {
+    setSelectedCustomer(null);
+    setCustomerName('');
+    setCustomerWhatsapp('');
+    setCustomerUsername('');
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!deviceId || !account) return;
     setError(null);
     try {
       const resolvedProductId = productId || (await ensureProduct());
-      const result = await assignMutation.mutateAsync({
-        deviceId,
-        dto: {
-          customerName,
-          customerWhatsapp,
-          pricePaid: Number(pricePaid),
-          productId: resolvedProductId,
-          clientStartDate: clientStartDate ? new Date(clientStartDate) : undefined,
-        },
-      });
+      const dto: AssignGamingSlotDto = {
+        customerName,
+        customerWhatsapp,
+        pricePaid: Number(pricePaid),
+        productId: resolvedProductId,
+      };
+      if (clientStartDate) dto.clientStartDate = new Date(clientStartDate);
+      if (selectedCustomer) dto.customerId = selectedCustomer.id;
+      if (customerUsername.trim()) dto.customerUsername = customerUsername;
+      const result = await assignMutation.mutateAsync({ deviceId, dto });
       setClaimId(result.claimId);
       setRawKey(result.account.pgsharpKey);
       setDirectKeyCopy(buildPgsharpDirectKeyTemplate(result.account.pgsharpKey));
@@ -268,15 +287,20 @@ export function AssignSlotPage() {
         </div>
       ) : (
         <AssignSlotForm
+          selectedCustomer={selectedCustomer}
           customerName={customerName}
           customerWhatsapp={customerWhatsapp}
+          customerUsername={customerUsername}
           pricePaid={pricePaid}
           clientStartDate={clientStartDate}
           productId={productId}
           products={products}
           saving={saving}
+          onSelectCustomer={selectCustomer}
+          onClearCustomer={clearCustomer}
           onCustomerNameChange={setCustomerName}
           onCustomerWhatsappChange={setCustomerWhatsapp}
+          onCustomerUsernameChange={setCustomerUsername}
           onPricePaidChange={setPricePaid}
           onClientStartDateChange={setClientStartDate}
           onProductIdChange={setProductId}
