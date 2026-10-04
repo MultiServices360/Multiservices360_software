@@ -1,9 +1,16 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { USER_ROLES } from '@ms360/shared';
 
 import { useAuthStore } from '../../auth/store/auth-store';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { readReturnTo } from '../../../shared/hooks/use-listing-search-params';
 import { Button, CountrySelect, TextField, WhatsappPhoneInput } from '../../../shared/ui';
 import type { StaffMember } from '../api/staff-api';
 import {
@@ -53,6 +60,8 @@ type StaffFormPageProps = {
 
 export function StaffFormPage({ mode }: StaffFormPageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = readReturnTo(location.state, '/app/staff');
   const { id } = useParams<{ id: string }>();
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'ADMIN';
@@ -107,7 +116,7 @@ export function StaffFormPage({ mode }: StaffFormPageProps) {
       } else {
         await createMutation.mutateAsync(payload);
       }
-      navigate('/app/staff');
+      navigate(returnTo);
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo guardar el staff'));
     }
@@ -123,7 +132,7 @@ export function StaffFormPage({ mode }: StaffFormPageProps) {
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6">
       <div>
         <Link
-          to="/app/staff"
+          to={returnTo}
           className="text-sm font-medium text-brand transition hover:opacity-80"
         >
           ← Volver a Staff

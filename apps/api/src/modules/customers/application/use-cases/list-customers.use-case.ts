@@ -16,6 +16,7 @@ export class ListCustomersUseCase {
       page: query.page,
       pageSize: query.pageSize,
       usernameFilter: query.usernameFilter,
+      advanceFilter: query.advanceFilter,
     };
     const q = query.q?.trim();
     if (q) filter.q = q;

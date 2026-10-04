@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
@@ -12,6 +12,11 @@ import {
   type AccountHealth,
 } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import {
+  useListingQueryParam,
+  useListingReturnPath,
+  useListingSearchParams,
+} from '../../../shared/hooks/use-listing-search-params';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import { PageToolbar, SegmentedControl } from '../../../shared/ui';
 import {
@@ -26,12 +31,26 @@ type StatusFilter = 'todos' | AccountHealth;
 
 const PGSHARP_RENEWALS_VIEW_KEY = 'ms360-pgsharp-renewals-view';
 
+const LISTING_DEFAULTS = {
+  status: 'pendiente',
+  q: '',
+} as const;
+
 const STATUS_OPTIONS = [
   { value: 'todos' as const, label: 'Todos' },
   { value: 'activo' as const, label: 'Activo' },
   { value: 'pendiente' as const, label: 'Por vencer' },
   { value: 'expirado' as const, label: 'Expirado' },
 ];
+
+function isStatusFilter(value: string): value is StatusFilter {
+  return (
+    value === 'todos' ||
+    value === 'activo' ||
+    value === 'pendiente' ||
+    value === 'expirado'
+  );
+}
 
 function parsePlan(raw: string | null): GamingBillingCycle | undefined {
   if (raw === GAMING_BILLING_CYCLES.MONTHLY)
@@ -78,10 +97,22 @@ function StatCard({
 }
 
 export function RenewalsBoardPage() {
-  const [params] = useSearchParams();
-  const billingCycle = parsePlan(params.get('plan'));
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('pendiente');
-  const [query, setQuery] = useState('');
+  const [urlParams] = useSearchParams();
+  const billingCycle = parsePlan(urlParams.get('plan'));
+  const returnTo = useListingReturnPath();
+  const { getParam, setParams } = useListingSearchParams({
+    ...LISTING_DEFAULTS,
+  });
+  const statusRaw = getParam('status');
+  const statusFilter: StatusFilter = isStatusFilter(statusRaw)
+    ? statusRaw
+    : 'pendiente';
+  const listingQ = getParam('q');
+  const setDebouncedQuery = useCallback(
+    (q: string) => setParams({ q }),
+    [setParams],
+  );
+  const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
   const [mailboxOpen, setMailboxOpen] = useState(false);
   const [viewMode, setViewMode] = usePersistedViewMode(
     PGSHARP_RENEWALS_VIEW_KEY,
@@ -110,7 +141,7 @@ export function RenewalsBoardPage() {
   }, [accounts]);
 
   const filtered = useMemo(() => {
-    const q = query.trim();
+    const q = listingQ.trim();
     return accounts
       .filter((account) => {
         if (q) {
@@ -142,7 +173,7 @@ export function RenewalsBoardPage() {
           q ? 'todos' : statusFilter,
         ),
       );
-  }, [accounts, query, statusFilter]);
+  }, [accounts, listingQ, statusFilter]);
 
   const planLabel =
     billingCycle === 'MONTHLY'
@@ -215,7 +246,7 @@ export function RenewalsBoardPage() {
             ariaLabel="Filtrar renovaciones por estado"
             options={STATUS_OPTIONS}
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(status) => setParams({ status })}
             size="sm"
           />
         }
@@ -228,9 +259,17 @@ export function RenewalsBoardPage() {
       ) : filtered.length === 0 ? (
         <AccountsEmptyState>No hay KEY en este filtro.</AccountsEmptyState>
       ) : viewMode === 'grid' ? (
-        <AccountsGridView accounts={filtered} showPlan={!billingCycle} />
+        <AccountsGridView
+          accounts={filtered}
+          showPlan={!billingCycle}
+          returnTo={returnTo}
+        />
       ) : (
-        <AccountsListView accounts={filtered} showPlan={!billingCycle} />
+        <AccountsListView
+          accounts={filtered}
+          showPlan={!billingCycle}
+          returnTo={returnTo}
+        />
       )}
 
       <CreateMailboxDialog

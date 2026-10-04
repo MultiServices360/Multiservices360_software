@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   buildPgsharpDirectKeyTemplate,
   buildPgsharpWhatsAppTemplate,
@@ -8,6 +8,7 @@ import {
 
 import { useAuthStore } from '../../auth/store/auth-store';
 import type { CustomerListItem } from '../../customers';
+import { useCustomerProfile } from '../../customers/hooks/use-customers-queries';
 import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button } from '../../../shared/ui';
@@ -21,6 +22,8 @@ import {
 
 export function AssignSlotPage() {
   const { id, deviceId } = useParams<{ id: string; deviceId: string }>();
+  const [searchParams] = useSearchParams();
+  const prefillCustomerId = searchParams.get('customerId') ?? undefined;
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
 
@@ -31,6 +34,7 @@ export function AssignSlotPage() {
   } = useGamingAccount(id);
   const { data: products = [] } = useGamingProducts();
   const { data: settings } = useAppSettings();
+  const { data: prefillProfile } = useCustomerProfile(prefillCustomerId);
 
   const assignMutation = useAssignGamingSlot();
   const createProductMutation = useCreateGamingProduct();
@@ -52,12 +56,17 @@ export function AssignSlotPage() {
   const [copiedWa, setCopiedWa] = useState(false);
   const [copiedDirect, setCopiedDirect] = useState(false);
   const [copiedRawKey, setCopiedRawKey] = useState(false);
+  const [prefilledFromQuery, setPrefilledFromQuery] = useState(false);
 
   useEffect(() => {
     if (!settings) return;
     setDefaultSlotPrice(settings.defaultSlotSalePriceBs);
-    setPricePaid(String(settings.defaultSlotSalePriceBs));
   }, [settings]);
+
+  useEffect(() => {
+    if (!settings || selectedCustomer) return;
+    setPricePaid(String(settings.defaultSlotSalePriceBs));
+  }, [settings, selectedCustomer]);
 
   useEffect(() => {
     if (account?.accountStartDate) {
@@ -96,7 +105,12 @@ export function AssignSlotPage() {
     setSelectedCustomer(customer);
     setCustomerName(customer.name);
     setCustomerWhatsapp(customer.whatsapp ?? '');
-    setCustomerUsername('');
+    setCustomerUsername(customer.username ?? '');
+    if (customer.advanceBalance > 0) {
+      setPricePaid(String(customer.advanceBalance));
+    } else {
+      setPricePaid(String(defaultSlotPrice));
+    }
   }
 
   function clearCustomer() {
@@ -104,7 +118,24 @@ export function AssignSlotPage() {
     setCustomerName('');
     setCustomerWhatsapp('');
     setCustomerUsername('');
+    setPricePaid(String(defaultSlotPrice));
+    setPrefilledFromQuery(false);
   }
+
+  useEffect(() => {
+    if (!prefillProfile || prefilledFromQuery) return;
+    selectCustomer({
+      id: prefillProfile.id,
+      username: prefillProfile.username,
+      name: prefillProfile.name,
+      whatsapp: prefillProfile.whatsapp,
+      notes: prefillProfile.notes,
+      advanceBalance: prefillProfile.advanceBalance,
+      purchasesCount: prefillProfile.stats.purchasesCount,
+      createdAt: prefillProfile.createdAt,
+    });
+    setPrefilledFromQuery(true);
+  }, [prefillProfile, prefilledFromQuery, defaultSlotPrice]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -130,14 +161,20 @@ export function AssignSlotPage() {
         : result.account.accountStartDate;
       const durationLabel =
         result.account.billingCycle === 'QUARTERLY' ? '3 Meses' : '1 Mes';
-      setWaCopy(
-        buildPgsharpWhatsAppTemplate({
+      const assignedDevice = result.account.devices.find(
+        (item) => item.id === result.deviceId,
+      );
+      const templateInput: Parameters<typeof buildPgsharpWhatsAppTemplate>[0] =
+        {
           pgsharpKey: result.account.pgsharpKey,
           claimId: result.claimId,
           acquiredAt: acquiredDate,
           durationLabel,
-        }),
-      );
+        };
+      if (assignedDevice?.customerUsername) {
+        templateInput.customerUsername = assignedDevice.customerUsername;
+      }
+      setWaCopy(buildPgsharpWhatsAppTemplate(templateInput));
     } catch (err) {
       setError(getErrorMessage(err, 'No se pudo asignar el slot'));
     }

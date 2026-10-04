@@ -4,9 +4,17 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { CreateCustomerDto, UpdateCustomerDto } from '@ms360/shared';
+import type {
+  AddCustomerAdvanceDto,
+  CreateCustomerDto,
+  UpdateCustomerDto,
+} from '@ms360/shared';
 
+import { financeKeys } from '../../finance/hooks/finance-keys';
+import { pgsharpKeys } from '../../pgsharp/hooks/pgsharp-keys';
 import {
+  addCustomerAdvance,
+  clearCustomerAdvance,
   createCustomer,
   fetchCustomerProfile,
   listCustomers,
@@ -32,13 +40,17 @@ export function useCustomerProfile(id: string | undefined) {
   });
 }
 
+function invalidateCustomers(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: customersKeys.all });
+  void queryClient.invalidateQueries({ queryKey: pgsharpKeys.all });
+  void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+}
+
 export function useCreateCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (dto: CreateCustomerDto) => createCustomer(dto),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: customersKeys.all });
-    },
+    onSuccess: () => invalidateCustomers(queryClient),
   });
 }
 
@@ -47,8 +59,29 @@ export function useUpdateCustomer() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateCustomerDto }) =>
       updateCustomer(id, dto),
+    onSuccess: () => invalidateCustomers(queryClient),
+  });
+}
+
+export function useAddCustomerAdvance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: AddCustomerAdvanceDto }) =>
+      addCustomerAdvance(id, dto),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: customersKeys.all });
+      void queryClient.invalidateQueries({ queryKey: pgsharpKeys.all });
+    },
+  });
+}
+
+export function useClearCustomerAdvance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => clearCustomerAdvance(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: customersKeys.all });
+      void queryClient.invalidateQueries({ queryKey: pgsharpKeys.all });
     },
   });
 }

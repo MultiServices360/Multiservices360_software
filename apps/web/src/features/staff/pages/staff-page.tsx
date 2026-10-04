@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 import { resendVerification } from '../../auth/api/auth-api';
 import { useAuthStore } from '../../auth/store/auth-store';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import {
+  useListingQueryParam,
+  useListingReturnPath,
+  useListingSearchParams,
+} from '../../../shared/hooks/use-listing-search-params';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import {
   PageToolbar,
@@ -26,6 +31,13 @@ import { useStaffRealtime } from '../hooks/use-staff-realtime';
 type StaffFilter = 'all' | 'active' | 'inactive' | 'mail_pending';
 
 const STAFF_VIEW_KEY = 'ms360-staff-view';
+const PAGE_SIZE = 12;
+
+const LISTING_DEFAULTS = {
+  page: '1',
+  q: '',
+  filter: 'all',
+} as const;
 
 const STAFF_FILTER_OPTIONS = [
   { value: 'all' as const, label: 'Todos' },
@@ -34,17 +46,36 @@ const STAFF_FILTER_OPTIONS = [
   { value: 'mail_pending' as const, label: 'Pendiente' },
 ] as const;
 
+function isStaffFilter(value: string): value is StaffFilter {
+  return (
+    value === 'all' ||
+    value === 'active' ||
+    value === 'inactive' ||
+    value === 'mail_pending'
+  );
+}
+
 export function StaffPage() {
   const navigate = useNavigate();
+  const returnTo = useListingReturnPath();
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'ADMIN';
-  const [page, setPage] = useState(1);
-  const [pageSize] = useState(12);
+  const { getParam, setParams } = useListingSearchParams({
+    ...LISTING_DEFAULTS,
+  });
+  const page = Math.max(1, Number(getParam('page')) || 1);
+  const filterRaw = getParam('filter');
+  const staffFilter: StaffFilter = isStaffFilter(filterRaw)
+    ? filterRaw
+    : 'all';
+  const listingQ = getParam('q');
+  const setDebouncedQuery = useCallback(
+    (q: string) => setParams({ q, page: '1' }),
+    [setParams],
+  );
+  const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
   const [message, setMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [staffFilter, setStaffFilter] = useState<StaffFilter>('all');
   const [viewMode, setViewMode] = usePersistedViewMode(STAFF_VIEW_KEY);
 
   const {
@@ -52,7 +83,7 @@ export function StaffPage() {
     isLoading,
     error: listError,
   } = useStaffList(
-    { page, pageSize, q: debouncedQuery, status: staffFilter },
+    { page, pageSize: PAGE_SIZE, q: listingQ, status: staffFilter },
     isAdmin,
   );
   const deactivateMutation = useDeactivateStaff();
@@ -65,16 +96,9 @@ export function StaffPage() {
   const loading = isLoading;
   const error =
     actionError ??
-    (listError ? getErrorMessage(listError, 'No se pudo cargar el listado de staff') : null);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
-    return () => window.clearTimeout(id);
-  }, [query]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedQuery, staffFilter]);
+    (listError
+      ? getErrorMessage(listError, 'No se pudo cargar el listado de staff')
+      : null);
 
   const activeCount = staff.filter((m) => m.isActive).length;
   const onlineCount = staff.filter((m) => {
@@ -118,7 +142,10 @@ export function StaffPage() {
   }
 
   const memberActions: StaffMemberActions = {
-    onEdit: (member) => navigate(`/app/staff/${member.id}/editar`),
+    onEdit: (member) =>
+      navigate(`/app/staff/${member.id}/editar`, {
+        state: { returnTo },
+      }),
     onDeactivate: (id) => void onDeactivate(id),
     onRequestReset: (id) => void onRequestReset(id),
     onResendMail: (member) => void onResendMail(member),
@@ -165,7 +192,7 @@ export function StaffPage() {
             ariaLabel="Filtrar staff"
             options={STAFF_FILTER_OPTIONS}
             value={staffFilter}
-            onChange={setStaffFilter}
+            onChange={(filter) => setParams({ filter, page: '1' })}
             size="sm"
           />
         }
@@ -186,9 +213,9 @@ export function StaffPage() {
       {!loading && total > 0 ? (
         <Pagination
           page={page}
-          pageSize={pageSize}
+          pageSize={PAGE_SIZE}
           total={total}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => setParams({ page: String(nextPage) })}
         />
       ) : null}
     </div>

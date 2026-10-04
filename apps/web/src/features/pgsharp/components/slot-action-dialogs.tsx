@@ -12,7 +12,6 @@ import type { GamingAccount, GamingDevice } from '../api/pgsharp-api';
 import {
   useDeleteGamingDevice,
   useReleaseGamingSlot,
-  useSetPrepaidRenewal,
   useCreatePriceCorrection,
 } from '../hooks/use-pgsharp-queries';
 
@@ -61,58 +60,6 @@ function DialogShell({
         {children}
       </div>
     </div>
-  );
-}
-
-export function PrepaidRenewalDialog({ device, onClose }: BaseDialogProps) {
-  const setPrepaid = useSetPrepaidRenewal();
-  const [amount, setAmount] = useState(
-    device.pricePaid != null ? String(device.pricePaid) : '22',
-  );
-  const [error, setError] = useState<string | null>(null);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0) {
-      setError('Ingresá un monto válido');
-      return;
-    }
-    try {
-      await setPrepaid.mutateAsync({ deviceId: device.id, dto: { amount: value } });
-      onClose();
-    } catch (err) {
-      setError(getErrorMessage(err, 'No se pudo registrar el adelanto'));
-    }
-  }
-
-  return (
-    <DialogShell
-      title="Registrar renovación adelantada"
-      subtitle={`${device.deviceLabel} · ${device.customerWhatsapp ?? ''}. Se desmarca solo al renovar o migrar.`}
-      labelledBy="prepaid-dialog-title"
-      onClose={onClose}
-    >
-      <form className="mt-4 space-y-3" onSubmit={(e) => void onSubmit(e)}>
-        <TextField
-          label="Monto adelantado (Bs)"
-          type="number"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
-        {error ? <p className="text-sm text-brand">{error}</p> : null}
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button type="submit" disabled={setPrepaid.isPending}>
-            {setPrepaid.isPending ? 'Guardando…' : 'Marcar como pagado'}
-          </Button>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-        </div>
-      </form>
-    </DialogShell>
   );
 }
 
@@ -216,6 +163,9 @@ export function DeliveryMessageDialog({
         claimId: device.claimId,
         acquiredAt: device.clientStartDate ?? account.accountStartDate,
         durationLabel,
+        ...(device.customerUsername
+          ? { customerUsername: device.customerUsername }
+          : {}),
       })
     : null;
 
@@ -309,13 +259,10 @@ export function DeliveryMessageDialog({
 }
 
 export function PrepaidBadge({ device }: { device: GamingDevice }) {
-  if (device.prepaidRenewalAt == null) return null;
+  if (device.customerAdvanceBalance <= 0) return null;
   return (
-    <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-      Adelanto{' '}
-      {device.prepaidRenewalAmount != null
-        ? formatBs(device.prepaidRenewalAmount)
-        : ''}
+    <span className="inline-flex items-center rounded-md bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+      Adelanto {formatBs(device.customerAdvanceBalance)}
     </span>
   );
 }

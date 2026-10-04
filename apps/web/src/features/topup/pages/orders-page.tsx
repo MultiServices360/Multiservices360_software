@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   TOPUP_ORDER_STATUSES,
@@ -6,6 +6,10 @@ import {
 } from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import {
+  useListingQueryParam,
+  useListingSearchParams,
+} from '../../../shared/hooks/use-listing-search-params';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import {
   Button,
@@ -23,6 +27,13 @@ import { useSeedTopUpCatalog, useTopUpOrders } from '../hooks/use-topup-queries'
 type StatusFilter = 'todos' | TopUpOrderStatus;
 
 const VIEW_KEY = 'ms360-topup-orders-view';
+const PAGE_SIZE = 12;
+
+const LISTING_DEFAULTS = {
+  page: '1',
+  q: '',
+  status: 'todos',
+} as const;
 
 const STATUS_OPTIONS = [
   { value: 'todos' as const, label: 'Todos' },
@@ -31,29 +42,38 @@ const STATUS_OPTIONS = [
   { value: TOPUP_ORDER_STATUSES.FAILED, label: 'Falló' },
 ];
 
+function isStatusFilter(value: string): value is StatusFilter {
+  return (
+    value === 'todos' ||
+    value === TOPUP_ORDER_STATUSES.DELIVERED ||
+    value === TOPUP_ORDER_STATUSES.PENDING ||
+    value === TOPUP_ORDER_STATUSES.FAILED
+  );
+}
+
 export function TopUpOrdersPage() {
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
-  const [pageSize] = useState(12);
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
+  const { getParam, setParams } = useListingSearchParams({
+    ...LISTING_DEFAULTS,
+  });
+  const page = Math.max(1, Number(getParam('page')) || 1);
+  const statusRaw = getParam('status');
+  const statusFilter: StatusFilter = isStatusFilter(statusRaw)
+    ? statusRaw
+    : 'todos';
+  const listingQ = getParam('q');
+  const setDebouncedQuery = useCallback(
+    (q: string) => setParams({ q, page: '1' }),
+    [setParams],
+  );
+  const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
   const [viewMode, setViewMode] = usePersistedViewMode(VIEW_KEY);
   const seedMutation = useSeedTopUpCatalog();
 
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
-    return () => window.clearTimeout(id);
-  }, [query]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedQuery, statusFilter]);
-
   const listQuery = {
     page,
-    pageSize,
-    ...(debouncedQuery ? { q: debouncedQuery } : {}),
+    pageSize: PAGE_SIZE,
+    ...(listingQ ? { q: listingQ } : {}),
     ...(statusFilter !== 'todos' ? { status: statusFilter } : {}),
   };
 
@@ -109,7 +129,7 @@ export function TopUpOrdersPage() {
           <SegmentedControl
             ariaLabel="Estado del pedido"
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(status) => setParams({ status, page: '1' })}
             options={STATUS_OPTIONS}
           />
         }
@@ -133,9 +153,9 @@ export function TopUpOrdersPage() {
 
       <Pagination
         page={page}
-        pageSize={pageSize}
+        pageSize={PAGE_SIZE}
         total={total}
-        onPageChange={setPage}
+        onPageChange={(nextPage) => setParams({ page: String(nextPage) })}
       />
     </div>
   );

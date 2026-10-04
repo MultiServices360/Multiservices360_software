@@ -18,7 +18,6 @@ import {
   listPriceCorrectionsResponseSchema,
   migratePayersToExistingKeySchema,
   migratePayersToNewKeySchema,
-  prepaidGamingRenewalSchema,
   reviewPriceCorrectionSchema,
   priceCorrectionResponseSchema,
   renewalsBoardQuerySchema,
@@ -37,7 +36,6 @@ import {
   type ListGamingAccountsQueryDto,
   type MigratePayersToExistingKeyDto,
   type MigratePayersToNewKeyDto,
-  type PrepaidGamingRenewalDto,
   type ListPriceCorrectionsQueryDto,
   type PriceCorrectionResponseDto,
   type ReviewPriceCorrectionDto,
@@ -57,6 +55,8 @@ export type GamingDevice = {
   customerId: string | null;
   customerWhatsapp: string | null;
   customerName: string | null;
+  customerUsername: string | null;
+  customerAdvanceBalance: number;
   clientStartDate: string | null;
   pricePaid: number | null;
   prepaidRenewalAmount: number | null;
@@ -142,6 +142,8 @@ function normalizeDevice(device: GamingDeviceResponseDto): GamingDevice {
     customerId: device.customerId,
     customerWhatsapp: device.customerWhatsapp,
     customerName: device.customerName,
+    customerUsername: device.customerUsername ?? null,
+    customerAdvanceBalance: device.customerAdvanceBalance ?? 0,
     clientStartDate: toIso(device.clientStartDate),
     pricePaid: device.pricePaid,
     prepaidRenewalAmount: device.prepaidRenewalAmount,
@@ -374,28 +376,6 @@ export async function updateGamingSlot(
   const raw = await apiFetch<{ deviceId: string; account: unknown }>(
     `/gaming/devices/${deviceId}`,
     { method: 'PATCH', body: JSON.stringify(parsed) },
-  );
-  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
-}
-
-export async function setPrepaidRenewal(
-  deviceId: string,
-  dto: PrepaidGamingRenewalDto,
-): Promise<SlotActionResult> {
-  const parsed = parseClient(prepaidGamingRenewalSchema, dto);
-  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
-    `/gaming/devices/${deviceId}/prepaid-renewal`,
-    { method: 'POST', body: JSON.stringify(parsed) },
-  );
-  return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
-}
-
-export async function unsetPrepaidRenewal(
-  deviceId: string,
-): Promise<SlotActionResult> {
-  const raw = await apiFetch<{ deviceId: string; account: unknown }>(
-    `/gaming/devices/${deviceId}/prepaid-renewal`,
-    { method: 'DELETE' },
   );
   return { deviceId: raw.deviceId, account: normalizeAccount(raw.account) };
 }

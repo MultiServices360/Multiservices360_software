@@ -22,6 +22,7 @@ export class CustomerResponseMapper {
       name: customer.name,
       whatsapp: customer.whatsapp,
       notes: customer.notes,
+      advanceBalance: customer.advanceBalance,
       purchasesCount,
       createdAt: customer.createdAt.toISOString(),
     };
@@ -51,6 +52,8 @@ export class CustomerResponseMapper {
       name: customer.name,
       whatsapp: customer.whatsapp,
       notes: customer.notes,
+      advanceBalance: customer.advanceBalance,
+      advanceUpdatedAt: customer.advanceUpdatedAt?.toISOString() ?? null,
       createdAt: customer.createdAt.toISOString(),
       updatedAt: customer.updatedAt.toISOString(),
       stats: {

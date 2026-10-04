@@ -1,10 +1,13 @@
 import {
+  addCustomerAdvanceSchema,
   createCustomerSchema,
   customerListItemSchema,
   customerProfileResponseSchema,
   listCustomersResponseSchema,
   updateCustomerSchema,
+  type AddCustomerAdvanceDto,
   type CreateCustomerDto,
+  type CustomerAdvanceFilter,
   type CustomerListItemDto,
   type CustomerProfileResponseDto,
   type CustomerUsernameFilter,
@@ -41,10 +44,16 @@ export type CustomerActiveSlot = Omit<
 
 export type CustomerProfile = Omit<
   CustomerProfileResponseDto,
-  'createdAt' | 'updatedAt' | 'stats' | 'recentPurchases' | 'activeSlotList'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'advanceUpdatedAt'
+  | 'stats'
+  | 'recentPurchases'
+  | 'activeSlotList'
 > & {
   createdAt: string;
   updatedAt: string;
+  advanceUpdatedAt: string | null;
   stats: Omit<CustomerProfileResponseDto['stats'], 'lastPurchaseAt'> & {
     lastPurchaseAt: string | null;
   };
@@ -57,6 +66,7 @@ export type ListCustomersParams = {
   pageSize?: number;
   q?: string;
   usernameFilter?: CustomerUsernameFilter;
+  advanceFilter?: CustomerAdvanceFilter;
 };
 
 function normalizeListItem(raw: unknown): CustomerListItem {
@@ -70,6 +80,9 @@ function normalizeProfile(raw: unknown): CustomerProfile {
     ...parsed,
     createdAt: toIso(parsed.createdAt),
     updatedAt: toIso(parsed.updatedAt),
+    advanceUpdatedAt: parsed.advanceUpdatedAt
+      ? toIso(parsed.advanceUpdatedAt)
+      : null,
     stats: {
       ...parsed.stats,
       lastPurchaseAt: parsed.stats.lastPurchaseAt
@@ -96,6 +109,9 @@ export async function listCustomers(
   if (params.q && params.q.trim().length > 0) search.set('q', params.q.trim());
   if (params.usernameFilter && params.usernameFilter !== 'all') {
     search.set('usernameFilter', params.usernameFilter);
+  }
+  if (params.advanceFilter && params.advanceFilter !== 'all') {
+    search.set('advanceFilter', params.advanceFilter);
   }
   const qs = search.toString() ? `?${search.toString()}` : '';
   const raw = await apiFetch<unknown>(`/customers${qs}`);
@@ -135,5 +151,30 @@ export async function updateCustomer(
     method: 'PATCH',
     body: JSON.stringify(parsed),
   });
+  return normalizeProfile(raw);
+}
+
+export async function addCustomerAdvance(
+  id: string,
+  dto: AddCustomerAdvanceDto,
+): Promise<CustomerProfile> {
+  const parsed = parseClient(addCustomerAdvanceSchema, dto);
+  const raw = await apiFetch<unknown>(
+    `/customers/${encodeURIComponent(id)}/advance`,
+    {
+      method: 'POST',
+      body: JSON.stringify(parsed),
+    },
+  );
+  return normalizeProfile(raw);
+}
+
+export async function clearCustomerAdvance(
+  id: string,
+): Promise<CustomerProfile> {
+  const raw = await apiFetch<unknown>(
+    `/customers/${encodeURIComponent(id)}/advance/clear`,
+    { method: 'POST' },
+  );
   return normalizeProfile(raw);
 }

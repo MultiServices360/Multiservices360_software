@@ -56,6 +56,8 @@ export class GamingResponseMapper {
         customerId: device.customerId,
         customerWhatsapp: device.customerWhatsapp,
         customerName: device.customerName,
+        customerUsername: device.customerUsername,
+        customerAdvanceBalance: device.customerAdvanceBalance,
         clientStartDate: device.clientStartDate,
         pricePaid: device.pricePaid,
         prepaidRenewalAmount: device.prepaidRenewalAmount,

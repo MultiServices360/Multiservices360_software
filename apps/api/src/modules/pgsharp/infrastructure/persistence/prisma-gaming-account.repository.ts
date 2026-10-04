@@ -21,7 +21,6 @@ import {
   GamingAccountNotFoundError,
   GamingDeviceHasHistoryError,
   GamingDeviceNotFoundError,
-  GamingPrepaidRenewalActiveError,
   GamingSlotNotAvailableError,
   GamingSlotNotOccupiedError,
   GamingSlotOccupiedError,
@@ -381,6 +380,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           },
         });
 
+        await this.consumeCustomerAdvance(tx, customer.id, input.pricePaid);
+
         const account = await tx.gamingAccount.findUniqueOrThrow({
           where: { id: device.gamingAccountId },
           include: accountWithDevicesInclude,
@@ -429,6 +430,31 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
       return customer;
     }
     return tx.customer.update({ where: { id: customer.id }, data });
+  }
+
+  /** Consume profile adelanto when a Sale is booked (never creates a separate Sale). */
+  private async consumeCustomerAdvance(
+    tx: Prisma.TransactionClient,
+    customerId: string,
+    pricePaid: number,
+  ): Promise<number> {
+    const row = await tx.customer.findUnique({
+      where: { id: customerId },
+      select: { advanceBalance: true },
+    });
+    if (!row) return 0;
+    const balance = Number(row.advanceBalance);
+    if (balance <= 0) return 0;
+    const consumed = Math.min(pricePaid, balance);
+    if (consumed <= 0) return 0;
+    await tx.customer.update({
+      where: { id: customerId },
+      data: {
+        advanceBalance: { decrement: consumed },
+        advanceUpdatedAt: new Date(),
+      },
+    });
+    return consumed;
   }
 
   async updateSlot(input: UpdateSlotInput): Promise<SlotActionResult> {
@@ -498,12 +524,16 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         if (device.status !== 'OCCUPIED') {
           throw new GamingSlotNotOccupiedError();
         }
+        if (!device.customerId) {
+          throw new AssignCustomerNotFoundError(deviceId);
+        }
 
-        await tx.gamingDevice.update({
-          where: { id: device.id },
+        // Adelanto lives on the customer profile (no Sale).
+        await tx.customer.update({
+          where: { id: device.customerId },
           data: {
-            prepaidRenewalAmount: amount,
-            prepaidRenewalAt: new Date(),
+            advanceBalance: { increment: amount },
+            advanceUpdatedAt: new Date(),
           },
         });
 
@@ -529,13 +559,15 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           throw new GamingDeviceNotFoundError(deviceId);
         }
 
-        await tx.gamingDevice.update({
-          where: { id: device.id },
-          data: {
-            prepaidRenewalAmount: null,
-            prepaidRenewalAt: null,
-          },
-        });
+        if (device.customerId) {
+          await tx.customer.update({
+            where: { id: device.customerId },
+            data: {
+              advanceBalance: 0,
+              advanceUpdatedAt: new Date(),
+            },
+          });
+        }
 
         const account = await tx.gamingAccount.findUniqueOrThrow({
           where: { id: device.gamingAccountId },
@@ -560,9 +592,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         }
         if (device.status !== 'OCCUPIED') {
           throw new GamingSlotNotOccupiedError();
-        }
-        if (device.prepaidRenewalAt != null) {
-          throw new GamingPrepaidRenewalActiveError();
         }
 
         const now = new Date();
@@ -833,11 +862,13 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           const target = available[i]!;
           const whatsapp = payer.customerWhatsapp!;
           const customer = await upsertCustomer(tx, whatsapp, whatsapp);
-          const advancePaid = payer.prepaidRenewalAmount
-            ? Number(payer.prepaidRenewalAmount)
-            : null;
+          const profileAdvance = Number(customer.advanceBalance);
           const price =
-            advancePaid ?? (payer.pricePaid ? Number(payer.pricePaid) : 22);
+            profileAdvance > 0
+              ? profileAdvance
+              : payer.pricePaid
+                ? Number(payer.pricePaid)
+                : 22;
           const claimId = randomUUID();
           claimIds.push(claimId);
           const money = saleMoney(Number(product.costPrice), price);
@@ -878,6 +909,8 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
               notes: 'Migrate to new KEY',
             },
           });
+
+          await this.consumeCustomerAdvance(tx, customer.id, price);
         }
 
         const [oldUpdated, newUpdated] = await Promise.all([
@@ -954,11 +987,13 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
           const targetSlot = targetAvailableDevices[i]!;
           const whatsapp = payer.customerWhatsapp!;
           const customer = await upsertCustomer(tx, whatsapp, whatsapp);
-          const advancePaid = payer.prepaidRenewalAmount
-            ? Number(payer.prepaidRenewalAmount)
-            : null;
+          const profileAdvance = Number(customer.advanceBalance);
           const price =
-            advancePaid ?? (payer.pricePaid ? Number(payer.pricePaid) : 22);
+            profileAdvance > 0
+              ? profileAdvance
+              : payer.pricePaid
+                ? Number(payer.pricePaid)
+                : 22;
           const claimId = randomUUID();
           claimIds.push(claimId);
 
@@ -970,7 +1005,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
 
           // 2. Update source slot:
           // If source account has expired, keep occupant and pricePaid so the KEY retains its profit!
-          // Only clear the prepaid advance that was just transferred to target slot.
           if (isSourceExpired) {
             await tx.gamingDevice.update({
               where: { id: payer.id },
@@ -998,7 +1032,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             });
           }
 
-          // 2. Populate target slot
+          // 3. Populate target slot
           await tx.gamingDevice.update({
             where: { id: targetSlot.id },
             data: {
@@ -1037,6 +1071,7 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
                 notes: 'Migrate to existing KEY',
               },
             });
+            await this.consumeCustomerAdvance(tx, customer.id, price);
           }
         }
 

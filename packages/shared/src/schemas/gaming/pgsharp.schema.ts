@@ -353,6 +353,8 @@ export const gamingDeviceResponseSchema = z.object({
   customerId: z.string().nullable(),
   customerWhatsapp: z.string().nullable(),
   customerName: z.string().nullable(),
+  customerUsername: z.string().nullable(),
+  customerAdvanceBalance: z.number().nonnegative().default(0),
   clientStartDate: z.coerce.date().nullable(),
   pricePaid: z.number().nullable(),
   prepaidRenewalAmount: z.number().nullable(),

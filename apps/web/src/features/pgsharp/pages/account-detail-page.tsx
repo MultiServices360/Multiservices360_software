@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { addCalendarMonths, PGSHARP_RENEW_MONTHS } from '@ms360/shared';
 
 import {
@@ -7,6 +7,7 @@ import {
   formatRenewalDate,
 } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import { readReturnTo } from '../../../shared/hooks/use-listing-search-params';
 import { AccountDevicesTable } from '../components/account-devices-table';
 import { AccountStatusBadge } from '../components/account-status-badge';
 import { DeleteAccountDialog } from '../components/delete-account-dialog';
@@ -15,7 +16,6 @@ import { RenewalDate } from '../components/renewal-date';
 import {
   DeleteSlotDialog,
   DeliveryMessageDialog,
-  PrepaidRenewalDialog,
   ReleaseSlotDialog,
   ReportPriceDialog,
 } from '../components/slot-action-dialogs';
@@ -23,11 +23,9 @@ import type { GamingDevice } from '../api/pgsharp-api';
 import {
   useGamingAccount,
   useRenewGamingKey,
-  useUnsetPrepaidRenewal,
 } from '../hooks/use-pgsharp-queries';
 
 type SlotDialog =
-  | { kind: 'prepaid'; device: GamingDevice }
   | { kind: 'release'; device: GamingDevice }
   | { kind: 'delete'; device: GamingDevice }
   | { kind: 'delivery'; device: GamingDevice }
@@ -104,6 +102,7 @@ function MarginStat({
 export function AccountDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const {
     data: account,
@@ -112,7 +111,6 @@ export function AccountDetailPage() {
   } = useGamingAccount(id);
 
   const renewMutation = useRenewGamingKey();
-  const unsetPrepaid = useUnsetPrepaidRenewal();
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -176,15 +174,6 @@ export function AccountDetailPage() {
     window.setTimeout(() => setCopiedKey(false), 1600);
   }
 
-  async function onUnsetPrepaid(deviceId: string) {
-    setActionError(null);
-    try {
-      await unsetPrepaid.mutateAsync(deviceId);
-    } catch (err) {
-      setActionError(getErrorMessage(err, 'No se pudo quitar el adelanto'));
-    }
-  }
-
   const loadError = accountError
     ? getErrorMessage(accountError, 'No se pudo cargar la cuenta')
     : null;
@@ -210,10 +199,11 @@ export function AccountDetailPage() {
   const health = accountHealth(account);
   const planLabel =
     account.billingCycle === 'QUARTERLY' ? 'Trimestral' : 'Mensual';
-  const backHref =
+  const defaultBackHref =
     account.billingCycle === 'QUARTERLY'
       ? '/app/pgsharp/trimestral'
       : '/app/pgsharp/mensual';
+  const backHref = readReturnTo(location.state, defaultBackHref);
 
   const renewHint = canRenew
     ? `Extiende esta KEY hasta ~${formatRenewalDate(suggestedEnd.toISOString()).label}`
@@ -371,8 +361,6 @@ export function AccountDetailPage() {
         onEditClick={(devId) =>
           navigate(`/app/pgsharp/${id}/slots/${devId}/editar`)
         }
-        onPrepaidClick={(device) => setSlotDialog({ kind: 'prepaid', device })}
-        onUnsetPrepaidClick={(devId) => void onUnsetPrepaid(devId)}
         onReleaseClick={(device) => setSlotDialog({ kind: 'release', device })}
         onDeleteClick={(device) => setSlotDialog({ kind: 'delete', device })}
         onDeliveryMessageClick={(device) =>
@@ -383,12 +371,6 @@ export function AccountDetailPage() {
         }
       />
 
-      {slotDialog?.kind === 'prepaid' ? (
-        <PrepaidRenewalDialog
-          device={slotDialog.device}
-          onClose={() => setSlotDialog(null)}
-        />
-      ) : null}
       {slotDialog?.kind === 'release' ? (
         <ReleaseSlotDialog
           device={slotDialog.device}

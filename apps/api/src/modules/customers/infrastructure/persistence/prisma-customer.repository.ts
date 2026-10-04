@@ -42,6 +42,12 @@ export class PrismaCustomerRepository extends CustomerRepository {
       where.username = null;
     }
 
+    if (filter.advanceFilter === 'with') {
+      where.advanceBalance = { gt: 0 };
+    } else if (filter.advanceFilter === 'without') {
+      where.advanceBalance = { lte: 0 };
+    }
+
     if (filter.q) {
       const term = filter.q;
       const handle = normalizeCustomerUsername(term);
@@ -137,6 +143,28 @@ export class PrismaCustomerRepository extends CustomerRepository {
     }
   }
 
+  async addAdvance(id: string, amount: number): Promise<Customer> {
+    const row = await this.db.customer.update({
+      where: { id },
+      data: {
+        advanceBalance: { increment: amount },
+        advanceUpdatedAt: new Date(),
+      },
+    });
+    return toCustomerDomain(row);
+  }
+
+  async clearAdvance(id: string): Promise<Customer> {
+    const row = await this.db.customer.update({
+      where: { id },
+      data: {
+        advanceBalance: 0,
+        advanceUpdatedAt: new Date(),
+      },
+    });
+    return toCustomerDomain(row);
+  }
+
   async getPurchaseAggregate(
     customerId: string,
   ): Promise<CustomerPurchaseAggregate> {
@@ -192,7 +220,7 @@ export class PrismaCustomerRepository extends CustomerRepository {
           select: { id: true, pgsharpKey: true, accountEndDate: true },
         },
       },
-      orderBy: { gamingAccount: { accountEndDate: 'asc' } },
+      orderBy: [{ clientStartDate: 'desc' }, { updatedAt: 'desc' }],
     });
 
     return rows.map((row) => ({

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
@@ -10,6 +10,11 @@ import {
 
 import { accountHealth } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import {
+  useListingQueryParam,
+  useListingReturnPath,
+  useListingSearchParams,
+} from '../../../shared/hooks/use-listing-search-params';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import { PageToolbar, Pagination, SegmentedControl } from '../../../shared/ui';
 import {
@@ -27,6 +32,13 @@ type AccountsListPageProps = {
 type StatusFilter = GamingAccountStatusFilter;
 
 const PGSHARP_VIEW_KEY = 'ms360-pgsharp-accounts-view';
+const PAGE_SIZE = 9;
+
+const LISTING_DEFAULTS = {
+  page: '1',
+  status: 'activo',
+  q: '',
+} as const;
 
 const STATUS_OPTIONS = [
   { value: 'todos' as const, label: 'Todos' },
@@ -34,6 +46,15 @@ const STATUS_OPTIONS = [
   { value: 'pendiente' as const, label: 'Por vencer' },
   { value: 'expirado' as const, label: 'Expirado' },
 ];
+
+function isStatusFilter(value: string): value is StatusFilter {
+  return (
+    value === 'todos' ||
+    value === 'activo' ||
+    value === 'pendiente' ||
+    value === 'expirado'
+  );
+}
 
 function planMeta(cycle: GamingBillingCycle) {
   if (cycle === GAMING_BILLING_CYCLES.QUARTERLY) {
@@ -91,31 +112,32 @@ function StatCard({
 
 export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
   const meta = planMeta(billingCycle);
-  const [page, setPage] = useState(1);
-  const [pageSize] = useState(9);
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('activo');
+  const returnTo = useListingReturnPath();
+  const { getParam, setParams } = useListingSearchParams({
+    ...LISTING_DEFAULTS,
+  });
+  const page = Math.max(1, Number(getParam('page')) || 1);
+  const statusRaw = getParam('status');
+  const statusFilter: StatusFilter = isStatusFilter(statusRaw)
+    ? statusRaw
+    : 'activo';
+  const listingQ = getParam('q');
+  const setDebouncedQuery = useCallback(
+    (q: string) => setParams({ q, page: '1' }),
+    [setParams],
+  );
+  const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
   const [mailboxOpen, setMailboxOpen] = useState(false);
   const [viewMode, setViewMode] = usePersistedViewMode(PGSHARP_VIEW_KEY);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
-    return () => window.clearTimeout(id);
-  }, [query]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedQuery, statusFilter, billingCycle]);
 
   const queryParams: Partial<ListGamingAccountsQueryDto> = {
     billingCycle,
     page,
-    pageSize,
+    pageSize: PAGE_SIZE,
     sortBy: 'newest',
   };
-  if (debouncedQuery) {
-    queryParams.q = debouncedQuery;
+  if (listingQ) {
+    queryParams.q = listingQ;
   } else {
     queryParams.status = statusFilter;
   }
@@ -214,13 +236,13 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
             ariaLabel="Filtrar por estado"
             options={STATUS_OPTIONS}
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={(status) => setParams({ status, page: '1' })}
             size="sm"
           />
         }
       />
       <p className="-mt-3 text-[12px] text-fg-muted">
-        {debouncedQuery
+        {listingQ
           ? 'Coincidencias en todos los estados de este plan (activo, por vencer y expirado).'
           : 'Búsqueda solo dentro de este plan (no mezcla con el otro ciclo).'}
       </p>
@@ -231,13 +253,13 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
         <p className="text-sm text-fg-muted">Cargando…</p>
       ) : accounts.length === 0 ? (
         <AccountsEmptyState>
-          {debouncedQuery || statusFilter !== 'todos' ? (
+          {listingQ || statusFilter !== 'todos' ? (
             <div className="space-y-2">
               <p>Ninguna KEY coincide con el filtro.</p>
-              {!debouncedQuery && statusFilter !== 'todos' ? (
+              {!listingQ && statusFilter !== 'todos' ? (
                 <button
                   type="button"
-                  onClick={() => setStatusFilter('todos')}
+                  onClick={() => setParams({ status: 'todos', page: '1' })}
                   className="cursor-pointer text-xs font-semibold text-brand underline transition hover:opacity-80"
                 >
                   Buscar en todos los estados
@@ -257,17 +279,17 @@ export function AccountsListPage({ billingCycle }: AccountsListPageProps) {
           )}
         </AccountsEmptyState>
       ) : viewMode === 'grid' ? (
-        <AccountsGridView accounts={accounts} />
+        <AccountsGridView accounts={accounts} returnTo={returnTo} />
       ) : (
-        <AccountsListView accounts={accounts} />
+        <AccountsListView accounts={accounts} returnTo={returnTo} />
       )}
 
       {!loading && total > 0 ? (
         <Pagination
           page={page}
-          pageSize={pageSize}
+          pageSize={PAGE_SIZE}
           total={total}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => setParams({ page: String(nextPage) })}
         />
       ) : null}
 

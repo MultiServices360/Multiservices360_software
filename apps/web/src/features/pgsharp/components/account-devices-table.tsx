@@ -3,6 +3,7 @@ import { formatBs } from '../../dashboard/lib/dashboard-metrics';
 import { ActionMenu } from '../../../shared/ui';
 import { regionFromWhatsapp } from '../lib/whatsapp-region';
 import { PrepaidBadge, PendingPriceBadge } from './slot-action-dialogs';
+import { buildPgsharpRenewalReminderTemplate } from '@ms360/shared';
 
 type AccountDevicesTableProps = {
   account: GamingAccount;
@@ -10,8 +11,6 @@ type AccountDevicesTableProps = {
   onToggleDevice: (deviceId: string) => void;
   onAssignClick: (deviceId: string) => void;
   onEditClick: (deviceId: string) => void;
-  onPrepaidClick: (device: GamingDevice) => void;
-  onUnsetPrepaidClick: (deviceId: string) => void;
   onReleaseClick: (device: GamingDevice) => void;
   onDeleteClick: (device: GamingDevice) => void;
   onDeliveryMessageClick: (device: GamingDevice) => void;
@@ -20,8 +19,6 @@ type AccountDevicesTableProps = {
 
 type SlotActionHandlers = {
   onEditClick: (deviceId: string) => void;
-  onPrepaidClick: (device: GamingDevice) => void;
-  onUnsetPrepaidClick: (deviceId: string) => void;
   onReleaseClick: (device: GamingDevice) => void;
   onDeleteClick: (device: GamingDevice) => void;
   onDeliveryMessageClick: (device: GamingDevice) => void;
@@ -97,16 +94,16 @@ function waLink(whatsapp: string): string {
 
 function SlotActions({
   device,
+  account,
   onAssignClick,
   onEditClick,
-  onPrepaidClick,
-  onUnsetPrepaidClick,
   onReleaseClick,
   onDeleteClick,
   onDeliveryMessageClick,
   onReportPriceClick,
 }: {
   device: GamingDevice;
+  account: GamingAccount;
   onAssignClick: (deviceId: string) => void;
 } & SlotActionHandlers) {
   const isMigrated = device.notes?.includes('Migrado');
@@ -174,7 +171,7 @@ function SlotActions({
     return <span className="text-fg-muted">—</span>;
   }
 
-  const hasPrepaid = device.prepaidRenewalAt != null;
+  const hasAdvance = device.customerAdvanceBalance > 0;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -220,22 +217,39 @@ function SlotActions({
             label: 'Ver mensaje',
             onSelect: () => onDeliveryMessageClick(device),
           },
-          hasPrepaid
-            ? {
-                id: 'unset-prepaid',
-                label: 'Quitar adelanto',
-                tone: 'amber',
-                onSelect: () => onUnsetPrepaidClick(device.id),
-              }
-            : {
-                id: 'prepaid',
-                label: 'Marcar adelanto',
-                onSelect: () => onPrepaidClick(device),
-              },
+          {
+            id: 'copy-reminder',
+            label: 'Copiar recordatorio',
+            onSelect: () => {
+              const text = buildPgsharpRenewalReminderTemplate({
+                ...(device.customerName
+                  ? { customerName: device.customerName }
+                  : {}),
+                ...(device.customerUsername
+                  ? { customerUsername: device.customerUsername }
+                  : {}),
+                expiresOn: account.accountEndDate,
+              });
+              void navigator.clipboard.writeText(text);
+            },
+          },
+          ...(device.customerId
+            ? [
+                {
+                  id: 'customer-profile',
+                  label: hasAdvance
+                    ? 'Ver adelanto en Clientes'
+                    : 'Ver cliente',
+                  onSelect: () => {
+                    window.location.assign(`/app/clientes/${device.customerId}`);
+                  },
+                },
+              ]
+            : []),
           {
             id: 'release',
             label: 'Liberar slot',
-            tone: 'danger',
+            tone: 'danger' as const,
             onSelect: () => onReleaseClick(device),
           },
         ]}
@@ -274,18 +288,18 @@ function ClientCell({ device }: { device: GamingDevice }) {
 
 function SlotMobileCard({
   device,
+  account,
   selected,
   onToggleDevice,
   onAssignClick,
   onEditClick,
-  onPrepaidClick,
-  onUnsetPrepaidClick,
   onReleaseClick,
   onDeleteClick,
   onDeliveryMessageClick,
   onReportPriceClick,
 }: {
   device: GamingDevice;
+  account: GamingAccount;
   selected: boolean;
   onToggleDevice: (deviceId: string) => void;
   onAssignClick: (deviceId: string) => void;
@@ -333,10 +347,9 @@ function SlotMobileCard({
       <div className="mt-3 flex items-center justify-end border-t border-border/70 pt-2.5">
         <SlotActions
           device={device}
+          account={account}
           onAssignClick={onAssignClick}
           onEditClick={onEditClick}
-          onPrepaidClick={onPrepaidClick}
-          onUnsetPrepaidClick={onUnsetPrepaidClick}
           onReleaseClick={onReleaseClick}
           onDeleteClick={onDeleteClick}
           onDeliveryMessageClick={onDeliveryMessageClick}
@@ -353,8 +366,6 @@ export function AccountDevicesTable({
   onToggleDevice,
   onAssignClick,
   onEditClick,
-  onPrepaidClick,
-  onUnsetPrepaidClick,
   onReleaseClick,
   onDeleteClick,
   onDeliveryMessageClick,
@@ -379,12 +390,11 @@ export function AccountDevicesTable({
           <li key={device.id} className="min-w-0">
             <SlotMobileCard
               device={device}
+              account={account}
               selected={selected.includes(device.id)}
               onToggleDevice={onToggleDevice}
               onAssignClick={onAssignClick}
               onEditClick={onEditClick}
-              onPrepaidClick={onPrepaidClick}
-              onUnsetPrepaidClick={onUnsetPrepaidClick}
               onReleaseClick={onReleaseClick}
               onDeleteClick={onDeleteClick}
               onDeliveryMessageClick={onDeliveryMessageClick}
@@ -444,10 +454,9 @@ export function AccountDevicesTable({
                 <td className="px-3 py-3.5 xl:px-5">
                   <SlotActions
                     device={device}
+                    account={account}
                     onAssignClick={onAssignClick}
                     onEditClick={onEditClick}
-                    onPrepaidClick={onPrepaidClick}
-                    onUnsetPrepaidClick={onUnsetPrepaidClick}
                     onReleaseClick={onReleaseClick}
                     onDeleteClick={onDeleteClick}
                     onDeliveryMessageClick={onDeliveryMessageClick}

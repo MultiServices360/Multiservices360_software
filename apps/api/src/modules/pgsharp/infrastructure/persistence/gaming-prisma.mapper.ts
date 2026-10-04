@@ -52,6 +52,10 @@ export function toGamingAccountDomain(row: AccountWithDevices): GamingAccount {
       customerId: device.customerId,
       customerWhatsapp: device.customerWhatsapp,
       customerName: device.customer?.name ?? null,
+      customerUsername: device.customer?.username ?? null,
+      customerAdvanceBalance: device.customer
+        ? Number(device.customer.advanceBalance)
+        : 0,
       deviceLabel: device.deviceLabel,
       status: device.status,
       clientStartDate: device.clientStartDate,

@@ -30,8 +30,6 @@ import {
   releaseGamingSlot,
   renewGamingKey,
   reviewPriceCorrection,
-  setPrepaidRenewal,
-  unsetPrepaidRenewal,
   updateGamingAccount,
   updateGamingMailbox,
   updateGamingSlot,
@@ -169,6 +167,7 @@ export function useMigratePayers() {
       dto: Parameters<typeof migratePayersToNewKey>[1];
     }) => migratePayersToNewKey(id, dto),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: customersKeys.all });
       await invalidateGaming(queryClient);
     },
   });
@@ -184,40 +183,6 @@ export function useUpdateGamingSlot() {
       deviceId: string;
       dto: Parameters<typeof updateGamingSlot>[1];
     }) => updateGamingSlot(deviceId, dto),
-    onSuccess: async (result) => {
-      queryClient.setQueryData(
-        pgsharpKeys.account(result.account.id),
-        result.account,
-      );
-      await invalidateGaming(queryClient);
-    },
-  });
-}
-
-export function useSetPrepaidRenewal() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      deviceId,
-      dto,
-    }: {
-      deviceId: string;
-      dto: Parameters<typeof setPrepaidRenewal>[1];
-    }) => setPrepaidRenewal(deviceId, dto),
-    onSuccess: async (result) => {
-      queryClient.setQueryData(
-        pgsharpKeys.account(result.account.id),
-        result.account,
-      );
-      await invalidateGaming(queryClient);
-    },
-  });
-}
-
-export function useUnsetPrepaidRenewal() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (deviceId: string) => unsetPrepaidRenewal(deviceId),
     onSuccess: async (result) => {
       queryClient.setQueryData(
         pgsharpKeys.account(result.account.id),
@@ -331,6 +296,7 @@ export function useMigratePayersToExistingKey() {
       dto: Parameters<typeof migratePayersToExistingKey>[1];
     }) => migratePayersToExistingKey(id, dto),
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: customersKeys.all });
       await invalidateGaming(queryClient);
     },
   });

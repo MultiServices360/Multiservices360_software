@@ -1,30 +1,43 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { TOPUP_SKU_KIND_LABELS } from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import {
+  useListingQueryParam,
+  useListingSearchParams,
+} from '../../../shared/hooks/use-listing-search-params';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import { Button, EntityMetaRow, PageToolbar } from '../../../shared/ui';
 import { TopUpSectionNav } from '../components/topup-section-nav';
 import { useTopUpSkus, useUpdateTopUpSku } from '../hooks/use-topup-queries';
 
 const VIEW_KEY = 'ms360-topup-skus-view';
+const LISTING_DEFAULTS = { q: '' } as const;
 
 export function TopUpSkuListPage() {
   const navigate = useNavigate();
   const { data: skus = [], isLoading, error: queryError } = useTopUpSkus();
   const updateMutation = useUpdateTopUpSku();
   const [viewMode, setViewMode] = usePersistedViewMode(VIEW_KEY);
-  const [query, setQuery] = useState('');
+  const { getParam, setParams } = useListingSearchParams({
+    ...LISTING_DEFAULTS,
+  });
+  const listingQ = getParam('q');
+  const setDebouncedQuery = useCallback(
+    (q: string) => setParams({ q }),
+    [setParams],
+  );
+  const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = listingQ.trim().toLowerCase();
     if (!q) return skus;
     return skus.filter(
       (sku) =>
         sku.name.toLowerCase().includes(q) ||
         TOPUP_SKU_KIND_LABELS[sku.kind].toLowerCase().includes(q),
     );
-  }, [skus, query]);
+  }, [skus, listingQ]);
   const error = queryError
     ? getErrorMessage(queryError, 'No se pudo cargar el catálogo')
     : null;

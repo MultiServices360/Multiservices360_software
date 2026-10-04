@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
+import {
+  useListingQueryParam,
+  useListingSearchParams,
+} from '../../../shared/hooks/use-listing-search-params';
 import { Button } from '../../../shared/ui/button';
 import { PageToolbar } from '../../../shared/ui';
 import type { GamingMailbox } from '../api/pgsharp-api';
@@ -9,6 +13,8 @@ import { CreateMailboxDialog } from '../components/create-mailbox-dialog';
 import { DeleteMailboxDialog } from '../components/delete-mailbox-dialog';
 import { EditMailboxDialog } from '../components/edit-mailbox-dialog';
 import { useGamingMailboxes } from '../hooks/use-pgsharp-queries';
+
+const LISTING_DEFAULTS = { q: '' } as const;
 
 function StatCard({
   label,
@@ -46,7 +52,15 @@ function StatCard({
 }
 
 export function MailboxesPage() {
-  const [query, setQuery] = useState('');
+  const { getParam, setParams } = useListingSearchParams({
+    ...LISTING_DEFAULTS,
+  });
+  const listingQ = getParam('q');
+  const setDebouncedQuery = useCallback(
+    (q: string) => setParams({ q }),
+    [setParams],
+  );
+  const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingMailbox, setEditingMailbox] = useState<GamingMailbox | null>(null);
   const [deletingMailbox, setDeletingMailbox] = useState<GamingMailbox | null>(null);
@@ -72,14 +86,14 @@ export function MailboxesPage() {
   }, [mailboxes]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = listingQ.trim().toLowerCase();
     if (!q) return mailboxes;
     return mailboxes.filter(
       (m) =>
         m.email.toLowerCase().includes(q) ||
         (m.label ?? '').toLowerCase().includes(q),
     );
-  }, [mailboxes, query]);
+  }, [mailboxes, listingQ]);
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-5">

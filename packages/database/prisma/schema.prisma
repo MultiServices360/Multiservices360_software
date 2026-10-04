@@ -277,19 +277,23 @@ model Expense {
 // ────────────────────────────────────────────
 
 model Customer {
-  id        String   @id @default(cuid())
-  username  String?  @unique // usuario interno que el cliente dicta para recompras
-  name      String
-  whatsapp  String?
-  email     String?
-  notes     String?
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id               String    @id @default(cuid())
+  username         String?   @unique // usuario interno que el cliente dicta para recompras
+  name             String
+  whatsapp         String?
+  email            String?
+  notes            String?
+  /// Prepaid credit (Bs). Not a Sale until consumed on KEY assign/migrate.
+  advanceBalance   Decimal   @default(0) @map("advance_balance") @db.Decimal(12, 2)
+  advanceUpdatedAt DateTime? @map("advance_updated_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   sales         Sale[]
   gamingDevices GamingDevice[]
 
   @@index([whatsapp])
+  @@index([advanceBalance])
   @@map("customers")
 }
 

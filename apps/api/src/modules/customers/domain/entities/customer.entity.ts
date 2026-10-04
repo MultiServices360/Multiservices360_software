@@ -5,6 +5,8 @@ export interface CustomerProps {
   whatsapp: string | null;
   email: string | null;
   notes: string | null;
+  advanceBalance: number;
+  advanceUpdatedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +38,14 @@ export class Customer {
     return this.props.notes;
   }
 
+  get advanceBalance(): number {
+    return this.props.advanceBalance;
+  }
+
+  get advanceUpdatedAt(): Date | null {
+    return this.props.advanceUpdatedAt;
+  }
+
   get createdAt(): Date {
     return this.props.createdAt;
   }
@@ -47,6 +57,10 @@ export class Customer {
   /** Label used in conflict messages: usuario when present, else name. */
   get displayLabel(): string {
     return this.props.username ? `@${this.props.username}` : this.props.name;
+  }
+
+  get hasAdvance(): boolean {
+    return this.props.advanceBalance > 0;
   }
 
   static reconstitute(props: CustomerProps): Customer {
