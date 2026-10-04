@@ -54,6 +54,17 @@ export const CUSTOMER_USERNAME_FILTERS = ["all", "with", "without"] as const;
 
 export type CustomerUsernameFilter = (typeof CUSTOMER_USERNAME_FILTERS)[number];
 
+export const CUSTOMER_ADVANCE_FILTERS = ["all", "with", "without"] as const;
+
+export type CustomerAdvanceFilter = (typeof CUSTOMER_ADVANCE_FILTERS)[number];
+
+export const addCustomerAdvanceSchema = z.object({
+  amount: z
+    .number({ error: "El monto es requerido" })
+    .positive("El adelanto debe ser mayor a 0")
+    .max(100_000, "Monto demasiado alto"),
+});
+
 export const listCustomersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce
@@ -64,6 +75,7 @@ export const listCustomersQuerySchema = z.object({
     .default(12),
   q: z.string().trim().optional(),
   usernameFilter: z.enum(CUSTOMER_USERNAME_FILTERS).default("all"),
+  advanceFilter: z.enum(CUSTOMER_ADVANCE_FILTERS).default("all"),
 });
 
 export const customerIdParamSchema = z.object({
@@ -78,6 +90,7 @@ export const customerListItemSchema = z.object({
   name: z.string(),
   whatsapp: z.string().nullable(),
   notes: z.string().nullable(),
+  advanceBalance: z.number().nonnegative(),
   purchasesCount: z.number().int().nonnegative(),
   createdAt: dateLike,
 });
@@ -121,6 +134,8 @@ export const customerProfileResponseSchema = z.object({
   name: z.string(),
   whatsapp: z.string().nullable(),
   notes: z.string().nullable(),
+  advanceBalance: z.number().nonnegative(),
+  advanceUpdatedAt: dateLike.nullable(),
   createdAt: dateLike,
   updatedAt: dateLike,
   stats: customerStatsSchema,
@@ -130,6 +145,7 @@ export const customerProfileResponseSchema = z.object({
 
 export type CreateCustomerDto = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerDto = z.infer<typeof updateCustomerSchema>;
+export type AddCustomerAdvanceDto = z.infer<typeof addCustomerAdvanceSchema>;
 export type ListCustomersQueryDto = z.infer<typeof listCustomersQuerySchema>;
 export type CustomerListItemDto = z.infer<typeof customerListItemSchema>;
 export type ListCustomersResponseDto = z.infer<

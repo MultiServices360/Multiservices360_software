@@ -57,6 +57,10 @@ export function AssignSlotForm({
   const showWhatsappField = !selectedCustomer || !selectedCustomer.whatsapp;
   const showUsernameField = !selectedCustomer || !selectedCustomer.username;
   const normalizedUsername = normalizeCustomerUsername(customerUsername);
+  const advanceHint =
+    selectedCustomer && selectedCustomer.advanceBalance > 0
+      ? `Se usará el adelanto del perfil (${selectedCustomer.advanceBalance} Bs) al confirmar.`
+      : undefined;
 
   return (
     <form
@@ -113,6 +117,7 @@ export function AssignSlotForm({
         value={pricePaid}
         onChange={(e) => onPricePaidChange(e.target.value)}
         required
+        hint={advanceHint}
       />
       <label className="block space-y-1 text-sm">
         <span className="font-medium text-fg">Fecha de inicio / adquisición</span>

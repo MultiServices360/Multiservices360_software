@@ -1,4 +1,4 @@
-import type { CustomerUsernameFilter } from '@ms360/shared';
+import type { CustomerAdvanceFilter, CustomerUsernameFilter } from '@ms360/shared';
 
 import type {
   CustomerActiveSlot,
@@ -13,6 +13,7 @@ export type ListCustomersFilter = {
   pageSize: number;
   q?: string;
   usernameFilter: CustomerUsernameFilter;
+  advanceFilter: CustomerAdvanceFilter;
 };
 
 export type CustomersPage = {
@@ -43,6 +44,8 @@ export abstract class CustomerRepository {
   abstract findByWhatsapp(whatsapp: string): Promise<Customer | null>;
   abstract create(input: CreateCustomerInput): Promise<Customer>;
   abstract update(id: string, input: UpdateCustomerInput): Promise<Customer>;
+  abstract addAdvance(id: string, amount: number): Promise<Customer>;
+  abstract clearAdvance(id: string): Promise<Customer>;
   abstract getPurchaseAggregate(
     customerId: string,
   ): Promise<CustomerPurchaseAggregate>;

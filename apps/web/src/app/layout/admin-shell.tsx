@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Link,
   NavLink,
@@ -325,6 +325,8 @@ function SidebarNav({
         {collapsed ? null : <span>Dashboard</span>}
       </NavLink>
 
+      <SectionLabel label="Gaming & Servicios" collapsed={collapsed} />
+
       <NavLink
         to="/app/clientes"
         title={collapsed ? 'Clientes' : undefined}
@@ -333,8 +335,6 @@ function SidebarNav({
         <IconCustomer className={iconClass} />
         {collapsed ? null : <span>Clientes</span>}
       </NavLink>
-
-      <SectionLabel label="Gaming & Servicios" collapsed={collapsed} />
 
       <NavLink
         to="/app/pgsharp"
@@ -503,6 +503,8 @@ function UserFooter({
 
 export function AdminShell() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const [collapsed, setCollapsed] = useState(() => {
@@ -515,6 +517,10 @@ export function AdminShell() {
   const [renewalsBadge, setRenewalsBadge] = useState(0);
 
   useAuthSocket(Boolean(user));
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
 
   useEffect(() => {
     try {
@@ -619,7 +625,10 @@ export function AdminShell() {
             onResendVerification={() => void onResendVerification()}
           />
         </div>
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-4 sm:px-6 sm:py-5 lg:px-8">
+        <main
+          ref={mainRef}
+          className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-4 sm:px-6 sm:py-5 lg:px-8"
+        >
           <div className="mx-auto w-full min-w-0 max-w-full">
             <Outlet />
           </div>

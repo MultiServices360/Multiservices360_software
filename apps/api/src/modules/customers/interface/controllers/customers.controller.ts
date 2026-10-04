@@ -14,14 +14,18 @@ import { ZodValidationPipe } from '../../../../core/pipes';
 import { Roles } from '../../../auth/interface/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../auth/interface/guards/roles.guard';
+import { AddCustomerAdvanceUseCase } from '../../application/use-cases/add-customer-advance.use-case';
+import { ClearCustomerAdvanceUseCase } from '../../application/use-cases/clear-customer-advance.use-case';
 import { CreateCustomerUseCase } from '../../application/use-cases/create-customer.use-case';
 import { GetCustomerProfileUseCase } from '../../application/use-cases/get-customer-profile.use-case';
 import { ListCustomersUseCase } from '../../application/use-cases/list-customers.use-case';
 import { UpdateCustomerUseCase } from '../../application/use-cases/update-customer.use-case';
 import {
+  addCustomerAdvanceSchema,
   createCustomerSchema,
   listCustomersQuerySchema,
   updateCustomerSchema,
+  type AddCustomerAdvanceDto,
   type CreateCustomerDto,
   type ListCustomersQueryDto,
   type UpdateCustomerDto,
@@ -36,6 +40,8 @@ export class CustomersController {
     private readonly getProfile: GetCustomerProfileUseCase,
     private readonly createCustomer: CreateCustomerUseCase,
     private readonly updateCustomer: UpdateCustomerUseCase,
+    private readonly addAdvance: AddCustomerAdvanceUseCase,
+    private readonly clearAdvance: ClearCustomerAdvanceUseCase,
   ) {}
 
   @Get()
@@ -71,6 +77,26 @@ export class CustomersController {
     @Body(new ZodValidationPipe(updateCustomerSchema)) dto: UpdateCustomerDto,
   ) {
     await this.updateCustomer.execute(id, dto);
+    const profile = await this.getProfile.execute(id);
+    return CustomerResponseMapper.toProfile(profile);
+  }
+
+  @Post(':id/advance')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async registerAdvance(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(addCustomerAdvanceSchema))
+    dto: AddCustomerAdvanceDto,
+  ) {
+    await this.addAdvance.execute(id, dto);
+    const profile = await this.getProfile.execute(id);
+    return CustomerResponseMapper.toProfile(profile);
+  }
+
+  @Post(':id/advance/clear')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async clearCustomerAdvance(@Param('id') id: string) {
+    await this.clearAdvance.execute(id);
     const profile = await this.getProfile.execute(id);
     return CustomerResponseMapper.toProfile(profile);
   }

@@ -4,6 +4,9 @@ export interface GamingDeviceProps {
   customerId: string | null;
   customerWhatsapp: string | null;
   customerName: string | null;
+  customerUsername: string | null;
+  /** Profile adelanto (Bs) for chip UI — not slot prepaid. */
+  customerAdvanceBalance: number;
   deviceLabel: string;
   status: 'AVAILABLE' | 'OCCUPIED';
   clientStartDate: Date | null;

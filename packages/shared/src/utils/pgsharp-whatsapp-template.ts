@@ -3,6 +3,8 @@ export type PgsharpWhatsAppTemplateInput = {
   claimId: string;
   acquiredAt: Date | string;
   durationLabel?: string;
+  /** Stored lowercase handle, without @. Omitted when the customer has none. */
+  customerUsername?: string;
 };
 
 export function formatDateEs(date: Date | string): string {
@@ -37,10 +39,22 @@ export function buildPgsharpWhatsAppTemplate(
 ): string {
   const duration = input.durationLabel ?? "1 Mes";
   const acquired = formatDateEs(input.acquiredAt);
+  const username = input.customerUsername?.trim().replace(/^@+/, "");
+  const usernameBlock = username
+    ? [
+        "━━━━━━━━━━━━━━━━━━━━━",
+        "",
+        `👤 TU USUARIO: @${username}`,
+        "A partir de ahora este es tu usuario.",
+        `La próxima vez que compres, decime solo "${username}" y te anoto sin pedirte el número otra vez.`,
+        "",
+      ]
+    : [];
 
   return [
     "🎮 ¡GRACIAS POR TU COMPRA EN MULTISERVICES360! 🎮",
     "",
+    ...usernameBlock,
     "Aquí tienes los datos de tu servicio activo:",
     "",
     "📱 Servicio: PGSharp (1 cuenta Pokémon GO)",
@@ -67,4 +81,35 @@ export function buildPgsharpWhatsAppTemplate(
 /** Quick single-line template for direct key delivery */
 export function buildPgsharpDirectKeyTemplate(pgsharpKey: string): string {
   return `key directo -> ${pgsharpKey} | 1 cuenta Pokémon GO (sin dual, 1 dispositivo)`;
+}
+
+export type PgsharpRenewalReminderInput = {
+  customerName?: string;
+  customerUsername?: string;
+  expiresOn: Date | string;
+};
+
+/** Manual copy-paste reminder: KEY about to expire, no advance on profile. */
+export function buildPgsharpRenewalReminderTemplate(
+  input: PgsharpRenewalReminderInput,
+): string {
+  const name = input.customerName?.trim() || "hola";
+  const handle = input.customerUsername?.trim().replace(/^@+/, "");
+  const vence = formatDateEs(input.expiresOn);
+  const lines = [
+    `Hola ${name} 👋`,
+    "",
+    `Tu servicio PGSharp vence el ${vence}.`,
+    "",
+    "Si querés renovar, avisame y te anoto.",
+    "Podés adelantar el pago y lo dejamos a favor en tu perfil (no se pierde).",
+  ];
+  if (handle) {
+    lines.push(
+      "",
+      `Tu usuario es @${handle} — la próxima vez solo decime ese usuario.`,
+    );
+  }
+  lines.push("", "MultiServices360");
+  return lines.join("\n");
 }

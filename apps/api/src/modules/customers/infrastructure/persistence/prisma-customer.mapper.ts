@@ -12,6 +12,8 @@ export function toCustomerDomain(row: CustomerRow): Customer {
     whatsapp: row.whatsapp,
     email: row.email,
     notes: row.notes,
+    advanceBalance: Number(row.advanceBalance),
+    advanceUpdatedAt: row.advanceUpdatedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });

@@ -50,14 +50,17 @@ function keyInitial(account: GamingAccount): string {
 type AccountsViewsProps = {
   accounts: GamingAccount[];
   showPlan?: boolean;
+  returnTo?: string;
 };
 
 function AccountCard({
   account,
   showPlan,
+  returnTo,
 }: {
   account: GamingAccount;
   showPlan: boolean;
+  returnTo?: string;
 }) {
   const estado: AccountHealth = accountHealth(account);
   const occupiedDevices = account.devices.filter(
@@ -65,7 +68,7 @@ function AccountCard({
   );
   const occupied = occupiedDevices.length;
   const prepaidCount = occupiedDevices.filter(
-    (d) => d.prepaidRenewalAt != null,
+    (d) => d.customerAdvanceBalance > 0,
   ).length;
   const initial = keyInitial(account);
 
@@ -149,6 +152,7 @@ function AccountCard({
       <div className="mt-3 flex items-center justify-end border-t border-border/70 pt-3">
         <Link
           to={`/app/pgsharp/${account.id}`}
+          state={returnTo ? { returnTo } : undefined}
           className="inline-flex items-center gap-1.5 rounded-lg border border-brand/20 bg-brand-soft px-2.5 py-1.5 text-[12px] font-semibold text-brand transition hover:bg-brand hover:text-white"
         >
           <IconEye className="h-3.5 w-3.5" />
@@ -162,11 +166,17 @@ function AccountCard({
 export function AccountsGridView({
   accounts,
   showPlan = false,
+  returnTo,
 }: AccountsViewsProps) {
   return (
     <div className="grid w-full min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
       {accounts.map((account) => (
-        <AccountCard key={account.id} account={account} showPlan={showPlan} />
+        <AccountCard
+          key={account.id}
+          account={account}
+          showPlan={showPlan}
+          returnTo={returnTo}
+        />
       ))}
     </div>
   );
@@ -175,6 +185,7 @@ export function AccountsGridView({
 export function AccountsListView({
   accounts,
   showPlan = false,
+  returnTo,
 }: AccountsViewsProps) {
   return (
     <ul className="w-full min-w-0 max-w-full divide-y divide-border/70 overflow-visible rounded-xl border border-border bg-surface">
@@ -185,7 +196,7 @@ export function AccountsListView({
         );
         const occupied = occupiedDevices.length;
         const prepaidCount = occupiedDevices.filter(
-          (d) => d.prepaidRenewalAt != null,
+          (d) => d.customerAdvanceBalance > 0,
         ).length;
         const initial = keyInitial(account);
         const renewal = formatRenewalDate(account.accountEndDate);
@@ -239,6 +250,7 @@ export function AccountsListView({
 
               <Link
                 to={`/app/pgsharp/${account.id}`}
+                state={returnTo ? { returnTo } : undefined}
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-fg-muted transition hover:border-brand/30 hover:bg-brand-soft hover:text-brand"
                 aria-label={`Ver KEY ${account.pgsharpKey}`}
                 title="Ver detalle"
