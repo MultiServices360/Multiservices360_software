@@ -119,6 +119,7 @@ export const createTopUpOrderSchema = z.object({
     .default(TOPUP_ORDER_STATUSES.DELIVERED),
   paymentLabel: optionalTrimmed,
   notes: optionalNotes,
+  customerId: z.string().min(1).optional(),
 });
 
 export const listTopUpOrdersQuerySchema = z.object({

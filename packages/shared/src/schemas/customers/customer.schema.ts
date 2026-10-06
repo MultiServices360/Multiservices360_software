@@ -4,11 +4,11 @@ import { whatsappSchema } from "../fields/whatsapp.schema";
 
 export const CUSTOMERS_MAX_PAGE_SIZE = 50 as const;
 
-const customerUsernameRegex = /^[a-z0-9._]{3,30}$/;
+const customerUsernameRegex = /^[a-z0-9._ñáéíóúü]{3,30}$/;
 
-/** Trim, strip leading @, lowercase. Pure — shared by web preview and API. */
+/** Trim, strip leading @, compose accents, lowercase. Pure — shared by web preview and API. */
 export function normalizeCustomerUsername(value: string): string {
-  return value.trim().replace(/^@+/, "").toLowerCase();
+  return value.trim().replace(/^@+/, "").normalize("NFC").toLowerCase();
 }
 
 export const customerUsernameSchema = z
@@ -128,6 +128,21 @@ export const customerActiveSlotSchema = z.object({
   accountEndDate: dateLike,
 });
 
+export const CUSTOMER_PROFILE_PAGE_SIZE = 5 as const;
+
+export const customerProfileQuerySchema = z.object({
+  slotsPage: z.coerce.number().int().min(1).optional().default(1),
+  slotsQ: z.string().trim().max(80).optional(),
+  purchasesPage: z.coerce.number().int().min(1).optional().default(1),
+  purchasesQ: z.string().trim().max(80).optional(),
+});
+
+const customerListPageSchema = z.object({
+  total: z.number().int().nonnegative(),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1),
+});
+
 export const customerProfileResponseSchema = z.object({
   id: z.string(),
   username: z.string().nullable(),
@@ -141,12 +156,16 @@ export const customerProfileResponseSchema = z.object({
   stats: customerStatsSchema,
   recentPurchases: z.array(customerPurchaseSchema),
   activeSlotList: z.array(customerActiveSlotSchema),
+  soonestSlot: customerActiveSlotSchema.nullable(),
+  slotsPage: customerListPageSchema,
+  purchasesPage: customerListPageSchema,
 });
 
 export type CreateCustomerDto = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerDto = z.infer<typeof updateCustomerSchema>;
 export type AddCustomerAdvanceDto = z.infer<typeof addCustomerAdvanceSchema>;
 export type ListCustomersQueryDto = z.infer<typeof listCustomersQuerySchema>;
+export type CustomerProfileQueryDto = z.infer<typeof customerProfileQuerySchema>;
 export type CustomerListItemDto = z.infer<typeof customerListItemSchema>;
 export type ListCustomersResponseDto = z.infer<
   typeof listCustomersResponseSchema

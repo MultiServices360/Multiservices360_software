@@ -1,11 +1,11 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { buildPgsharpRenewalReminderTemplate } from '@ms360/shared';
 
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { readReturnTo } from '../../../shared/hooks/use-listing-search-params';
-import { Button, TextField } from '../../../shared/ui';
+import { Button, Pagination, SearchField, TextField } from '../../../shared/ui';
 import {
   customerHandle,
   formatShortDate,
@@ -15,7 +15,6 @@ import {
   useClearCustomerAdvance,
   useCustomerProfile,
 } from '../hooks/use-customers-queries';
-import type { CustomerProfile } from '../api/customers-api';
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
@@ -28,32 +27,48 @@ function StatCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-function soonestSlot(slots: CustomerProfile['activeSlotList']) {
-  if (slots.length === 0) return undefined;
-  return slots.reduce((soonest, slot) =>
-    new Date(slot.accountEndDate).getTime() <
-    new Date(soonest.accountEndDate).getTime()
-      ? slot
-      : soonest,
-  );
-}
-
 export function CustomerProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = readReturnTo(location.state, '/app/clientes');
-  const { data: profile, isLoading, error } = useCustomerProfile(id);
-  const addAdvance = useAddCustomerAdvance();
-  const clearAdvance = useClearCustomerAdvance();
+  const [slotsDraft, setSlotsDraft] = useState('');
+  const [slotsQ, setSlotsQ] = useState('');
+  const [slotsPage, setSlotsPage] = useState(1);
+  const [purchasesDraft, setPurchasesDraft] = useState('');
+  const [purchasesQ, setPurchasesQ] = useState('');
+  const [purchasesPage, setPurchasesPage] = useState(1);
   const [advanceAmount, setAdvanceAmount] = useState('25');
   const [advanceError, setAdvanceError] = useState<string | null>(null);
   const [copiedReminder, setCopiedReminder] = useState(false);
 
-  const soonSlot = useMemo(
-    () => (profile ? soonestSlot(profile.activeSlotList) : undefined),
-    [profile],
-  );
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const next = slotsDraft.trim();
+      setSlotsQ((current) => (current === next ? current : next));
+      if (next !== slotsQ) setSlotsPage(1);
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [slotsDraft, slotsQ]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const next = purchasesDraft.trim();
+      setPurchasesQ((current) => (current === next ? current : next));
+      if (next !== purchasesQ) setPurchasesPage(1);
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [purchasesDraft, purchasesQ]);
+
+  const { data: profile, isLoading, error } = useCustomerProfile(id, {
+    slotsPage,
+    purchasesPage,
+    ...(slotsQ ? { slotsQ } : {}),
+    ...(purchasesQ ? { purchasesQ } : {}),
+  });
+  const addAdvance = useAddCustomerAdvance();
+  const clearAdvance = useClearCustomerAdvance();
+  const soonSlot = profile?.soonestSlot ?? null;
 
   if (isLoading && !profile) {
     return <p className="px-1 text-sm text-fg-muted">Cargando…</p>;
@@ -149,13 +164,15 @@ export function CustomerProfilePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() =>
-                navigate(`/app/clientes/${profile.id}/asignar-key`)
-              }
-            >
-              Asignar KEY
-            </Button>
+            {profile.advanceBalance > 0 ? (
+              <Button
+                onClick={() =>
+                  navigate(`/app/clientes/${profile.id}/asignar-key`)
+                }
+              >
+                Asignar KEY
+              </Button>
+            ) : null}
             {soonSlot ? (
               <Button
                 variant="secondary"
@@ -238,19 +255,30 @@ export function CustomerProfilePage() {
           label="Última compra"
           value={formatShortDate(stats.lastPurchaseAt)}
         />
-        <StatCard label="KEYS en uso" value={String(stats.activeSlots)} />
+        <StatCard label="KEYS que usa ahora" value={String(stats.activeSlots)} />
       </div>
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">KEYS en uso</h2>
+          <h2 className="text-sm font-semibold text-fg">KEYS que usa ahora</h2>
           <p className="mt-0.5 text-[12px] text-fg-muted">
-            Dispositivos ocupados ahora (PGSharp). Primero las más recientes.
+            Licencias de Pokémon GO ocupadas hoy.
           </p>
         </div>
+        {stats.activeSlots > 0 || slotsQ ? (
+          <SearchField
+            label="Buscar KEYS"
+            placeholder="Código o slot"
+            value={slotsDraft}
+            onChange={(event) => setSlotsDraft(event.target.value)}
+            size="sm"
+          />
+        ) : null}
         {profile.activeSlotList.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border bg-surface px-4 py-6 text-center text-sm text-fg-muted">
-            Sin KEYS en uso ahora.
+            {slotsQ
+              ? 'Ninguna KEY coincide con la búsqueda.'
+              : 'Todavía no usa ninguna KEY.'}
           </p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
@@ -258,76 +286,89 @@ export function CustomerProfilePage() {
               <li key={slot.deviceId} className="min-w-0">
                 <Link
                   to={`/app/pgsharp/${slot.gamingAccountId}`}
-                  className="flex min-w-0 flex-col gap-1 px-3 py-3 transition hover:bg-surface-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
+                  className="block min-w-0 px-3 py-3 transition hover:bg-surface-2 sm:px-4"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate font-mono text-sm font-medium text-fg">
-                      {slot.pgsharpKey}
-                    </p>
-                    <p className="truncate text-[12px] text-fg-muted">
-                      {slot.deviceLabel}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-sm text-fg-muted">
-                    Vence {formatShortDate(slot.accountEndDate)}
-                  </span>
+                  <p className="truncate font-mono text-sm font-medium text-fg">
+                    {slot.pgsharpKey}
+                  </p>
+                  <p className="mt-0.5 truncate text-[12px] text-fg-muted">
+                    {slot.deviceLabel} · Vence el{' '}
+                    {formatShortDate(slot.accountEndDate)}
+                  </p>
                 </Link>
               </li>
             ))}
           </ul>
         )}
+        {profile.slotsPage.total > 0 ? (
+          <Pagination
+            page={profile.slotsPage.page}
+            pageSize={profile.slotsPage.pageSize}
+            total={profile.slotsPage.total}
+            onPageChange={setSlotsPage}
+          />
+        ) : null}
       </section>
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">Historial de cobros</h2>
+          <h2 className="text-sm font-semibold text-fg">Cobros en caja</h2>
           <p className="mt-0.5 text-[12px] text-fg-muted">
-            Ventas registradas (Cobros QR), aunque ya no tenga el slot.
+            Dinero que ya entró por QR. Sigue en la lista aunque la KEY ya no
+            esté en uso.
           </p>
         </div>
+        {stats.purchasesCount > 0 || purchasesQ ? (
+          <SearchField
+            label="Buscar cobros"
+            placeholder="Producto, KEY o fecha"
+            value={purchasesDraft}
+            onChange={(event) => setPurchasesDraft(event.target.value)}
+            size="sm"
+          />
+        ) : null}
         {profile.recentPurchases.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border bg-surface px-4 py-6 text-center text-sm text-fg-muted">
-            Todavía no tiene cobros registrados.
+            {purchasesQ
+              ? 'Ningún cobro coincide con la búsqueda.'
+              : 'Todavía no hay cobros en caja.'}
           </p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
             {profile.recentPurchases.map((purchase) => (
-              <li
-                key={purchase.saleId}
-                className="flex min-w-0 flex-col gap-1 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-fg">
-                    {purchase.productName}
-                    {purchase.deviceLabel ? (
-                      <span className="text-fg-muted">
-                        {' '}
-                        · {purchase.deviceLabel}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="truncate text-[12px] text-fg-muted">
+              <li key={purchase.saleId} className="min-w-0 px-3 py-3 sm:px-4">
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <p className="text-sm font-medium text-fg">
                     {formatShortDate(purchase.soldAt)}
-                    {purchase.pgsharpKey && purchase.gamingAccountId ? (
-                      <>
-                        {' · '}
-                        <Link
-                          to={`/app/pgsharp/${purchase.gamingAccountId}`}
-                          className="font-mono text-brand hover:opacity-80"
-                        >
-                          {purchase.pgsharpKey}
-                        </Link>
-                      </>
-                    ) : null}
                   </p>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-fg">
+                    {formatBs(purchase.totalRevenue)}
+                  </span>
                 </div>
-                <span className="shrink-0 text-sm tabular-nums text-fg">
-                  {formatBs(purchase.totalRevenue)}
-                </span>
+                <p className="mt-0.5 truncate text-[12px] text-fg-muted">
+                  {purchase.productName}
+                  {purchase.deviceLabel ? ` · ${purchase.deviceLabel}` : ''}
+                </p>
+                {purchase.pgsharpKey && purchase.gamingAccountId ? (
+                  <Link
+                    to={`/app/pgsharp/${purchase.gamingAccountId}`}
+                    className="mt-0.5 block truncate font-mono text-[12px] text-brand hover:opacity-80"
+                  >
+                    {purchase.pgsharpKey}
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>
         )}
+        {profile.purchasesPage.total > 0 ? (
+          <Pagination
+            page={profile.purchasesPage.page}
+            pageSize={profile.purchasesPage.pageSize}
+            total={profile.purchasesPage.total}
+            onPageChange={setPurchasesPage}
+          />
+        ) : null}
       </section>
     </div>
   );

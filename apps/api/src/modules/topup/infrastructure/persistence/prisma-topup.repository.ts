@@ -23,6 +23,7 @@ import { TopUpOrder } from '../../domain/entities/topup-order.entity';
 import { TopUpSku } from '../../domain/entities/topup-sku.entity';
 import { TopUpSupplier } from '../../domain/entities/topup-supplier.entity';
 import {
+  TopUpCustomerNotFoundError,
   TopUpInactiveCatalogError,
   TopUpOfferConflictError,
   TopUpOfferNotFoundError,
@@ -305,6 +306,15 @@ export class PrismaTopUpRepository extends TopUpRepository {
       input.trainerNickname ? `entrenador ${input.trainerNickname}` : null,
     ].filter((part): part is string => part != null);
 
+    if (input.customerId !== undefined) {
+      const customer = await this.db.customer.findUnique({
+        where: { id: input.customerId },
+      });
+      if (!customer) {
+        throw new TopUpCustomerNotFoundError();
+      }
+    }
+
     const row = await this.db.$transaction(async (tx) => {
       const sale = await tx.sale.create({
         data: {
@@ -317,6 +327,9 @@ export class PrismaTopUpRepository extends TopUpRepository {
           totalRevenue: input.salePriceBs,
           profit,
           notes: noteParts.join(' · '),
+          ...(input.customerId !== undefined
+            ? { customerId: input.customerId }
+            : {}),
         },
       });
 

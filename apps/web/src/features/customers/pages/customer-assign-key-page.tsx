@@ -65,6 +65,29 @@ export function CustomerAssignKeyPage() {
     );
   }
 
+  if (profile.advanceBalance <= 0) {
+    return (
+      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4">
+        <Link
+          to={backHref}
+          className="text-sm font-medium text-brand hover:opacity-80"
+        >
+          ← Volver al cliente
+        </Link>
+        <h1 className="font-display text-[24px] leading-tight font-semibold tracking-tight text-fg sm:text-[28px]">
+          Asignar KEY
+        </h1>
+        <p className="text-sm text-fg-muted">
+          Asignar KEY solo está disponible cuando el cliente tiene adelanto a
+          favor. Volvé al perfil para registrarlo.
+        </p>
+        <Button type="button" onClick={() => navigate(backHref)}>
+          Volver al perfil
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6">
       <div>

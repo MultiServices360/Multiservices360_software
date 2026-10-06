@@ -183,12 +183,10 @@ export class PrismaCustomerRepository extends CustomerRepository {
 
   async listRecentPurchases(
     customerId: string,
-    limit: number,
   ): Promise<CustomerPurchaseRecord[]> {
     const rows = await this.db.sale.findMany({
       where: { customerId },
       orderBy: { soldAt: 'desc' },
-      take: limit,
       include: {
         product: { select: { name: true } },
         gamingDevice: {

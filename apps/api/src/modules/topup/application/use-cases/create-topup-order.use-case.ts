@@ -43,6 +43,9 @@ export class CreateTopUpOrderUseCase {
     if (dto.notes !== undefined) {
       input.notes = dto.notes;
     }
+    if (dto.customerId !== undefined) {
+      input.customerId = dto.customerId;
+    }
     return this.topUpRepository.createOrder(input);
   }
 }

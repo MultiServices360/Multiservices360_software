@@ -51,7 +51,6 @@ export abstract class CustomerRepository {
   ): Promise<CustomerPurchaseAggregate>;
   abstract listRecentPurchases(
     customerId: string,
-    limit: number,
   ): Promise<CustomerPurchaseRecord[]>;
   abstract listActiveSlots(customerId: string): Promise<CustomerActiveSlot[]>;
 }

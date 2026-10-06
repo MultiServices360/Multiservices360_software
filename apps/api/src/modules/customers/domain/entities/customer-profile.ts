@@ -37,9 +37,18 @@ export type CustomerStats = {
   activeSlots: number;
 };
 
+export type CustomerListPageMeta = {
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export type CustomerProfile = {
   customer: Customer;
   stats: CustomerStats;
   recentPurchases: CustomerPurchaseRecord[];
   activeSlotList: CustomerActiveSlot[];
+  soonestSlot: CustomerActiveSlot | null;
+  slotsPage: CustomerListPageMeta;
+  purchasesPage: CustomerListPageMeta;
 };
