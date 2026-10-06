@@ -10,6 +10,16 @@ Record one paid delivery: who paid, which SKU, which supplier, and the supplier 
 
 The system MUST require `supplierTransactionRef` (trimmed, length 1–120). It MUST be unique across orders. The API MUST return it on get and list. The UI MUST offer a copy action on that value only. `Sale.claimId` MUST remain an internal id and MUST NOT equal a requirement to match the supplier number.
 
+`transactionSource` MUST be `SUPPLIER` when the string is the supplier receipt number, and `PERSONAL` when the operator has no receipt number. A personal code MUST still be unique and copyable. The sale form MAY generate one (`MS-YYYYMMDD-PRODUCT-XXXX`) and the operator MAY edit it before save.
+
+#### Scenario: No supplier number
+
+- GIVEN a Gemini sale with no supplier receipt
+- WHEN the operator saves transactionSource PERSONAL and ref `MS-20261006-GEMINI-K7P2`
+- THEN that string MUST be the copyable claim code
+- AND the order MUST record source PERSONAL
+- AND Sale.claimId MUST remain a different internal id
+
 #### Scenario: Copyable receipt
 
 - GIVEN txn `38049-1759512535-1-1`

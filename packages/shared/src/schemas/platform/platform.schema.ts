@@ -7,6 +7,8 @@ import {
   PlatformMenuList,
   PlatformOrderStatusList,
   PlatformSupplierKindList,
+  PlatformTransactionSourceList,
+  PLATFORM_TRANSACTION_SOURCES,
 } from "../../constants/platform";
 import { whatsappSchema } from "../fields/whatsapp.schema";
 
@@ -103,10 +105,14 @@ export const createPlatformOrderSchema = z
     skuId: z.string({ error: "El producto es requerido" }).min(1),
     supplierId: z.string({ error: "El proveedor es requerido" }).min(1),
     supplierTransactionRef: z
-      .string({ error: "El número de transacción es requerido" })
+      .string({ error: "El código es requerido" })
       .trim()
-      .min(1, "El número de transacción es requerido")
+      .min(1, "El código es requerido")
       .max(120),
+    transactionSource: z
+      .enum(PlatformTransactionSourceList)
+      .optional()
+      .default(PLATFORM_TRANSACTION_SOURCES.SUPPLIER),
     startsAt: dateOnly,
     durationDays: z.coerce.number().int().min(1).max(3660).optional(),
     costBs: money,
@@ -193,7 +199,9 @@ export const platformOrderResponseSchema = z.object({
   customerName: z.string().nullable(),
   whatsapp: z.string().nullable(),
   supplierTransactionRef: z.string(),
+  transactionSource: z.enum(PlatformTransactionSourceList),
   startsAt: z.string(),
+  endsAt: z.string(),
   durationDays: z.number().int(),
   costBs: z.number(),
   salePriceBs: z.number(),

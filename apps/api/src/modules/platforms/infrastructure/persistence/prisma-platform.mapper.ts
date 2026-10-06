@@ -74,6 +74,7 @@ export function toOrderDomain(row: OrderRow): PlatformOrder {
     customerName: row.customer?.name ?? null,
     whatsapp: row.whatsapp,
     supplierTransactionRef: row.supplierTransactionRef,
+    transactionSource: row.transactionSource,
     startsAt: row.startsAt,
     durationDays: row.durationDays,
     costBs: money(row.costBs),

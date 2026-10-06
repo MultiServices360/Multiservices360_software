@@ -1,11 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { buildPersonalClaimCode } from "./platform-claim-code.ts";
 import {
   countInclusiveDays,
+  durationFromEndDate,
+  endDateFromDuration,
   parseDateOnly,
   proratePlatformPlan,
 } from "./prorate-platform-plan.ts";
+
+test("365 days from 6 Oct 2026 ends 5 Oct 2027", () => {
+  assert.equal(endDateFromDuration("2026-10-06", 365), "2027-10-05");
+  assert.equal(durationFromEndDate("2026-10-06", "2027-10-05"), 365);
+});
+
+test("30 days from 6 Oct ends 4 Nov", () => {
+  assert.equal(endDateFromDuration("2026-10-06", 30), "2026-11-04");
+});
+
+test("personal code carries the date and product", () => {
+  const code = buildPersonalClaimCode({
+    startsAt: "2026-10-06",
+    productName: "Gemini",
+    random: () => 0,
+  });
+  assert.equal(code, "MS-20261006-GEMINI-AAAA");
+});
 
 const start = parseDateOnly("2026-10-01");
 

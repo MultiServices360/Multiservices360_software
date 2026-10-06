@@ -1,5 +1,6 @@
 import {
   dateOnlyKey,
+  endDateFromDuration,
   proratePlatformPlan,
   todayDateOnlyInLaPaz,
   type PlatformOfferResponseDto,
@@ -72,7 +73,12 @@ export class PlatformResponseMapper {
       customerName: order.customerName,
       whatsapp: order.whatsapp,
       supplierTransactionRef: order.supplierTransactionRef,
+      transactionSource: order.transactionSource,
       startsAt: dateOnlyKey(order.startsAt),
+      endsAt: endDateFromDuration(
+        dateOnlyKey(order.startsAt),
+        order.durationDays,
+      ),
       durationDays: order.durationDays,
       costBs: order.costBs,
       salePriceBs: order.salePriceBs,

@@ -37,6 +37,11 @@ enum PlatformOrderStatus {
   REFUNDED
 }
 
+enum PlatformTransactionSource {
+  SUPPLIER
+  PERSONAL
+}
+
 enum TopUpSupplierKind {
   MARKETPLACE
   SELF_OPERATED
@@ -611,7 +616,8 @@ model PlatformOrder {
   soldByUserId           String              @map("sold_by_user_id")
   customerId             String?             @map("customer_id")
   whatsapp               String?
-  supplierTransactionRef String              @unique @map("supplier_transaction_ref")
+  supplierTransactionRef String                    @unique @map("supplier_transaction_ref")
+  transactionSource      PlatformTransactionSource @default(SUPPLIER) @map("transaction_source")
   startsAt               DateTime            @map("starts_at") @db.Date
   durationDays           Int                 @map("duration_days")
   costBs                 Decimal             @map("cost_bs") @db.Decimal(12, 2)

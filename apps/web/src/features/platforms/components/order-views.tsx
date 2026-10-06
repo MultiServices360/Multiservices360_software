@@ -3,15 +3,43 @@ import { useNavigate } from 'react-router-dom';
 import {
   PLATFORM_FAMILY_LABELS,
   PLATFORM_ORDER_STATUS_LABELS,
+  PLATFORM_TRANSACTION_SOURCES,
+  endDateFromDuration,
 } from '@ms360/shared';
 
 import { Button, EntityMetaRow } from '../../../shared/ui';
 import type { PlatformOrder } from '../api/platforms-api';
 import {
   formatPlatformBs,
+  formatPlatformDate,
   platformBase,
   type PlatformRouteMenu,
 } from '../lib/platform-menu';
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const PERSONAL_CLAIM_CODE = /^MS-\d{8}-[A-Z0-9]+-[A-Z0-9]{4}$/;
+
+function isPersonalClaimCode(value: string): boolean {
+  return PERSONAL_CLAIM_CODE.test(value.trim().toUpperCase());
+}
+
+function claimCodeLabel(order: PlatformOrder): string {
+  if (
+    order.transactionSource === PLATFORM_TRANSACTION_SOURCES.PERSONAL ||
+    isPersonalClaimCode(order.supplierTransactionRef)
+  ) {
+    return 'Código propio';
+  }
+  return 'Nro. transacción proveedor';
+}
+
+function orderEndDate(order: PlatformOrder): string {
+  if (DATE_ONLY.test(order.endsAt)) return order.endsAt;
+  if (DATE_ONLY.test(order.startsAt) && order.durationDays >= 1) {
+    return endDateFromDuration(order.startsAt, order.durationDays);
+  }
+  return order.endsAt;
+}
 
 function DayBar({ ratio, label }: { ratio: number; label: string }) {
   const width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
@@ -73,8 +101,14 @@ export function PlatformOrderCard({
         </span>
       </div>
       <dl className="space-y-2">
-        <EntityMetaRow label="Nro. transacción proveedor">
+        <EntityMetaRow label={claimCodeLabel(order)}>
           <CopyTxn value={order.supplierTransactionRef} />
+        </EntityMetaRow>
+        <EntityMetaRow label="Inicio">
+          {formatPlatformDate(order.startsAt)}
+        </EntityMetaRow>
+        <EntityMetaRow label="Final">
+          {formatPlatformDate(orderEndDate(order))}
         </EntityMetaRow>
         <EntityMetaRow label="Cliente">
           {order.customerName ?? order.whatsapp ?? 'Sin contacto'}

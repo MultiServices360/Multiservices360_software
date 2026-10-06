@@ -2,6 +2,7 @@ import type {
   PlatformFamily,
   PlatformOrderStatus,
   PlatformSupplierKind,
+  PlatformTransactionSource,
 } from '@ms360/shared';
 
 export interface PlatformOrderProps {
@@ -14,6 +15,7 @@ export interface PlatformOrderProps {
   customerName: string | null;
   whatsapp: string | null;
   supplierTransactionRef: string;
+  transactionSource: PlatformTransactionSource;
   startsAt: Date;
   durationDays: number;
   costBs: number;
@@ -71,6 +73,10 @@ export class PlatformOrder {
 
   get supplierTransactionRef(): string {
     return this.props.supplierTransactionRef;
+  }
+
+  get transactionSource(): PlatformTransactionSource {
+    return this.props.transactionSource;
   }
 
   get startsAt(): Date {
