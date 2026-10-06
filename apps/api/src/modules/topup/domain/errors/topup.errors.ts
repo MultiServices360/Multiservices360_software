@@ -27,6 +27,12 @@ export class TopUpOfferConflictError extends HttpException {
   }
 }
 
+export class TopUpCustomerNotFoundError extends HttpException {
+  constructor() {
+    super('No se encontró el cliente', HttpStatus.NOT_FOUND);
+  }
+}
+
 export class TopUpInactiveCatalogError extends HttpException {
   constructor() {
     super(

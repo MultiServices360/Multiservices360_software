@@ -9,10 +9,13 @@ import {
   TOPUP_SUPPLIER_KIND_LABELS,
 } from '@ms360/shared';
 
+import { CustomerPicker } from '../../customers/components/customer-picker';
+import type { CustomerListItem } from '../../customers/api/customers-api';
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
 import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button, TextField, WhatsappPhoneInput } from '../../../shared/ui';
+import { listTopUpOrders } from '../api/topup-api';
 import {
   useCreateTopUpOrder,
   useTopUpOffers,
@@ -39,6 +42,7 @@ export function NewTopUpOrderPage() {
   const [costUsd, setCostUsd] = useState('');
   const [fxRateBs, setFxRateBs] = useState('');
   const [salePriceBs, setSalePriceBs] = useState('');
+  const [customer, setCustomer] = useState<CustomerListItem | null>(null);
   const [whatsapp, setWhatsapp] = useState('');
   const [trainerNickname, setTrainerNickname] = useState('');
   const [ptcUsername, setPtcUsername] = useState('');
@@ -86,6 +90,29 @@ export function NewTopUpOrderPage() {
         )
       : null;
 
+  async function selectCustomer(next: CustomerListItem) {
+    setCustomer(next);
+    const phone = next.whatsapp ?? '';
+    setWhatsapp(phone);
+    if (!phone) {
+      setTrainerNickname('');
+      setPtcUsername('');
+      return;
+    }
+    try {
+      const page = await listTopUpOrders({ page: 1, pageSize: 8, q: phone });
+      const digits = phone.replace(/\D/g, '');
+      const previous = page.items.find(
+        (order) => order.customerWhatsapp.replace(/\D/g, '') === digits,
+      );
+      setTrainerNickname(previous?.trainerNickname ?? '');
+      setPtcUsername(previous?.ptcUsername ?? '');
+    } catch {
+      setTrainerNickname('');
+      setPtcUsername('');
+    }
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
@@ -102,6 +129,7 @@ export function NewTopUpOrderPage() {
     if (ptcUsername.trim()) payload.ptcUsername = ptcUsername.trim();
     if (paymentLabel.trim()) payload.paymentLabel = paymentLabel.trim();
     if (notes.trim()) payload.notes = notes.trim();
+    if (customer) payload.customerId = customer.id;
 
     const parsed = createTopUpOrderSchema.safeParse(payload);
     if (!parsed.success) {
@@ -221,6 +249,7 @@ export function NewTopUpOrderPage() {
             value={paymentLabel}
             onChange={(e) => setPaymentLabel(e.target.value)}
             placeholder="Tarjeta 1"
+            hint="Con qué tarjeta pagaste al proveedor. No es cómo te pagó el cliente."
           />
         </div>
 
@@ -239,16 +268,27 @@ export function NewTopUpOrderPage() {
           </p>
         </div>
 
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium text-fg">WhatsApp del cliente</span>
-          <WhatsappPhoneInput value={whatsapp} onChange={setWhatsapp} />
-        </label>
+        <CustomerPicker
+          selected={customer}
+          onSelect={(next) => void selectCustomer(next)}
+          onClear={() => {
+            setCustomer(null);
+            setWhatsapp('');
+          }}
+        />
+        {customer?.whatsapp ? null : (
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-fg">WhatsApp del cliente</span>
+            <WhatsappPhoneInput value={whatsapp} onChange={setWhatsapp} />
+          </label>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
             label="Apodo de entrenador"
             value={trainerNickname}
             onChange={(e) => setTrainerNickname(e.target.value)}
+            hint="Si ya compró un Top-Up, sale del último pedido."
           />
           <TextField
             label="Usuario PTC (sin contraseña)"
