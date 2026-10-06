@@ -4,11 +4,11 @@ import { whatsappSchema } from "../fields/whatsapp.schema";
 
 export const CUSTOMERS_MAX_PAGE_SIZE = 50 as const;
 
-const customerUsernameRegex = /^[a-z0-9._]{3,30}$/;
+const customerUsernameRegex = /^[a-z0-9._ñáéíóúü]{3,30}$/;
 
-/** Trim, strip leading @, lowercase. Pure — shared by web preview and API. */
+/** Trim, strip leading @, compose accents, lowercase. Pure — shared by web preview and API. */
 export function normalizeCustomerUsername(value: string): string {
-  return value.trim().replace(/^@+/, "").toLowerCase();
+  return value.trim().replace(/^@+/, "").normalize("NFC").toLowerCase();
 }
 
 export const customerUsernameSchema = z
