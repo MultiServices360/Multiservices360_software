@@ -86,6 +86,26 @@ export const PLATFORM_ORDER_STATUS_LABELS: Record<PlatformOrderStatus, string> =
     REFUNDED: "Reembolsado",
   };
 
+export const PLATFORM_TRANSACTION_SOURCES = {
+  SUPPLIER: "SUPPLIER",
+  PERSONAL: "PERSONAL",
+} as const;
+
+export type PlatformTransactionSource =
+  (typeof PLATFORM_TRANSACTION_SOURCES)[keyof typeof PLATFORM_TRANSACTION_SOURCES];
+
+export const PlatformTransactionSourceList = Object.values(
+  PLATFORM_TRANSACTION_SOURCES,
+) as [PlatformTransactionSource, ...PlatformTransactionSource[]];
+
+export const PLATFORM_TRANSACTION_SOURCE_LABELS: Record<
+  PlatformTransactionSource,
+  string
+> = {
+  SUPPLIER: "Número del proveedor",
+  PERSONAL: "Código propio",
+};
+
 export const PLATFORM_ORDERS_MAX_PAGE_SIZE = 50 as const;
 export const PLATFORM_DEFAULT_DURATION_DAYS = 30 as const;
 export const PLATFORM_PRODUCT_CATEGORY = "PLATFORM" as const;

@@ -21,6 +21,12 @@ export function formatPlatformBs(value: number): string {
   }).format(value)} Bs`;
 }
 
+export function formatPlatformDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 export function todayInLaPaz(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/La_Paz',

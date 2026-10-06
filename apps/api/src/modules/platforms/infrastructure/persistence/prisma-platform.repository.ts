@@ -276,6 +276,7 @@ export class PrismaPlatformRepository extends PlatformRepository {
 
         const orderData: Prisma.PlatformOrderCreateInput = {
           supplierTransactionRef: input.supplierTransactionRef,
+          transactionSource: input.transactionSource,
           startsAt,
           durationDays,
           costBs: input.costBs,

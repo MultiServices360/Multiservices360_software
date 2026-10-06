@@ -53,6 +53,23 @@ export function noonUtcFromDateOnly(date: Date): Date {
   );
 }
 
+export function shiftDateOnly(value: string, dayOffset: number): string {
+  const shifted = new Date(parseDateOnly(value).getTime() + dayOffset * MS_PER_DAY);
+  return dateOnlyKey(shifted);
+}
+
+/** Last calendar day of a plan. Day 1 is startsAt, so 30 days ends 29 days later. */
+export function endDateFromDuration(startsAt: string, durationDays: number): string {
+  if (!Number.isInteger(durationDays) || durationDays < 1) {
+    throw new Error("durationDays must be an integer >= 1");
+  }
+  return shiftDateOnly(startsAt, durationDays - 1);
+}
+
+export function durationFromEndDate(startsAt: string, endsAt: string): number {
+  return countInclusiveDays(parseDateOnly(startsAt), parseDateOnly(endsAt));
+}
+
 /** Inclusive calendar days. The start date is day 1. Before the start date is 0. */
 export function countInclusiveDays(startsAt: Date, asOf: Date): number {
   const startKey = dateOnlyKey(startsAt);

@@ -5,3 +5,4 @@ export * from './gaming-license-search';
 export * from './pgsharp-whatsapp-template';
 export * from './topup-cost';
 export * from './prorate-platform-plan';
+export * from './platform-claim-code';
