@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Link,
   NavLink,
@@ -111,6 +111,42 @@ function IconBolt({ className }: { className?: string }) {
   );
 }
 
+function IconPlay({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect
+        x="4"
+        y="5"
+        width="16"
+        height="14"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path d="m10 9 5 3-5 3V9Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconSpark({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12 3.5 13.6 9 19 10.5 13.6 12 12 17.5 10.4 12 5 10.5 10.4 9 12 3.5Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18 15.5 18.7 17.6 20.8 18.3 18.7 19 18 21.1 17.3 19 15.2 18.3 17.3 17.6 18 15.5Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function IconCoins({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -183,6 +219,20 @@ function IconLogout({ className }: { className?: string }) {
   );
 }
 
+function IconCaret({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="m6 9 6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function IconChevron({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -205,6 +255,74 @@ function navItemClass(isActive: boolean, collapsed: boolean) {
       ? 'bg-brand-soft text-brand font-semibold shadow-xs'
       : 'text-fg-muted hover:bg-surface hover:text-fg',
   ].join(' ');
+}
+
+function NavGroup({
+  label,
+  to,
+  collapsed,
+  open,
+  active,
+  badge = 0,
+  onToggle,
+  icon,
+  children,
+}: {
+  label: string;
+  to: string;
+  collapsed: boolean;
+  open: boolean;
+  active: boolean;
+  badge?: number;
+  onToggle: () => void;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  if (collapsed) {
+    return (
+      <NavLink
+        to={to}
+        title={label}
+        className={() => navItemClass(active, true)}
+      >
+        {icon}
+        {badge > 0 ? (
+          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand" />
+        ) : null}
+      </NavLink>
+    );
+  }
+
+  const shown = open || active;
+
+  return (
+    <div className="pt-3">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={shown}
+        className={[
+          'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30',
+          active ? 'text-fg' : 'text-fg-muted hover:bg-surface hover:text-fg',
+        ].join(' ')}
+      >
+        {icon}
+        <span className="flex-1 text-left">{label}</span>
+        <IconCaret
+          className={[
+            'size-4 shrink-0 text-fg-muted transition-transform duration-150',
+            shown ? 'rotate-0' : '-rotate-90',
+          ].join(' ')}
+        />
+      </button>
+      {shown ? (
+        <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-border/70 pl-2">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function SectionLabel({ label, collapsed }: { label: string; collapsed: boolean }) {
@@ -310,6 +428,23 @@ function SidebarNav({
   const iconClass = 'size-4.5 shrink-0';
   const { data: pendingCorrections } = usePriceCorrections('PENDING', isAdmin);
   const priceCorrectionsBadge = isAdmin ? (pendingCorrections?.length ?? 0) : 0;
+  const pokemonActive =
+    location.pathname.startsWith('/app/pgsharp') ||
+    location.pathname.startsWith('/app/topups');
+  const streamingActive = location.pathname.startsWith('/app/plataformas/streaming');
+  const toolsActive = location.pathname.startsWith('/app/plataformas/herramientas');
+  const [groupsOpen, setGroupsOpen] = useState({
+    pokemon: pokemonActive,
+    streaming: streamingActive,
+    tools: toolsActive,
+  });
+
+  function toggleGroup(group: 'pokemon' | 'streaming' | 'tools', active: boolean) {
+    setGroupsOpen((current) => {
+      const nextOpen = active ? true : !current[group];
+      return { ...current, [group]: nextOpen };
+    });
+  }
 
   return (
     <nav className="flex flex-col gap-0.5 px-2.5 py-1" aria-label="Navegación principal">
@@ -325,8 +460,6 @@ function SidebarNav({
         {collapsed ? null : <span>Dashboard</span>}
       </NavLink>
 
-      <SectionLabel label="Gaming & Servicios" collapsed={collapsed} />
-
       <NavLink
         to="/app/clientes"
         title={collapsed ? 'Clientes' : undefined}
@@ -336,57 +469,131 @@ function SidebarNav({
         {collapsed ? null : <span>Clientes</span>}
       </NavLink>
 
-      <NavLink
+      <NavGroup
+        label="Pokémon GO"
         to="/app/pgsharp"
-        title={collapsed ? 'PGSharp' : undefined}
-        className={() =>
-          navItemClass(isPgsharpSection(location.pathname), collapsed)
-        }
+        collapsed={collapsed}
+        open={groupsOpen.pokemon}
+        active={pokemonActive}
+        badge={renewalsBadge}
+        onToggle={() => toggleGroup('pokemon', pokemonActive)}
+        icon={<IconBolt className={iconClass} />}
       >
-        <IconBolt className={iconClass} />
-        {collapsed ? null : <span>PGSharp</span>}
-      </NavLink>
+        <NavLink
+          to="/app/pgsharp"
+          title={collapsed ? 'Keys PGSharp' : undefined}
+          className={() =>
+            navItemClass(isPgsharpSection(location.pathname), collapsed)
+          }
+        >
+          <IconBolt className={iconClass} />
+          {collapsed ? null : <span>Keys PGSharp</span>}
+        </NavLink>
+        <NavLink
+          to="/app/topups"
+          title={collapsed ? 'PokéMonedas' : undefined}
+          className={() =>
+            navItemClass(location.pathname.startsWith('/app/topups'), collapsed)
+          }
+        >
+          <IconCoins className={iconClass} />
+          {collapsed ? null : <span>PokéMonedas</span>}
+        </NavLink>
+        <NavLink
+          to="/app/pgsharp/renovaciones"
+          title={collapsed ? 'Renovaciones' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          <IconRenew className={iconClass} />
+          {collapsed ? null : (
+            <>
+              <span className="flex-1">Renovaciones</span>
+              {renewalsBadge > 0 ? (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white shadow-xs">
+                  {renewalsBadge > 99 ? '99+' : renewalsBadge}
+                </span>
+              ) : null}
+            </>
+          )}
+          {collapsed && renewalsBadge > 0 ? (
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand" />
+          ) : null}
+        </NavLink>
+        <NavLink
+          to="/app/pgsharp/correos"
+          title={collapsed ? 'Correos Gmail' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          <IconMail className={iconClass} />
+          {collapsed ? null : <span>Correos</span>}
+        </NavLink>
+      </NavGroup>
 
-      <NavLink
-        to="/app/topups"
-        title={collapsed ? 'Top-Ups' : undefined}
-        className={() =>
-          navItemClass(location.pathname.startsWith('/app/topups'), collapsed)
-        }
+      <NavGroup
+        label="Streaming"
+        to="/app/plataformas/streaming"
+        collapsed={collapsed}
+        open={groupsOpen.streaming}
+        active={streamingActive}
+        onToggle={() => toggleGroup('streaming', streamingActive)}
+        icon={<IconPlay className={iconClass} />}
       >
-        <IconCoins className={iconClass} />
-        {collapsed ? null : <span>Top-Ups</span>}
-      </NavLink>
+        <NavLink
+          to="/app/plataformas/streaming"
+          end
+          title={collapsed ? 'Pedidos de streaming' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          {collapsed ? <IconPlay className={iconClass} /> : <span>Pedidos</span>}
+        </NavLink>
+        <NavLink
+          to="/app/plataformas/streaming/nueva"
+          title={collapsed ? 'Nueva venta de streaming' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          {collapsed ? <IconPlay className={iconClass} /> : <span>Nueva venta</span>}
+        </NavLink>
+        <NavLink
+          to="/app/plataformas/streaming/catalogo"
+          title={collapsed ? 'Catálogo de streaming' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          {collapsed ? <IconPlay className={iconClass} /> : <span>Catálogo</span>}
+        </NavLink>
+      </NavGroup>
 
-      <NavLink
-        to="/app/pgsharp/renovaciones"
-        title={collapsed ? 'Renovaciones' : undefined}
-        className={({ isActive }) => navItemClass(isActive, collapsed)}
+      <NavGroup
+        label="Herramientas"
+        to="/app/plataformas/herramientas"
+        collapsed={collapsed}
+        open={groupsOpen.tools}
+        active={toolsActive}
+        onToggle={() => toggleGroup('tools', toolsActive)}
+        icon={<IconSpark className={iconClass} />}
       >
-        <IconRenew className={iconClass} />
-        {collapsed ? null : (
-          <>
-            <span className="flex-1">Renovaciones</span>
-            {renewalsBadge > 0 ? (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white shadow-xs">
-                {renewalsBadge > 99 ? '99+' : renewalsBadge}
-              </span>
-            ) : null}
-          </>
-        )}
-        {collapsed && renewalsBadge > 0 ? (
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand" />
-        ) : null}
-      </NavLink>
-
-      <NavLink
-        to="/app/pgsharp/correos"
-        title={collapsed ? 'Correos Gmail' : undefined}
-        className={({ isActive }) => navItemClass(isActive, collapsed)}
-      >
-        <IconMail className={iconClass} />
-        {collapsed ? null : <span>Correos</span>}
-      </NavLink>
+        <NavLink
+          to="/app/plataformas/herramientas"
+          end
+          title={collapsed ? 'Pedidos de herramientas' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          {collapsed ? <IconSpark className={iconClass} /> : <span>Pedidos</span>}
+        </NavLink>
+        <NavLink
+          to="/app/plataformas/herramientas/nueva"
+          title={collapsed ? 'Nueva venta de herramientas' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          {collapsed ? <IconSpark className={iconClass} /> : <span>Nueva venta</span>}
+        </NavLink>
+        <NavLink
+          to="/app/plataformas/herramientas/catalogo"
+          title={collapsed ? 'Catálogo de herramientas' : undefined}
+          className={({ isActive }) => navItemClass(isActive, collapsed)}
+        >
+          {collapsed ? <IconSpark className={iconClass} /> : <span>Catálogo</span>}
+        </NavLink>
+      </NavGroup>
 
       <SectionLabel label="Finanzas" collapsed={collapsed} />
 

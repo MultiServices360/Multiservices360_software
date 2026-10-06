@@ -4,3 +4,4 @@ export * from './gaming-health';
 export * from './gaming-license-search';
 export * from './pgsharp-whatsapp-template';
 export * from './topup-cost';
+export * from './prorate-platform-plan';

@@ -15,6 +15,26 @@ datasource db {
 enum ProductCategory {
   GAMING //? PGSharp (slots)
   TOPUP //? Pokémon GO recargas (monedas, pases, tickets, storage)
+  PLATFORM //? Streaming y herramientas digitales
+}
+
+enum PlatformFamily {
+  STREAMING
+  AI
+  DESIGN
+  VIDEO
+  AUTOMATION
+}
+
+enum PlatformSupplierKind {
+  MARKETPLACE
+  SELF_OPERATED
+}
+
+enum PlatformOrderStatus {
+  ACTIVE
+  FAILED
+  REFUNDED
 }
 
 enum TopUpSupplierKind {
@@ -109,6 +129,7 @@ model User {
   priceCorrectionsRequested PriceCorrectionRequest[] @relation("PriceCorrectionRequestedBy")
   priceCorrectionsReviewed  PriceCorrectionRequest[] @relation("PriceCorrectionReviewedBy")
   topUpOrdersSold           TopUpOrder[]             @relation("TopUpOrdersSoldBy")
+  platformOrdersSold        PlatformOrder[]          @relation("PlatformOrdersSoldBy")
 
   @@map("users")
 }
@@ -197,8 +218,9 @@ model Product {
   createdAt DateTime        @default(now()) @map("created_at")
   updatedAt DateTime        @updatedAt @map("updated_at")
 
-  sales     Sale[]
-  topUpSkus TopUpSku[]
+  sales        Sale[]
+  topUpSkus    TopUpSku[]
+  platformSkus PlatformSku[]
 
   @@map("products")
 }
@@ -225,6 +247,7 @@ model Sale {
   gamingDevice      GamingDevice?            @relation(fields: [gamingDeviceId], references: [id])
   priceCorrections  PriceCorrectionRequest[]
   topUpOrder        TopUpOrder?
+  platformOrder     PlatformOrder?
 
   @@index([gamingDeviceId])
   @@index([claimId])
@@ -265,7 +288,8 @@ model Expense {
   expenseDate  DateTime    @map("expense_date")
   createdAt    DateTime    @default(now()) @map("created_at")
 
-  cashPeriod   CashPeriod? @relation(fields: [cashPeriodId], references: [id])
+  cashPeriod     CashPeriod?     @relation(fields: [cashPeriodId], references: [id])
+  platformOrders PlatformOrder[]
 
   @@index([cashPeriodId])
   @@index([expenseDate])
@@ -289,8 +313,9 @@ model Customer {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  sales         Sale[]
-  gamingDevices GamingDevice[]
+  sales          Sale[]
+  gamingDevices  GamingDevice[]
+  platformOrders PlatformOrder[]
 
   @@index([whatsapp])
   @@index([advanceBalance])
@@ -520,4 +545,95 @@ model TopUpOrder {
   @@index([skuId])
   @@index([supplierId])
   @@map("topup_orders")
+}
+
+// ────────────────────────────────────────────
+//* Plataformas digitales — streaming y herramientas
+// ────────────────────────────────────────────
+
+model PlatformSupplier {
+  id        String               @id @default(cuid())
+  name      String
+  kind      PlatformSupplierKind
+  notes     String?
+  isActive  Boolean              @default(true) @map("is_active")
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+
+  offers PlatformOffer[]
+  orders PlatformOrder[]
+
+  @@index([isActive])
+  @@map("platform_suppliers")
+}
+
+model PlatformSku {
+  id                  String         @id @default(cuid())
+  productId           String         @unique @map("product_id")
+  family              PlatformFamily
+  name                String
+  screenCount         Int?           @map("screen_count")
+  defaultDurationDays Int            @default(30) @map("default_duration_days")
+  isActive            Boolean        @default(true) @map("is_active")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  product Product         @relation(fields: [productId], references: [id])
+  offers  PlatformOffer[]
+  orders  PlatformOrder[]
+
+  @@index([family, isActive])
+  @@map("platform_skus")
+}
+
+model PlatformOffer {
+  id              String   @id @default(cuid())
+  supplierId      String   @map("supplier_id")
+  skuId           String   @map("sku_id")
+  referenceCostBs Decimal  @map("reference_cost_bs") @db.Decimal(12, 2)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  supplier PlatformSupplier @relation(fields: [supplierId], references: [id])
+  sku      PlatformSku      @relation(fields: [skuId], references: [id])
+
+  @@unique([supplierId, skuId])
+  @@index([skuId, isActive])
+  @@map("platform_offers")
+}
+
+model PlatformOrder {
+  id                     String              @id @default(cuid())
+  skuId                  String              @map("sku_id")
+  supplierId             String              @map("supplier_id")
+  saleId                 String              @unique @map("sale_id")
+  soldByUserId           String              @map("sold_by_user_id")
+  customerId             String?             @map("customer_id")
+  whatsapp               String?
+  supplierTransactionRef String              @unique @map("supplier_transaction_ref")
+  startsAt               DateTime            @map("starts_at") @db.Date
+  durationDays           Int                 @map("duration_days")
+  costBs                 Decimal             @map("cost_bs") @db.Decimal(12, 2)
+  salePriceBs            Decimal             @map("sale_price_bs") @db.Decimal(12, 2)
+  status                 PlatformOrderStatus @default(ACTIVE)
+  refundExpenseId        String?             @unique @map("refund_expense_id")
+  refundAsOf             DateTime?           @map("refund_as_of") @db.Date
+  notes                  String?
+  createdAt              DateTime            @default(now()) @map("created_at")
+  updatedAt              DateTime            @updatedAt @map("updated_at")
+
+  sku           PlatformSku      @relation(fields: [skuId], references: [id])
+  supplier      PlatformSupplier @relation(fields: [supplierId], references: [id])
+  sale          Sale             @relation(fields: [saleId], references: [id])
+  soldBy        User             @relation("PlatformOrdersSoldBy", fields: [soldByUserId], references: [id])
+  customer      Customer?        @relation(fields: [customerId], references: [id])
+  refundExpense Expense?         @relation(fields: [refundExpenseId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([startsAt])
+  @@index([whatsapp])
+  @@index([skuId])
+  @@index([supplierId])
+  @@map("platform_orders")
 }

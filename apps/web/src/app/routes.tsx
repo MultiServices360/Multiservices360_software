@@ -12,6 +12,7 @@ import { SettingsRoutes } from '../features/settings';
 import { PgsharpRoutes } from '../features/pgsharp';
 import { FinanceHubPage } from '../features/finance';
 import { TopUpRoutes } from '../features/topup';
+import { PlatformRoutes } from '../features/platforms';
 import { CustomersRoutes } from '../features/customers';
 
 import { AdminShell } from './layout/admin-shell';
@@ -42,6 +43,7 @@ export function AppRoutes() {
           <Route path="settings/*" element={<SettingsRoutes />} />
           <Route path="pgsharp/*" element={<PgsharpRoutes />} />
           <Route path="topups/*" element={<TopUpRoutes />} />
+          <Route path="plataformas/*" element={<PlatformRoutes />} />
           <Route path="clientes/*" element={<CustomersRoutes />} />
         </Route>
       </Route>

@@ -4,6 +4,7 @@ export const EXPENSE_CATEGORIES = {
   PERSONAL_WITHDRAWAL: "RETIRO_PERSONAL",
   TOOLS: "HERRAMIENTAS",
   SERVICES: "SERVICIOS",
+  REFUND: "REEMBOLSO",
   OTHER: "OTROS",
 } as const;
 
@@ -21,6 +22,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   RETIRO_PERSONAL: "Retiro Personal",
   HERRAMIENTAS: "Herramientas / Software",
   SERVICIOS: "Servicios Básicos / Internet",
+  REEMBOLSO: "Reembolso",
   OTROS: "Otros Gastos",
 };
 
@@ -28,6 +30,8 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 export const FINANCE_PLATFORMS = {
   PGSHARP: "pgsharp",
   TOPUP: "topup",
+  STREAMING: "streaming",
+  HERRAMIENTAS: "herramientas",
   PERSONAL: "personal",
   GENERAL: "general",
 } as const;
