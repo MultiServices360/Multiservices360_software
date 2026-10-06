@@ -19,6 +19,7 @@ import {
   fetchCustomerProfile,
   listCustomers,
   updateCustomer,
+  type CustomerProfileListParams,
   type ListCustomersParams,
 } from '../api/customers-api';
 import { customersKeys } from './customers-keys';
@@ -32,10 +33,14 @@ export function useCustomers(params: ListCustomersParams, enabled = true) {
   });
 }
 
-export function useCustomerProfile(id: string | undefined) {
+export function useCustomerProfile(
+  id: string | undefined,
+  params: CustomerProfileListParams = {},
+) {
   return useQuery({
-    queryKey: customersKeys.profile(id ?? ''),
-    queryFn: () => fetchCustomerProfile(id ?? ''),
+    queryKey: customersKeys.profile(id ?? '', params),
+    queryFn: () => fetchCustomerProfile(id ?? '', params),
+    placeholderData: keepPreviousData,
     enabled: Boolean(id),
   });
 }

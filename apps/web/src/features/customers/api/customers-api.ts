@@ -50,6 +50,7 @@ export type CustomerProfile = Omit<
   | 'stats'
   | 'recentPurchases'
   | 'activeSlotList'
+  | 'soonestSlot'
 > & {
   createdAt: string;
   updatedAt: string;
@@ -59,6 +60,14 @@ export type CustomerProfile = Omit<
   };
   recentPurchases: CustomerPurchase[];
   activeSlotList: CustomerActiveSlot[];
+  soonestSlot: CustomerActiveSlot | null;
+};
+
+export type CustomerProfileListParams = {
+  slotsPage?: number;
+  slotsQ?: string;
+  purchasesPage?: number;
+  purchasesQ?: string;
 };
 
 export type ListCustomersParams = {
@@ -97,6 +106,12 @@ function normalizeProfile(raw: unknown): CustomerProfile {
       ...slot,
       accountEndDate: toIso(slot.accountEndDate),
     })),
+    soonestSlot: parsed.soonestSlot
+      ? {
+          ...parsed.soonestSlot,
+          accountEndDate: toIso(parsed.soonestSlot.accountEndDate),
+        }
+      : null,
   };
 }
 
@@ -126,8 +141,23 @@ export async function listCustomers(
 
 export async function fetchCustomerProfile(
   id: string,
+  params: CustomerProfileListParams = {},
 ): Promise<CustomerProfile> {
-  const raw = await apiFetch<unknown>(`/customers/${encodeURIComponent(id)}`);
+  const search = new URLSearchParams();
+  if (params.slotsPage) search.set('slotsPage', String(params.slotsPage));
+  if (params.purchasesPage) {
+    search.set('purchasesPage', String(params.purchasesPage));
+  }
+  if (params.slotsQ && params.slotsQ.trim().length > 0) {
+    search.set('slotsQ', params.slotsQ.trim());
+  }
+  if (params.purchasesQ && params.purchasesQ.trim().length > 0) {
+    search.set('purchasesQ', params.purchasesQ.trim());
+  }
+  const qs = search.toString() ? `?${search.toString()}` : '';
+  const raw = await apiFetch<unknown>(
+    `/customers/${encodeURIComponent(id)}${qs}`,
+  );
   return normalizeProfile(raw);
 }
 

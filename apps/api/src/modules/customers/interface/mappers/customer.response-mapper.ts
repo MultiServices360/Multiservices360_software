@@ -79,6 +79,17 @@ export class CustomerResponseMapper {
         pgsharpKey: slot.pgsharpKey,
         accountEndDate: slot.accountEndDate.toISOString(),
       })),
+      soonestSlot: profile.soonestSlot
+        ? {
+            deviceId: profile.soonestSlot.deviceId,
+            deviceLabel: profile.soonestSlot.deviceLabel,
+            gamingAccountId: profile.soonestSlot.gamingAccountId,
+            pgsharpKey: profile.soonestSlot.pgsharpKey,
+            accountEndDate: profile.soonestSlot.accountEndDate.toISOString(),
+          }
+        : null,
+      slotsPage: profile.slotsPage,
+      purchasesPage: profile.purchasesPage,
     };
   }
 }

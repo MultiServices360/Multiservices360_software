@@ -2,6 +2,7 @@ export type {
   AddCustomerAdvanceDto,
   CreateCustomerDto,
   CustomerListItemDto,
+  CustomerProfileQueryDto,
   CustomerProfileResponseDto,
   ListCustomersQueryDto,
   ListCustomersResponseDto,
@@ -11,6 +12,7 @@ export type {
 export {
   addCustomerAdvanceSchema,
   createCustomerSchema,
+  customerProfileQuerySchema,
   listCustomersQuerySchema,
   updateCustomerSchema,
 } from '@ms360/shared';

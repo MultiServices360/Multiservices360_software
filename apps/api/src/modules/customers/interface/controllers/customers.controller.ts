@@ -23,10 +23,12 @@ import { UpdateCustomerUseCase } from '../../application/use-cases/update-custom
 import {
   addCustomerAdvanceSchema,
   createCustomerSchema,
+  customerProfileQuerySchema,
   listCustomersQuerySchema,
   updateCustomerSchema,
   type AddCustomerAdvanceDto,
   type CreateCustomerDto,
+  type CustomerProfileQueryDto,
   type ListCustomersQueryDto,
   type UpdateCustomerDto,
 } from '../dto';
@@ -56,8 +58,12 @@ export class CustomersController {
 
   @Get(':id')
   @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
-  async profile(@Param('id') id: string) {
-    const profile = await this.getProfile.execute(id);
+  async profile(
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(customerProfileQuerySchema))
+    query: CustomerProfileQueryDto,
+  ) {
+    const profile = await this.getProfile.execute(id, query);
     return CustomerResponseMapper.toProfile(profile);
   }
 
