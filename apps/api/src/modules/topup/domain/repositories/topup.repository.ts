@@ -47,6 +47,9 @@ export abstract class TopUpRepository {
   ): Promise<TopUpOffer>;
 
   abstract createOrder(input: CreateTopUpOrderInput): Promise<TopUpOrder>;
+  abstract collectOrder(id: string): Promise<TopUpOrder>;
+  abstract deliverOrder(id: string): Promise<TopUpOrder>;
+  abstract failOrder(id: string): Promise<TopUpOrder>;
   abstract listOrders(
     query: ListTopUpOrdersQueryDto,
   ): Promise<PaginatedTopUpOrders>;

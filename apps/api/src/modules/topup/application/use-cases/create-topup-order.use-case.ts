@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  computeTopUpCostBs,
-  TOPUP_ORDER_STATUSES,
-  type CreateTopUpOrderDto,
-} from '@ms360/shared';
+import { computeTopUpCostBs, type CreateTopUpOrderDto } from '@ms360/shared';
 
 import { TopUpOrder } from '../../domain/entities/topup-order.entity';
 import {
@@ -27,7 +23,8 @@ export class CreateTopUpOrderUseCase {
       costUsd: dto.costUsd,
       fxRateBs: dto.fxRateBs,
       salePriceBs: dto.salePriceBs,
-      status: dto.status ?? TOPUP_ORDER_STATUSES.DELIVERED,
+      paid: dto.paid,
+      delivered: dto.delivered,
       soldByUserId,
       costBs,
     };

@@ -16,10 +16,13 @@ import { Roles } from '../../../auth/interface/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../../auth/interface/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../auth/interface/guards/roles.guard';
 import type { AccessTokenPayload } from '../../../auth/domain/services/jwt-token.service';
+import { CollectTopUpOrderUseCase } from '../../application/use-cases/collect-topup-order.use-case';
 import { CreateTopUpOfferUseCase } from '../../application/use-cases/create-topup-offer.use-case';
 import { CreateTopUpOrderUseCase } from '../../application/use-cases/create-topup-order.use-case';
 import { CreateTopUpSkuUseCase } from '../../application/use-cases/create-topup-sku.use-case';
 import { CreateTopUpSupplierUseCase } from '../../application/use-cases/create-topup-supplier.use-case';
+import { DeliverTopUpOrderUseCase } from '../../application/use-cases/deliver-topup-order.use-case';
+import { FailTopUpOrderUseCase } from '../../application/use-cases/fail-topup-order.use-case';
 import { GetTopUpComparisonUseCase } from '../../application/use-cases/get-topup-comparison.use-case';
 import { ListTopUpOffersUseCase } from '../../application/use-cases/list-topup-offers.use-case';
 import { ListTopUpOrdersUseCase } from '../../application/use-cases/list-topup-orders.use-case';
@@ -66,6 +69,9 @@ export class TopUpController {
     private readonly updateOffer: UpdateTopUpOfferUseCase,
     private readonly listOrders: ListTopUpOrdersUseCase,
     private readonly createOrder: CreateTopUpOrderUseCase,
+    private readonly collectOrder: CollectTopUpOrderUseCase,
+    private readonly deliverOrder: DeliverTopUpOrderUseCase,
+    private readonly failOrder: FailTopUpOrderUseCase,
     private readonly getComparison: GetTopUpComparisonUseCase,
     private readonly seedCatalog: SeedTopUpCatalogUseCase,
   ) {}
@@ -170,6 +176,27 @@ export class TopUpController {
     dto: CreateTopUpOrderDto,
   ) {
     const order = await this.createOrder.execute(dto, user.sub);
+    return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Post('orders/:id/collect')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async collect(@Param('id') id: string) {
+    const order = await this.collectOrder.execute(id);
+    return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Post('orders/:id/deliver')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async deliver(@Param('id') id: string) {
+    const order = await this.deliverOrder.execute(id);
+    return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Post('orders/:id/fail')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async fail(@Param('id') id: string) {
+    const order = await this.failOrder.execute(id);
     return TopUpResponseMapper.toOrder(order);
   }
 

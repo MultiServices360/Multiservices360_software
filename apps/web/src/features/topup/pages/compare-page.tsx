@@ -7,7 +7,11 @@ import {
 
 import { formatBs } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
-import { TopUpSectionNav } from '../components/topup-section-nav';
+import {
+  TopUpBackToOrders,
+  TopUpPricesNote,
+  TopUpSectionNav,
+} from '../components/topup-section-nav';
 import { useTopUpComparison, useTopUpSkus } from '../hooks/use-topup-queries';
 
 function formatUsd(value: number): string {
@@ -37,7 +41,8 @@ export function TopUpComparePage() {
   return (
     <div className="w-full min-w-0 max-w-full space-y-5">
       <div>
-        <h1 className="font-display text-[24px] leading-none font-semibold tracking-tight text-fg sm:text-[28px]">
+        <TopUpBackToOrders />
+        <h1 className="mt-2 font-display text-[24px] leading-none font-semibold tracking-tight text-fg sm:text-[28px]">
           Comparar proveedores
         </h1>
         <p className="mt-1.5 text-sm text-fg-muted">
@@ -46,7 +51,8 @@ export function TopUpComparePage() {
         </p>
       </div>
 
-      <TopUpSectionNav />
+      <TopUpPricesNote />
+      <TopUpSectionNav mode="prices" />
 
       <label className="block max-w-md space-y-1">
         <span className="text-sm font-medium text-fg">SKU</span>
@@ -114,7 +120,7 @@ export function TopUpComparePage() {
                           {offer.regionCode ? ` · ${offer.regionCode}` : ''}
                         </span>
                         {offer.isCheapest ? (
-                          <span className="ml-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          <span className="ml-2 text-[11px] font-semibold text-brand">
                             más barato
                           </span>
                         ) : null}

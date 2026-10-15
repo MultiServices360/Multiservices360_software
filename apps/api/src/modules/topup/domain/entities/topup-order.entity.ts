@@ -8,7 +8,7 @@ export interface TopUpOrderProps {
   id: string;
   skuId: string;
   supplierId: string;
-  saleId: string;
+  saleId: string | null;
   soldByUserId: string;
   customerWhatsapp: string;
   trainerNickname: string | null;
@@ -26,7 +26,7 @@ export interface TopUpOrderProps {
   bonusUnits: number;
   supplierName: string;
   supplierKind: TopUpSupplierKind;
-  claimId: string;
+  claimId: string | null;
   createdAt: Date;
 }
 
@@ -45,7 +45,7 @@ export class TopUpOrder {
     return this.props.supplierId;
   }
 
-  get saleId(): string {
+  get saleId(): string | null {
     return this.props.saleId;
   }
 
@@ -121,7 +121,7 @@ export class TopUpOrder {
     return this.props.supplierKind;
   }
 
-  get claimId(): string {
+  get claimId(): string | null {
     return this.props.claimId;
   }
 

@@ -4,7 +4,11 @@ import { TOPUP_SUPPLIER_KIND_LABELS } from '@ms360/shared';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
 import { Button, EntityMetaRow, PageToolbar } from '../../../shared/ui';
-import { TopUpSectionNav } from '../components/topup-section-nav';
+import {
+  TopUpBackToOrders,
+  TopUpPricesNote,
+  TopUpSectionNav,
+} from '../components/topup-section-nav';
 import {
   useTopUpOffers,
   useUpdateTopUpOffer,
@@ -32,7 +36,8 @@ export function TopUpOfferListPage() {
     <div className="w-full min-w-0 max-w-full space-y-5">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-[24px] font-semibold tracking-tight text-fg">
+          <TopUpBackToOrders />
+          <h1 className="mt-2 font-display text-[24px] font-semibold tracking-tight text-fg">
             Ofertas (costo USD)
           </h1>
           <p className="mt-1.5 text-sm text-fg-muted">
@@ -44,7 +49,8 @@ export function TopUpOfferListPage() {
           Nueva oferta
         </Button>
       </div>
-      <TopUpSectionNav />
+      <TopUpPricesNote />
+      <TopUpSectionNav mode="prices" />
       {error ? <p className="text-sm text-brand">{error}</p> : null}
       <PageToolbar
         searchValue=""

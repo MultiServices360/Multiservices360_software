@@ -7,10 +7,8 @@ import {
   formatRenewalDate,
   type AccountHealth,
 } from '../../dashboard/lib/dashboard-metrics';
-import { EntityMetaRow } from '../../../shared/ui';
 import type { GamingAccount } from '../api/pgsharp-api';
 import { AccountStatusBadge } from './account-status-badge';
-import { RenewalDate } from './renewal-date';
 
 function IconEye({ className }: { className?: string }) {
   return (
@@ -39,6 +37,10 @@ function truncateKey(key: string): string {
 
 function planLabel(cycle: GamingAccount['billingCycle']): string {
   return cycle === 'QUARTERLY' ? 'Trimestral' : 'Mensual';
+}
+
+function healthDot(estado: AccountHealth): string {
+  return estado === 'activo' ? 'bg-fg' : 'bg-brand';
 }
 
 function keyInitial(account: GamingAccount): string {
@@ -71,83 +73,53 @@ function AccountCard({
     (d) => d.customerAdvanceBalance > 0,
   ).length;
   const initial = keyInitial(account);
+  const renewal = formatRenewalDate(account.accountEndDate);
 
   return (
     <article className="min-w-0 max-w-full rounded-xl border border-border/80 bg-surface p-3 shadow-[0_6px_16px_rgba(40,10,10,0.04)] transition hover:border-brand/25">
-      <div className="flex min-w-0 items-start gap-2">
-        <div className="relative shrink-0">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-display text-sm font-bold text-white">
-            {initial}
-          </div>
-          <span
-            className={[
-              'absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
-              estado === 'activo'
-                ? 'bg-emerald-500'
-                : estado === 'pendiente'
-                  ? 'bg-amber-400'
-                  : 'bg-brand',
-            ].join(' ')}
-          />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p
-                className="truncate text-sm font-semibold text-fg"
-                title={account.email}
-              >
-                {account.email}
-              </p>
-              <p
-                className="truncate font-mono text-[11px] text-fg-muted"
-                title={account.pgsharpKey}
-              >
-                {truncateKey(account.pgsharpKey)}
-              </p>
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="relative shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-display text-sm font-bold text-white">
+              {initial}
             </div>
-            <AccountStatusBadge estado={estado} />
+            <span
+              className={[
+                'absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
+                healthDot(estado),
+              ].join(' ')}
+            />
           </div>
+          <p
+            className="min-w-0 truncate text-sm font-semibold text-fg"
+            title={account.email}
+          >
+            {account.email}
+          </p>
         </div>
+        <AccountStatusBadge estado={estado} />
       </div>
 
-      <dl className="mt-2.5 min-w-0 space-y-2">
-        {showPlan ? (
-          <EntityMetaRow label="Plan">
-            <span className="text-[#9a4a4a] dark:text-[#e0a8a8]">
-              {planLabel(account.billingCycle)}
-            </span>
-          </EntityMetaRow>
-        ) : null}
-        {account.groupLabel ? (
-          <EntityMetaRow label="Grupo">
-            <span className="truncate" title={account.groupLabel}>
-              Grupo {account.groupLabel}
-            </span>
-          </EntityMetaRow>
-        ) : null}
-        <EntityMetaRow label="Slots">
-          <span className="tabular-nums">
-            {occupied}/{account.maxDevices}
-            {account.availableSlots > 0
-              ? ` · ${account.availableSlots} libre${account.availableSlots === 1 ? '' : 's'}`
-              : ''}
-          </span>
-        </EntityMetaRow>
-        <EntityMetaRow label="Costo">
-          <span className="tabular-nums">{formatBs(account.costPrice)}</span>
-        </EntityMetaRow>
-        <EntityMetaRow label="Vence">
-          <RenewalDate iso={account.accountEndDate} stacked />
-        </EntityMetaRow>
-        {prepaidCount > 0 ? (
-          <EntityMetaRow label="Adelantos">
-            <span className="tabular-nums text-emerald-700 dark:text-emerald-300">
-              {prepaidCount}/{occupied}
-            </span>
-          </EntityMetaRow>
-        ) : null}
-      </dl>
+      <p className="mt-3 font-display text-xl font-semibold tracking-tight text-fg">
+        {renewal.label}
+      </p>
+      <p className="text-[12px] text-fg-muted">{renewal.relative}</p>
+      <p
+        className="mt-3 truncate font-mono text-[11px] text-fg-muted"
+        title={account.pgsharpKey}
+      >
+        {truncateKey(account.pgsharpKey)}
+      </p>
+      <p className="mt-1 text-[12px] text-fg-muted">
+        <span className="tabular-nums">
+          {occupied}/{account.maxDevices} slots
+        </span>
+        {' · '}
+        <span className="tabular-nums">{formatBs(account.costPrice)}</span>
+        {showPlan ? ` · ${planLabel(account.billingCycle)}` : ''}
+        {account.groupLabel ? ` · Grupo ${account.groupLabel}` : ''}
+        {prepaidCount > 0 ? ` · adelantos ${prepaidCount}/${occupied}` : ''}
+      </p>
 
       <div className="mt-3 flex items-center justify-end border-t border-border/70 pt-3">
         <Link
@@ -214,11 +186,7 @@ export function AccountsListView({
                 <span
                   className={[
                     'absolute right-0 bottom-0 h-2 w-2 rounded-full ring-2 ring-surface',
-                    estado === 'activo'
-                      ? 'bg-emerald-500'
-                      : estado === 'pendiente'
-                        ? 'bg-amber-400'
-                        : 'bg-brand',
+                    healthDot(estado),
                   ].join(' ')}
                 />
               </div>
@@ -230,7 +198,7 @@ export function AccountsListView({
                   </p>
                   <AccountStatusBadge estado={estado} />
                   {showPlan ? (
-                    <span className="text-[11px] font-medium text-[#9a4a4a] dark:text-[#e0a8a8]">
+                    <span className="text-[11px] font-medium text-fg-muted">
                       {planLabel(account.billingCycle)}
                     </span>
                   ) : null}
@@ -240,12 +208,18 @@ export function AccountsListView({
                   {account.maxDevices}
                   {account.groupLabel
                     ? ` · Grupo ${account.groupLabel}`
-                    : ''} · {formatBs(account.costPrice)} · vence{' '}
-                  {renewal.label} ({renewal.relative})
+                    : ''}{' '}
+                  · {formatBs(account.costPrice)}
                   {prepaidCount > 0
                     ? ` · adelantos ${prepaidCount}/${occupied}`
                     : ''}
                 </p>
+              </div>
+              <div className="hidden shrink-0 text-right sm:block">
+                <p className="font-display text-base font-semibold text-fg">
+                  {renewal.label}
+                </p>
+                <p className="text-[11px] text-fg-muted">{renewal.relative}</p>
               </div>
 
               <Link

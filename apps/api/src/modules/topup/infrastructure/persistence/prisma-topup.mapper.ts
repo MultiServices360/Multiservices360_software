@@ -85,7 +85,7 @@ export function toOrderDomain(row: OrderRow): TopUpOrder {
     bonusUnits: row.sku.bonusUnits,
     supplierName: row.supplier.name,
     supplierKind: row.supplier.kind as TopUpSupplierKind,
-    claimId: row.sale.claimId,
+    claimId: row.sale?.claimId ?? null,
     createdAt: row.createdAt,
   });
 }
