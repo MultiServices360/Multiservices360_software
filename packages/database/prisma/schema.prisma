@@ -321,6 +321,7 @@ model Customer {
   sales          Sale[]
   gamingDevices  GamingDevice[]
   platformOrders PlatformOrder[]
+  topUpOrders    TopUpOrder[]
 
   @@index([whatsapp])
   @@index([advanceBalance])
@@ -525,7 +526,8 @@ model TopUpOrder {
   id               String           @id @default(cuid())
   skuId            String           @map("sku_id")
   supplierId       String           @map("supplier_id")
-  saleId           String           @unique @map("sale_id")
+  saleId           String?          @unique @map("sale_id")
+  customerId       String?          @map("customer_id")
   soldByUserId     String           @map("sold_by_user_id")
   customerWhatsapp String           @map("customer_whatsapp")
   trainerNickname  String?          @map("trainer_nickname")
@@ -542,13 +544,15 @@ model TopUpOrder {
 
   sku      TopUpSku      @relation(fields: [skuId], references: [id])
   supplier TopUpSupplier @relation(fields: [supplierId], references: [id])
-  sale     Sale          @relation(fields: [saleId], references: [id])
+  sale     Sale?         @relation(fields: [saleId], references: [id])
+  customer Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   soldBy   User          @relation("TopUpOrdersSoldBy", fields: [soldByUserId], references: [id])
 
   @@index([status, createdAt])
   @@index([customerWhatsapp])
   @@index([skuId])
   @@index([supplierId])
+  @@index([customerId])
   @@map("topup_orders")
 }
 

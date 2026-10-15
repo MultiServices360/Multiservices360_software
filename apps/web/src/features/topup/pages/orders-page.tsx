@@ -1,9 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  TOPUP_ORDER_STATUSES,
-  type TopUpOrderStatus,
-} from '@ms360/shared';
 
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import {
@@ -22,9 +18,15 @@ import {
   TopUpOrderListView,
 } from '../components/order-views';
 import { TopUpSectionNav } from '../components/topup-section-nav';
-import { useSeedTopUpCatalog, useTopUpOrders } from '../hooks/use-topup-queries';
+import {
+  useCollectTopUpOrder,
+  useDeliverTopUpOrder,
+  useFailTopUpOrder,
+  useSeedTopUpCatalog,
+  useTopUpOrders,
+} from '../hooks/use-topup-queries';
 
-type StatusFilter = 'todos' | TopUpOrderStatus;
+type PaymentFilter = 'todos' | 'unpaid' | 'paid' | 'failed';
 
 const VIEW_KEY = 'ms360-topup-orders-view';
 const PAGE_SIZE = 12;
@@ -32,22 +34,22 @@ const PAGE_SIZE = 12;
 const LISTING_DEFAULTS = {
   page: '1',
   q: '',
-  status: 'todos',
+  payment: 'todos',
 } as const;
 
-const STATUS_OPTIONS = [
+const PAYMENT_OPTIONS = [
   { value: 'todos' as const, label: 'Todos' },
-  { value: TOPUP_ORDER_STATUSES.DELIVERED, label: 'Entregado' },
-  { value: TOPUP_ORDER_STATUSES.PENDING, label: 'Pendiente' },
-  { value: TOPUP_ORDER_STATUSES.FAILED, label: 'Falló' },
+  { value: 'unpaid' as const, label: 'Por cobrar' },
+  { value: 'paid' as const, label: 'En caja' },
+  { value: 'failed' as const, label: 'No se hizo' },
 ];
 
-function isStatusFilter(value: string): value is StatusFilter {
+function isPaymentFilter(value: string): value is PaymentFilter {
   return (
     value === 'todos' ||
-    value === TOPUP_ORDER_STATUSES.DELIVERED ||
-    value === TOPUP_ORDER_STATUSES.PENDING ||
-    value === TOPUP_ORDER_STATUSES.FAILED
+    value === 'unpaid' ||
+    value === 'paid' ||
+    value === 'failed'
   );
 }
 
@@ -57,9 +59,9 @@ export function TopUpOrdersPage() {
     ...LISTING_DEFAULTS,
   });
   const page = Math.max(1, Number(getParam('page')) || 1);
-  const statusRaw = getParam('status');
-  const statusFilter: StatusFilter = isStatusFilter(statusRaw)
-    ? statusRaw
+  const paymentRaw = getParam('payment');
+  const paymentFilter: PaymentFilter = isPaymentFilter(paymentRaw)
+    ? paymentRaw
     : 'todos';
   const listingQ = getParam('q');
   const setDebouncedQuery = useCallback(
@@ -74,15 +76,36 @@ export function TopUpOrdersPage() {
     page,
     pageSize: PAGE_SIZE,
     ...(listingQ ? { q: listingQ } : {}),
-    ...(statusFilter !== 'todos' ? { status: statusFilter } : {}),
+    ...(paymentFilter !== 'todos' ? { payment: paymentFilter } : {}),
   };
 
   const { data, isLoading, error: queryError } = useTopUpOrders(listQuery);
+  const collectOrder = useCollectTopUpOrder();
+  const deliverOrder = useDeliverTopUpOrder();
+  const failOrder = useFailTopUpOrder();
   const orders = data?.items ?? [];
   const total = data?.total ?? 0;
   const error = queryError
     ? getErrorMessage(queryError, 'No se pudieron cargar los pedidos')
     : null;
+  const pendingId =
+    (collectOrder.isPending ? collectOrder.variables : null) ??
+    (deliverOrder.isPending ? deliverOrder.variables : null) ??
+    (failOrder.isPending ? failOrder.variables : null);
+  const actions = {
+    onCollect: (id: string) => {
+      collectOrder.mutate(id);
+    },
+    onDeliver: (id: string) => {
+      deliverOrder.mutate(id);
+    },
+    onFail: (id: string) => {
+      failOrder.mutate(id);
+    },
+    pendingId,
+  };
+  const actionError =
+    collectOrder.error ?? deliverOrder.error ?? failOrder.error;
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-5">
@@ -103,34 +126,45 @@ export function TopUpOrdersPage() {
           >
             Catálogo sugerido
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => navigate('/app/topups/skus')}
+          >
+            Precios
+          </Button>
           <Button onClick={() => navigate('/app/topups/nueva')}>
             Nueva venta
           </Button>
         </div>
       </div>
 
-      <TopUpSectionNav />
+      <TopUpSectionNav mode="sales" />
 
       {error ? <p className="text-sm text-brand">{error}</p> : null}
+      {actionError ? (
+        <p className="text-sm text-brand">
+          {getErrorMessage(actionError, 'No se pudo actualizar el pedido')}
+        </p>
+      ) : null}
       {seedMutation.isSuccess ? (
-        <p className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p className="text-sm text-fg-muted">
           Se crearon {seedMutation.data.suppliersCreated} proveedores y{' '}
-          {seedMutation.data.skusCreated} SKUs (los que no existían).
+          {seedMutation.data.skusCreated} productos (los que no existían).
         </p>
       ) : null}
 
       <PageToolbar
         searchValue={query}
         onSearchChange={setQuery}
-        searchPlaceholder="WhatsApp, PTC, entrenador, SKU…"
+        searchPlaceholder="WhatsApp, PTC, entrenador, producto…"
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         filters={
           <SegmentedControl
-            ariaLabel="Estado del pedido"
-            value={statusFilter}
-            onChange={(status) => setParams({ status, page: '1' })}
-            options={STATUS_OPTIONS}
+            ariaLabel="Cobro del pedido"
+            value={paymentFilter}
+            onChange={(payment) => setParams({ payment, page: '1' })}
+            options={PAYMENT_OPTIONS}
           />
         }
       />
@@ -141,14 +175,14 @@ export function TopUpOrdersPage() {
         <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-10 text-center">
           <p className="text-sm font-medium text-fg">No hay pedidos</p>
           <p className="mt-1 text-sm text-fg-muted">
-            Cargá el catálogo sugerido, cargá costos por proveedor y registrá la
-            primera venta.
+            Cargá el catálogo sugerido y anotá la primera venta. El precio de
+            la tienda podés cargarlo después, en Precios.
           </p>
         </div>
       ) : viewMode === 'grid' ? (
-        <TopUpOrderGridView orders={orders} />
+        <TopUpOrderGridView orders={orders} actions={actions} />
       ) : (
-        <TopUpOrderListView orders={orders} />
+        <TopUpOrderListView orders={orders} actions={actions} />
       )}
 
       <Pagination

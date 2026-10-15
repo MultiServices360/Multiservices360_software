@@ -3,7 +3,6 @@ import { z } from "zod";
 import { whatsappSchema } from "../fields/whatsapp.schema";
 import {
   TOPUP_ORDERS_MAX_PAGE_SIZE,
-  TOPUP_ORDER_STATUSES,
   TopUpOrderStatusList,
   TopUpSkuKindList,
   TopUpSupplierKindList,
@@ -113,10 +112,8 @@ export const createTopUpOrderSchema = z.object({
   salePriceBs: z.coerce
     .number({ error: "El precio de venta es requerido" })
     .positive("El precio de venta debe ser mayor a 0"),
-  status: z
-    .enum(TopUpOrderStatusList)
-    .optional()
-    .default(TOPUP_ORDER_STATUSES.DELIVERED),
+  paid: z.boolean().optional().default(false),
+  delivered: z.boolean().optional().default(false),
   paymentLabel: optionalTrimmed,
   notes: optionalNotes,
   customerId: z.string().min(1).optional(),
@@ -133,6 +130,7 @@ export const listTopUpOrdersQuerySchema = z.object({
     .default(12),
   q: z.string().trim().optional(),
   status: z.enum(TopUpOrderStatusList).optional(),
+  payment: z.enum(["unpaid", "paid", "failed"]).optional(),
 });
 
 export const topUpComparisonQuerySchema = z.object({
@@ -184,7 +182,7 @@ export const topUpOrderResponseSchema = z.object({
   id: z.string(),
   skuId: z.string(),
   supplierId: z.string(),
-  saleId: z.string(),
+  saleId: z.string().nullable(),
   soldByUserId: z.string(),
   customerWhatsapp: z.string(),
   trainerNickname: z.string().nullable(),
@@ -203,7 +201,7 @@ export const topUpOrderResponseSchema = z.object({
   bonusUnits: z.number().int(),
   supplierName: z.string(),
   supplierKind: z.enum(TopUpSupplierKindList),
-  claimId: z.string(),
+  claimId: z.string().nullable(),
   createdAt: z.union([z.string(), z.date()]),
 });
 

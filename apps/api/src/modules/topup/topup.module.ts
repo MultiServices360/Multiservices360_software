@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { CollectTopUpOrderUseCase } from './application/use-cases/collect-topup-order.use-case';
 import { CreateTopUpOfferUseCase } from './application/use-cases/create-topup-offer.use-case';
 import { CreateTopUpOrderUseCase } from './application/use-cases/create-topup-order.use-case';
 import { CreateTopUpSkuUseCase } from './application/use-cases/create-topup-sku.use-case';
 import { CreateTopUpSupplierUseCase } from './application/use-cases/create-topup-supplier.use-case';
+import { DeliverTopUpOrderUseCase } from './application/use-cases/deliver-topup-order.use-case';
+import { FailTopUpOrderUseCase } from './application/use-cases/fail-topup-order.use-case';
 import { GetTopUpComparisonUseCase } from './application/use-cases/get-topup-comparison.use-case';
 import { ListTopUpOffersUseCase } from './application/use-cases/list-topup-offers.use-case';
 import { ListTopUpOrdersUseCase } from './application/use-cases/list-topup-orders.use-case';
@@ -33,6 +36,9 @@ import { TopUpController } from './interface/controllers/topup.controller';
     UpdateTopUpOfferUseCase,
     ListTopUpOrdersUseCase,
     CreateTopUpOrderUseCase,
+    CollectTopUpOrderUseCase,
+    DeliverTopUpOrderUseCase,
+    FailTopUpOrderUseCase,
     GetTopUpComparisonUseCase,
     SeedTopUpCatalogUseCase,
     {

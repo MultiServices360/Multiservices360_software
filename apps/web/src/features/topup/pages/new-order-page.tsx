@@ -4,7 +4,6 @@ import {
   computeTopUpCostBs,
   computeTopUpCostPerUnit,
   createTopUpOrderSchema,
-  TOPUP_ORDER_STATUSES,
   TOPUP_SKU_KIND_LABELS,
   TOPUP_SUPPLIER_KIND_LABELS,
 } from '@ms360/shared';
@@ -16,10 +15,12 @@ import { useAppSettings } from '../../settings/hooks/use-app-settings';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
 import { Button, TextField, WhatsappPhoneInput } from '../../../shared/ui';
 import { listTopUpOrders } from '../api/topup-api';
+import { TopUpSectionNav } from '../components/topup-section-nav';
 import {
   useCreateTopUpOrder,
   useTopUpOffers,
   useTopUpSkus,
+  useTopUpSuppliers,
 } from '../hooks/use-topup-queries';
 
 function formatUsd(value: number): string {
@@ -34,14 +35,18 @@ export function NewTopUpOrderPage() {
   const { data: settings } = useAppSettings();
   const { data: skus = [] } = useTopUpSkus();
   const { data: offers = [] } = useTopUpOffers();
+  const { data: suppliers = [] } = useTopUpSuppliers();
   const createMutation = useCreateTopUpOrder();
 
   const activeSkus = skus.filter((sku) => sku.isActive);
+  const activeSuppliers = suppliers.filter((supplier) => supplier.isActive);
   const [skuId, setSkuId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [costUsd, setCostUsd] = useState('');
   const [fxRateBs, setFxRateBs] = useState('');
   const [salePriceBs, setSalePriceBs] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [delivered, setDelivered] = useState(false);
   const [customer, setCustomer] = useState<CustomerListItem | null>(null);
   const [whatsapp, setWhatsapp] = useState('');
   const [trainerNickname, setTrainerNickname] = useState('');
@@ -67,7 +72,7 @@ export function NewTopUpOrderPage() {
   useEffect(() => {
     const cheapest = skuOffers[0];
     if (!cheapest) {
-      setSupplierId('');
+      setCostUsd('');
       return;
     }
     setSupplierId(cheapest.supplierId);
@@ -123,7 +128,8 @@ export function NewTopUpOrderPage() {
       costUsd: costUsdNum,
       fxRateBs: fxNum,
       salePriceBs: saleNum,
-      status: TOPUP_ORDER_STATUSES.DELIVERED,
+      paid,
+      delivered,
     };
     if (trainerNickname.trim()) payload.trainerNickname = trainerNickname.trim();
     if (ptcUsername.trim()) payload.ptcUsername = ptcUsername.trim();
@@ -158,17 +164,19 @@ export function NewTopUpOrderPage() {
           Nueva venta Top-Up
         </h1>
         <p className="mt-1.5 text-sm text-fg-muted">
-          Pedí PTC por WhatsApp, recargá y registrá costo USD + venta en Bs. No
-          guardamos la contraseña.
+          Anotá el pedido. El cobro entra a caja solo si ya te pagó. Las
+          monedas se marcan aparte. No guardamos la contraseña.
         </p>
       </div>
+
+      <TopUpSectionNav mode="sales" />
 
       <form
         onSubmit={(event) => void onSubmit(event)}
         className="mx-auto w-full max-w-3xl space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-6"
       >
         <label className="block space-y-1">
-          <span className="text-sm font-medium text-fg">SKU</span>
+          <span className="text-sm font-medium text-fg">Producto</span>
           <select
             className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg"
             value={skuId}
@@ -193,25 +201,24 @@ export function NewTopUpOrderPage() {
               const next = e.target.value;
               setSupplierId(next);
               const offer = skuOffers.find((item) => item.supplierId === next);
-              if (offer) setCostUsd(String(offer.costUsd));
+              setCostUsd(offer ? String(offer.costUsd) : '');
             }}
             required
           >
-            <option value="">
-              {skuId
-                ? skuOffers.length === 0
-                  ? 'Sin ofertas — cargá un costo en Ofertas'
-                  : 'Seleccionar proveedor'
-                : 'Elegí un SKU primero'}
-            </option>
-            {skuOffers.map((offer) => (
-              <option key={offer.id} value={offer.supplierId}>
-                {offer.supplierName} ({TOPUP_SUPPLIER_KIND_LABELS[offer.supplierKind]})
-                {' · '}
-                {formatUsd(offer.costUsd)}
-                {offer === skuOffers[0] ? ' · más barato' : ''}
-              </option>
-            ))}
+            <option value="">Seleccionar proveedor</option>
+            {activeSuppliers.map((supplier) => {
+              const offer = skuOffers.find(
+                (item) => item.supplierId === supplier.id,
+              );
+              return (
+                <option key={supplier.id} value={supplier.id}>
+                  {supplier.name} (
+                  {TOPUP_SUPPLIER_KIND_LABELS[supplier.kind]})
+                  {offer ? ` · ${formatUsd(offer.costUsd)}` : ''}
+                  {offer && offer === skuOffers[0] ? ' · más barato' : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
 
@@ -223,6 +230,11 @@ export function NewTopUpOrderPage() {
             min="0.01"
             value={costUsd}
             onChange={(e) => setCostUsd(e.target.value)}
+            {...(skuId && skuOffers.length === 0
+              ? {
+                  hint: 'Este producto no tiene precio cargado. Escribilo a mano.',
+                }
+              : {})}
             required
           />
           <TextField
@@ -304,6 +316,27 @@ export function NewTopUpOrderPage() {
           onChange={(e) => setNotes(e.target.value)}
         />
 
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-fg">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-border"
+              checked={paid}
+              onChange={(e) => setPaid(e.target.checked)}
+            />
+            Ya me pagó
+          </label>
+          <label className="flex items-center gap-2 text-sm text-fg">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-border"
+              checked={delivered}
+              onChange={(e) => setDelivered(e.target.checked)}
+            />
+            Ya le entregué las monedas
+          </label>
+        </div>
+
         {error ? <p className="text-sm text-brand">{error}</p> : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -315,7 +348,11 @@ export function NewTopUpOrderPage() {
             Cancelar
           </Button>
           <Button type="submit" disabled={createMutation.isPending}>
-            {createMutation.isPending ? 'Guardando…' : 'Registrar venta'}
+            {createMutation.isPending
+              ? 'Guardando…'
+              : paid
+                ? 'Registrar cobro'
+                : 'Guardar pedido'}
           </Button>
         </div>
       </form>

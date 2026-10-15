@@ -193,6 +193,7 @@ export async function listTopUpOrders(
   if (query.pageSize) params.set('pageSize', String(query.pageSize));
   if (query.q && query.q.trim().length > 0) params.set('q', query.q.trim());
   if (query.status) params.set('status', query.status);
+  if (query.payment) params.set('payment', query.payment);
   const qs = params.toString() ? `?${params.toString()}` : '';
   const raw = await apiFetch<unknown>(`/topups/orders${qs}`);
   const parsed = parseClient(listTopUpOrdersResponseSchema, raw);
@@ -202,6 +203,30 @@ export async function listTopUpOrders(
     page: parsed.page,
     pageSize: parsed.pageSize,
   };
+}
+
+export async function collectTopUpOrder(id: string): Promise<TopUpOrder> {
+  const raw = await apiFetch<unknown>(
+    `/topups/orders/${encodeURIComponent(id)}/collect`,
+    { method: 'POST' },
+  );
+  return normalizeOrder(raw);
+}
+
+export async function deliverTopUpOrder(id: string): Promise<TopUpOrder> {
+  const raw = await apiFetch<unknown>(
+    `/topups/orders/${encodeURIComponent(id)}/deliver`,
+    { method: 'POST' },
+  );
+  return normalizeOrder(raw);
+}
+
+export async function failTopUpOrder(id: string): Promise<TopUpOrder> {
+  const raw = await apiFetch<unknown>(
+    `/topups/orders/${encodeURIComponent(id)}/fail`,
+    { method: 'POST' },
+  );
+  return normalizeOrder(raw);
 }
 
 export async function createTopUpOrder(

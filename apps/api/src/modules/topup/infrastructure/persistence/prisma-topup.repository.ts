@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   computeTopUpCostBs,
   computeTopUpCostPerUnit,
+  TOPUP_ORDER_STATUSES,
   TOPUP_PLATFORM,
   TOPUP_SKU_KINDS,
   TOPUP_SUPPLIER_KINDS,
@@ -23,10 +24,13 @@ import { TopUpOrder } from '../../domain/entities/topup-order.entity';
 import { TopUpSku } from '../../domain/entities/topup-sku.entity';
 import { TopUpSupplier } from '../../domain/entities/topup-supplier.entity';
 import {
+  TopUpAlreadyCollectedError,
   TopUpCustomerNotFoundError,
   TopUpInactiveCatalogError,
   TopUpOfferConflictError,
   TopUpOfferNotFoundError,
+  TopUpOrderClosedError,
+  TopUpOrderNotFoundError,
   TopUpSkuNotFoundError,
   TopUpSupplierNotFoundError,
 } from '../../domain/errors/topup.errors';
@@ -299,8 +303,9 @@ export class PrismaTopUpRepository extends TopUpRepository {
       throw new TopUpInactiveCatalogError();
     }
 
-    const claimId = randomUUID();
-    const profit = input.salePriceBs - input.costBs;
+    const status = input.delivered
+      ? TOPUP_ORDER_STATUSES.DELIVERED
+      : TOPUP_ORDER_STATUSES.PENDING;
     const noteParts = [
       `Top-up ${sku.name} vía ${supplier.name}`,
       input.trainerNickname ? `entrenador ${input.trainerNickname}` : null,
@@ -316,22 +321,26 @@ export class PrismaTopUpRepository extends TopUpRepository {
     }
 
     const row = await this.db.$transaction(async (tx) => {
-      const sale = await tx.sale.create({
-        data: {
-          productId: sku.productId,
-          claimId,
-          quantity: 1,
-          unitCostPrice: input.costBs,
-          unitSalePrice: input.salePriceBs,
-          totalCost: input.costBs,
-          totalRevenue: input.salePriceBs,
-          profit,
-          notes: noteParts.join(' · '),
-          ...(input.customerId !== undefined
-            ? { customerId: input.customerId }
-            : {}),
-        },
-      });
+      let saleId: string | undefined;
+      if (input.paid) {
+        const sale = await tx.sale.create({
+          data: {
+            productId: sku.productId,
+            claimId: randomUUID(),
+            quantity: 1,
+            unitCostPrice: input.costBs,
+            unitSalePrice: input.salePriceBs,
+            totalCost: input.costBs,
+            totalRevenue: input.salePriceBs,
+            profit: input.salePriceBs - input.costBs,
+            notes: noteParts.join(' · '),
+            ...(input.customerId !== undefined
+              ? { customerId: input.customerId }
+              : {}),
+          },
+        });
+        saleId = sale.id;
+      }
 
       const orderData: Prisma.TopUpOrderCreateInput = {
         customerWhatsapp: input.customerWhatsapp,
@@ -339,12 +348,17 @@ export class PrismaTopUpRepository extends TopUpRepository {
         fxRateBs: input.fxRateBs,
         costBs: input.costBs,
         salePriceBs: input.salePriceBs,
-        status: input.status,
+        status,
         sku: { connect: { id: sku.id } },
         supplier: { connect: { id: supplier.id } },
-        sale: { connect: { id: sale.id } },
         soldBy: { connect: { id: input.soldByUserId } },
       };
+      if (saleId !== undefined) {
+        orderData.sale = { connect: { id: saleId } };
+      }
+      if (input.customerId !== undefined) {
+        orderData.customer = { connect: { id: input.customerId } };
+      }
       if (input.trainerNickname !== undefined) {
         orderData.trainerNickname = input.trainerNickname;
       }
@@ -367,13 +381,95 @@ export class PrismaTopUpRepository extends TopUpRepository {
     return toOrderDomain(row);
   }
 
+  async collectOrder(id: string): Promise<TopUpOrder> {
+    const existing = await this.db.topUpOrder.findUnique({
+      where: { id },
+      include: orderInclude,
+    });
+    if (!existing) {
+      throw new TopUpOrderNotFoundError();
+    }
+    if (existing.saleId) {
+      throw new TopUpAlreadyCollectedError();
+    }
+    if (existing.status === TOPUP_ORDER_STATUSES.FAILED) {
+      throw new TopUpOrderClosedError();
+    }
+
+    const costBs = Number(existing.costBs);
+    const salePriceBs = Number(existing.salePriceBs);
+    const row = await this.db.$transaction(async (tx) => {
+      const sale = await tx.sale.create({
+        data: {
+          productId: existing.sku.productId,
+          claimId: randomUUID(),
+          quantity: 1,
+          unitCostPrice: costBs,
+          unitSalePrice: salePriceBs,
+          totalCost: costBs,
+          totalRevenue: salePriceBs,
+          profit: salePriceBs - costBs,
+          notes: `Top-up ${existing.sku.name} vía ${existing.supplier.name}`,
+          ...(existing.customerId !== null
+            ? { customerId: existing.customerId }
+            : {}),
+        },
+      });
+      return tx.topUpOrder.update({
+        where: { id },
+        data: { sale: { connect: { id: sale.id } } },
+        include: orderInclude,
+      });
+    });
+    return toOrderDomain(row);
+  }
+
+  async deliverOrder(id: string): Promise<TopUpOrder> {
+    const existing = await this.db.topUpOrder.findUnique({ where: { id } });
+    if (!existing) {
+      throw new TopUpOrderNotFoundError();
+    }
+    if (existing.status === TOPUP_ORDER_STATUSES.FAILED) {
+      throw new TopUpOrderClosedError();
+    }
+    const row = await this.db.topUpOrder.update({
+      where: { id },
+      data: { status: TOPUP_ORDER_STATUSES.DELIVERED },
+      include: orderInclude,
+    });
+    return toOrderDomain(row);
+  }
+
+  async failOrder(id: string): Promise<TopUpOrder> {
+    const existing = await this.db.topUpOrder.findUnique({ where: { id } });
+    if (!existing) {
+      throw new TopUpOrderNotFoundError();
+    }
+    if (existing.saleId) {
+      throw new TopUpAlreadyCollectedError();
+    }
+    const row = await this.db.topUpOrder.update({
+      where: { id },
+      data: { status: TOPUP_ORDER_STATUSES.FAILED },
+      include: orderInclude,
+    });
+    return toOrderDomain(row);
+  }
+
   async listOrders(
     query: ListTopUpOrdersQueryDto,
   ): Promise<PaginatedTopUpOrders> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 12;
     const where: Prisma.TopUpOrderWhereInput = {};
-    if (query.status) {
+    if (query.payment === 'unpaid') {
+      where.saleId = null;
+      where.status = { not: TOPUP_ORDER_STATUSES.FAILED };
+    } else if (query.payment === 'paid') {
+      where.saleId = { not: null };
+    } else if (query.payment === 'failed') {
+      where.status = TOPUP_ORDER_STATUSES.FAILED;
+    } else if (query.status) {
       where.status = query.status;
     }
     const q = query.q?.trim();

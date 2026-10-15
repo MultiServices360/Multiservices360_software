@@ -14,6 +14,9 @@ import { financeKeys } from '../../finance/hooks/finance-keys';
 import {
   createTopUpOffer,
   createTopUpOrder,
+  deliverTopUpOrder,
+  failTopUpOrder,
+  collectTopUpOrder,
   createTopUpSku,
   createTopUpSupplier,
   fetchTopUpComparison,
@@ -25,6 +28,7 @@ import {
   updateTopUpOffer,
   updateTopUpSku,
   updateTopUpSupplier,
+  type TopUpOrder,
 } from '../api/topup-api';
 import { topupKeys } from './topup-keys';
 
@@ -128,6 +132,29 @@ export function useCreateTopUpOrder() {
       void queryClient.invalidateQueries({ queryKey: financeKeys.all });
     },
   });
+}
+
+function useOrderAction(action: (id: string) => Promise<TopUpOrder>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: action,
+    onSuccess: () => {
+      invalidateCatalog(queryClient);
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+    },
+  });
+}
+
+export function useCollectTopUpOrder() {
+  return useOrderAction(collectTopUpOrder);
+}
+
+export function useDeliverTopUpOrder() {
+  return useOrderAction(deliverTopUpOrder);
+}
+
+export function useFailTopUpOrder() {
+  return useOrderAction(failTopUpOrder);
 }
 
 export function useSeedTopUpCatalog() {
