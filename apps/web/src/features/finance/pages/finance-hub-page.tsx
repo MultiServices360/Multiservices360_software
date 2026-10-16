@@ -153,10 +153,10 @@ export function FinanceHubPage() {
               </span>
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-fg tabular-nums">
-              {formatBs(summary.revenue)}
+              {formatBs(summary.revenue, 2)}
             </p>
             <p className="mt-1 text-xs text-fg-muted">
-              {summary.salesCount} venta{summary.salesCount === 1 ? '' : 's'} de slots cobradas
+              {summary.salesCount} venta{summary.salesCount === 1 ? '' : 's'} cobradas
             </p>
           </div>
 
@@ -171,7 +171,7 @@ export function FinanceHubPage() {
               </span>
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-              {formatBs(summary.cogs)}
+              {formatBs(summary.cogs, 2)}
             </p>
             <p className="mt-1 text-xs text-fg-muted">
               {summary.keysPurchasedCount} KEY{summary.keysPurchasedCount === 1 ? '' : 's'} adquiridas a proveedores
@@ -189,7 +189,7 @@ export function FinanceHubPage() {
               </span>
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-red-600 dark:text-red-400 tabular-nums">
-              {formatBs(summary.expenses)}
+              {formatBs(summary.expenses, 2)}
             </p>
             <p className="mt-1 text-xs text-fg-muted">
               Salidas personales y operativas
@@ -207,7 +207,7 @@ export function FinanceHubPage() {
               </span>
             </div>
             <p className="mt-2 font-display text-2xl font-extrabold text-fg tabular-nums">
-              {formatBs(summary.netProfit)}
+              {formatBs(summary.netProfit, 2)}
             </p>
             <p className="mt-1 text-xs font-medium text-fg-muted">
               Margen real del negocio: {netMarginPct.toFixed(1)}%

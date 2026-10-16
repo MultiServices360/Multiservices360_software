@@ -123,6 +123,7 @@ export const cashflowSummaryResponseSchema = z.object({
   }),
   revenue: z.number(),
   cogs: z.number(),
+  ordersCost: z.number().default(0),
   grossProfit: z.number(),
   expenses: z.number(),
   netProfit: z.number(),

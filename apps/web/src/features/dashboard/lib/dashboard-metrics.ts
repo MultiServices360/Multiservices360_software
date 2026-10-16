@@ -50,11 +50,12 @@ export function accountHealth(
   return 'activo';
 }
 
-export function formatBs(value: number): string {
+export function formatBs(value: number, decimals = 0): string {
   return new Intl.NumberFormat('es-BO', {
     style: 'currency',
     currency: 'BOB',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   }).format(value);
 }
 

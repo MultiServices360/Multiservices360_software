@@ -183,58 +183,90 @@ export class PrismaFinanceRepository extends FinanceRepository {
     const startOfMonth = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
     const endOfMonth = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
 
-    const [period, salesAgg, keysAgg, expensesAgg, categoryGroups] =
-      await Promise.all([
-        this.getOrCreateCashPeriod(year, month),
-        this.db.sale.aggregate({
-          _sum: { totalRevenue: true },
-          _count: { id: true },
-          where: {
-            soldAt: {
-              gte: startOfMonth,
-              lte: endOfMonth,
-            },
+    const [
+      period,
+      salesAgg,
+      keysAgg,
+      topUpAgg,
+      platformAgg,
+      expensesAgg,
+      categoryGroups,
+    ] = await Promise.all([
+      this.getOrCreateCashPeriod(year, month),
+      this.db.sale.aggregate({
+        _sum: { totalRevenue: true },
+        _count: { id: true },
+        where: {
+          soldAt: {
+            gte: startOfMonth,
+            lte: endOfMonth,
           },
-        }),
-        this.db.gamingAccount.aggregate({
-          _sum: { costPrice: true },
-          _count: { id: true },
-          where: {
-            accountStartDate: {
-              gte: startOfMonth,
-              lte: endOfMonth,
-            },
+        },
+      }),
+      this.db.gamingAccount.aggregate({
+        _sum: { costPrice: true },
+        _count: { id: true },
+        where: {
+          accountStartDate: {
+            gte: startOfMonth,
+            lte: endOfMonth,
           },
-        }),
-        this.db.expense.aggregate({
-          _sum: { amount: true },
-          where: {
-            expenseDate: {
-              gte: startOfMonth,
-              lte: endOfMonth,
-            },
+        },
+      }),
+      this.db.topUpOrder.aggregate({
+        _sum: { costBs: true },
+        where: {
+          createdAt: {
+            gte: startOfMonth,
+            lte: endOfMonth,
           },
-        }),
-        this.db.expense.groupBy({
-          by: ['category'],
-          _sum: { amount: true },
-          _count: { id: true },
-          where: {
-            expenseDate: {
-              gte: startOfMonth,
-              lte: endOfMonth,
-            },
+          status: { not: 'FAILED' },
+        },
+      }),
+      this.db.platformOrder.aggregate({
+        _sum: { costBs: true },
+        where: {
+          createdAt: {
+            gte: startOfMonth,
+            lte: endOfMonth,
           },
-        }),
-      ]);
+          status: { not: 'REFUNDED' },
+        },
+      }),
+      this.db.expense.aggregate({
+        _sum: { amount: true },
+        where: {
+          expenseDate: {
+            gte: startOfMonth,
+            lte: endOfMonth,
+          },
+        },
+      }),
+      this.db.expense.groupBy({
+        by: ['category'],
+        _sum: { amount: true },
+        _count: { id: true },
+        where: {
+          expenseDate: {
+            gte: startOfMonth,
+            lte: endOfMonth,
+          },
+        },
+      }),
+    ]);
 
     const revenue = Number(salesAgg._sum.totalRevenue ?? 0);
-    const cogs = Number(keysAgg._sum.costPrice ?? 0);
-    const grossProfit = revenue - cogs;
+    const keysCogs = Number(keysAgg._sum.costPrice ?? 0);
+    const topUpCost = Number(topUpAgg._sum.costBs ?? 0);
+    const platformCost = Number(platformAgg._sum.costBs ?? 0);
+    const ordersCost = topUpCost + platformCost;
+    const cogs = keysCogs;
+    const grossProfit = revenue - keysCogs - ordersCost;
     const expenses = Number(expensesAgg._sum.amount ?? 0);
     const netProfit = grossProfit - expenses;
     const startingBalance = period.startingBalance;
-    const projectedBankBalance = startingBalance + revenue - cogs - expenses;
+    const projectedBankBalance =
+      startingBalance + revenue - keysCogs - ordersCost - expenses;
 
     return new CashflowSummary({
       period: {
@@ -246,6 +278,7 @@ export class PrismaFinanceRepository extends FinanceRepository {
       },
       revenue,
       cogs,
+      ordersCost,
       grossProfit,
       expenses,
       netProfit,

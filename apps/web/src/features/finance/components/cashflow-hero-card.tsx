@@ -16,6 +16,7 @@ export function CashflowHeroCard({
   const startingBalance = summary.period.startingBalance;
   const revenue = summary.revenue;
   const cogs = summary.cogs;
+  const ordersCost = summary.ordersCost ?? 0;
   const expenses = summary.expenses;
   const projectedBalance = summary.projectedBankBalance;
 
@@ -47,7 +48,7 @@ export function CashflowHeroCard({
           <div>
             <div className="flex items-baseline gap-3">
               <span className="font-display text-4xl font-bold tracking-tight text-fg sm:text-5xl tabular-nums">
-                {formatBs(projectedBalance)}
+                {formatBs(projectedBalance, 2)}
               </span>
               <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                 Saldo estimado en tu App Bancaria
@@ -67,7 +68,7 @@ export function CashflowHeroCard({
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 font-medium text-fg hover:border-brand/40 hover:text-brand transition cursor-pointer"
             >
               <span>Saldo inicial:</span>
-              <strong className="text-fg">{formatBs(startingBalance)}</strong>
+              <strong className="text-fg">{formatBs(startingBalance, 2)}</strong>
               <span className="text-[10px] text-brand underline">Editar</span>
             </button>
 
@@ -75,21 +76,31 @@ export function CashflowHeroCard({
 
             <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-2.5 py-1 text-emerald-700 dark:text-emerald-300 font-medium">
               <span>Cobros QR:</span>
-              <strong>+{formatBs(revenue)}</strong>
+              <strong>+{formatBs(revenue, 2)}</strong>
             </div>
 
             <span className="text-fg-muted font-bold">-</span>
 
             <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-1 text-amber-700 dark:text-amber-300 font-medium">
               <span>Compra KEYs:</span>
-              <strong>-{formatBs(cogs)}</strong>
+              <strong>-{formatBs(cogs, 2)}</strong>
             </div>
+
+            {ordersCost > 0 ? (
+              <>
+                <span className="text-fg-muted font-bold">-</span>
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/30 bg-purple-500/5 px-2.5 py-1 text-purple-700 dark:text-purple-300 font-medium">
+                  <span>Recargas / Pedidos:</span>
+                  <strong>-{formatBs(ordersCost, 2)}</strong>
+                </div>
+              </>
+            ) : null}
 
             <span className="text-fg-muted font-bold">-</span>
 
             <div className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/5 px-2.5 py-1 text-red-700 dark:text-red-300 font-medium">
               <span>Gastos:</span>
-              <strong>-{formatBs(expenses)}</strong>
+              <strong>-{formatBs(expenses, 2)}</strong>
             </div>
           </div>
         </div>
@@ -134,7 +145,7 @@ export function CashflowHeroCard({
               ) : diff > 0 ? (
                 <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-2.5 text-xs text-blue-700 dark:text-blue-300 animate-[fadeIn_150ms]">
                   <p className="font-semibold">
-                    Sobrante en banco: +{formatBs(diff)}
+                    Sobrante en banco: +{formatBs(diff, 2)}
                   </p>
                   <p className="text-[10px] opacity-80 mt-0.5">
                     Tenés más dinero en tu cuenta del registrado. ¿Hubo algún cobro extra?
@@ -143,7 +154,7 @@ export function CashflowHeroCard({
               ) : (
                 <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300 animate-[fadeIn_150ms]">
                   <p className="font-semibold">
-                    Faltante en banco: -{formatBs(Math.abs(diff))}
+                    Faltante en banco: -{formatBs(Math.abs(diff), 2)}
                   </p>
                   <p className="text-[10px] opacity-80 mt-0.5">
                     Falta dinero en banco. ¿Compraste algo o tuviste un retiro no anotado?
