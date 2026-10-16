@@ -61,6 +61,7 @@ export class FinanceResponseMapper {
       },
       revenue: summary.revenue,
       cogs: summary.cogs,
+      ordersCost: summary.ordersCost,
       grossProfit: summary.grossProfit,
       expenses: summary.expenses,
       netProfit: summary.netProfit,

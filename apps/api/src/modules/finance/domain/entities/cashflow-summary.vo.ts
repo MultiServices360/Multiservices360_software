@@ -14,6 +14,7 @@ export interface CashflowSummaryProps {
   };
   revenue: number;
   cogs: number;
+  ordersCost?: number;
   grossProfit: number;
   expenses: number;
   netProfit: number;
@@ -36,6 +37,10 @@ export class CashflowSummary {
 
   get cogs(): number {
     return this.props.cogs;
+  }
+
+  get ordersCost(): number {
+    return this.props.ordersCost ?? 0;
   }
 
   get grossProfit(): number {
