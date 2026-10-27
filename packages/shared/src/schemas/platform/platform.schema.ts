@@ -226,6 +226,22 @@ export const listPlatformOrdersResponseSchema = z.object({
   pageSize: z.number().int().min(1),
 });
 
+export const updatePlatformOrderSchema = z
+  .object({
+    supplierTransactionRef: z.string().trim().min(3).max(120).optional(),
+    startsAt: dateOnly.optional(),
+    durationDays: z.coerce.number().int().min(1).max(3650).optional(),
+    costBs: money.optional(),
+    salePriceBs: money.optional(),
+    whatsapp: whatsappSchema.nullable().optional(),
+    notes: optionalNotes,
+    status: z.enum(PlatformOrderStatusList).optional(),
+  })
+  .refine(
+    (data) => Object.values(data).some((val) => val !== undefined),
+    { message: "Indicá al menos un campo para actualizar" },
+  );
+
 export type CreatePlatformSupplierDto = z.infer<
   typeof createPlatformSupplierSchema
 >;
@@ -237,6 +253,7 @@ export type UpdatePlatformSkuDto = z.infer<typeof updatePlatformSkuSchema>;
 export type CreatePlatformOfferDto = z.infer<typeof createPlatformOfferSchema>;
 export type UpdatePlatformOfferDto = z.infer<typeof updatePlatformOfferSchema>;
 export type CreatePlatformOrderDto = z.infer<typeof createPlatformOrderSchema>;
+export type UpdatePlatformOrderDto = z.infer<typeof updatePlatformOrderSchema>;
 export type ListPlatformOrdersQueryDto = z.infer<
   typeof listPlatformOrdersQuerySchema
 >;

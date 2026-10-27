@@ -11,6 +11,7 @@ export type {
   PlatformSkuResponseDto,
   PlatformSupplierResponseDto,
   UpdatePlatformOfferDto,
+  UpdatePlatformOrderDto,
   UpdatePlatformSkuDto,
   UpdatePlatformSupplierDto,
 } from '@ms360/shared';
@@ -24,6 +25,7 @@ export {
   listPlatformSkusQuerySchema,
   platformRefundSchema,
   updatePlatformOfferSchema,
+  updatePlatformOrderSchema,
   updatePlatformSkuSchema,
   updatePlatformSupplierSchema,
 } from '@ms360/shared';

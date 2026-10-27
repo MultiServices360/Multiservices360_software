@@ -11,6 +11,7 @@ export type {
   TopUpSkuResponseDto,
   TopUpSupplierResponseDto,
   UpdateTopUpOfferDto,
+  UpdateTopUpOrderDto,
   UpdateTopUpSkuDto,
   UpdateTopUpSupplierDto,
 } from '@ms360/shared';
@@ -23,6 +24,7 @@ export {
   listTopUpOrdersQuerySchema,
   topUpComparisonQuerySchema,
   updateTopUpOfferSchema,
+  updateTopUpOrderSchema,
   updateTopUpSkuSchema,
   updateTopUpSupplierSchema,
 } from '@ms360/shared';

@@ -8,10 +8,12 @@ import {
 } from './application/use-cases/platform-offer.use-cases';
 import {
   CreatePlatformOrderUseCase,
+  DeletePlatformOrderUseCase,
   FailPlatformOrderUseCase,
   GetPlatformOrderUseCase,
   ListPlatformOrdersUseCase,
   RefundPlatformOrderUseCase,
+  UpdatePlatformOrderUseCase,
 } from './application/use-cases/platform-order.use-cases';
 import {
   CreatePlatformSkuUseCase,
@@ -43,6 +45,8 @@ import { PlatformController } from './interface/controllers/platform.controller'
     ListPlatformOrdersUseCase,
     GetPlatformOrderUseCase,
     CreatePlatformOrderUseCase,
+    UpdatePlatformOrderUseCase,
+    DeletePlatformOrderUseCase,
     FailPlatformOrderUseCase,
     RefundPlatformOrderUseCase,
     {

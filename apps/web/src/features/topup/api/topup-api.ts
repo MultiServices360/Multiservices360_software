@@ -10,6 +10,7 @@ import {
   topUpSkuResponseSchema,
   topUpSupplierResponseSchema,
   updateTopUpOfferSchema,
+  updateTopUpOrderSchema,
   updateTopUpSkuSchema,
   updateTopUpSupplierSchema,
   type CreateTopUpOfferDto,
@@ -23,6 +24,7 @@ import {
   type TopUpSkuResponseDto,
   type TopUpSupplierResponseDto,
   type UpdateTopUpOfferDto,
+  type UpdateTopUpOrderDto,
   type UpdateTopUpSkuDto,
   type UpdateTopUpSupplierDto,
 } from '@ms360/shared';
@@ -227,6 +229,39 @@ export async function failTopUpOrder(id: string): Promise<TopUpOrder> {
     { method: 'POST' },
   );
   return normalizeOrder(raw);
+}
+
+export async function fetchTopUpOrderById(id: string): Promise<TopUpOrder> {
+  const raw = await apiFetch<unknown>(
+    `/topups/orders/${encodeURIComponent(id)}`,
+  );
+  return normalizeOrder(raw);
+}
+
+export async function updateTopUpOrder(
+  id: string,
+  dto: UpdateTopUpOrderDto,
+): Promise<TopUpOrder> {
+  const parsed = parseClient(updateTopUpOrderSchema, dto);
+  const raw = await apiFetch<unknown>(
+    `/topups/orders/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(parsed),
+    },
+  );
+  return normalizeOrder(raw);
+}
+
+export async function deleteTopUpOrder(
+  id: string,
+): Promise<{ success: boolean; id: string }> {
+  return apiFetch<{ success: boolean; id: string }>(
+    `/topups/orders/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  );
 }
 
 export async function createTopUpOrder(

@@ -9,6 +9,7 @@ import type {
   PlatformMenu,
   PlatformRefundDto,
   UpdatePlatformOfferDto,
+  UpdatePlatformOrderDto,
   UpdatePlatformSkuDto,
   UpdatePlatformSupplierDto,
 } from '@ms360/shared';
@@ -19,6 +20,7 @@ import {
   createPlatformOrder,
   createPlatformSku,
   createPlatformSupplier,
+  deletePlatformOrder,
   failPlatformOrder,
   getPlatformOrder,
   listPlatformOffers,
@@ -27,6 +29,7 @@ import {
   listPlatformSuppliers,
   refundPlatformOrder,
   updatePlatformOffer,
+  updatePlatformOrder,
   updatePlatformSku,
   updatePlatformSupplier,
 } from '../api/platforms-api';
@@ -155,6 +158,29 @@ export function useRefundPlatformOrder() {
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: PlatformRefundDto }) =>
       refundPlatformOrder(id, dto),
+    onSuccess: () => {
+      invalidatePlatforms(queryClient);
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+    },
+  });
+}
+
+export function useUpdatePlatformOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: UpdatePlatformOrderDto }) =>
+      updatePlatformOrder(id, dto),
+    onSuccess: () => {
+      invalidatePlatforms(queryClient);
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+    },
+  });
+}
+
+export function useDeletePlatformOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deletePlatformOrder(id),
     onSuccess: () => {
       invalidatePlatforms(queryClient);
       void queryClient.invalidateQueries({ queryKey: financeKeys.all });

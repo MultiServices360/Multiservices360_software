@@ -7,6 +7,7 @@ import {
   type CreatePlatformOrderDto,
   type ListPlatformOrdersQueryDto,
   type PlatformRefundDto,
+  type UpdatePlatformOrderDto,
 } from '@ms360/shared';
 
 import { PlatformOrder } from '../../domain/entities/platform-order.entity';
@@ -74,5 +75,23 @@ export class RefundPlatformOrderUseCase {
       platform: financePlatformForFamily(order.family),
       description: `Reembolso ${order.skuName} · ${order.supplierTransactionRef}`,
     });
+  }
+}
+
+@Injectable()
+export class UpdatePlatformOrderUseCase {
+  constructor(private readonly repository: PlatformRepository) {}
+
+  execute(id: string, dto: UpdatePlatformOrderDto): Promise<PlatformOrder> {
+    return this.repository.updateOrder(id, dto);
+  }
+}
+
+@Injectable()
+export class DeletePlatformOrderUseCase {
+  constructor(private readonly repository: PlatformRepository) {}
+
+  execute(id: string): Promise<void> {
+    return this.repository.deleteOrder(id);
   }
 }

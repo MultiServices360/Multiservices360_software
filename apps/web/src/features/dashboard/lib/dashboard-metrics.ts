@@ -1,4 +1,5 @@
 import type { GamingAccount } from '../../pgsharp/api/pgsharp-api';
+import { formatDateWithRelative } from '../../../shared/lib/format-date';
 
 export type AccountHealth = 'activo' | 'pendiente' | 'expirado';
 
@@ -314,28 +315,7 @@ export function formatRenewalDate(
   iso: string,
   now = new Date(),
 ): { label: string; relative: string } {
-  const date = calendarLocalDate(iso);
-  const label = date.toLocaleDateString('es-BO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  const startDate = Date.UTC(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  );
-  const startNow = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((startDate - startNow) / 86_400_000);
-
-  let relative: string;
-  if (days === 0) relative = 'Hoy';
-  else if (days === -1) relative = 'Ayer';
-  else if (days === 1) relative = 'Mañana';
-  else if (days < 0) relative = `hace ${-days} días`;
-  else relative = `en ${days} días`;
-
-  return { label, relative };
+  return formatDateWithRelative(iso, now);
 }
 
 export function compareRenewalsByFilter(

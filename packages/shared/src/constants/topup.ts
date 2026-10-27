@@ -22,6 +22,7 @@ export const TOPUP_SKU_KINDS = {
   POKEMON_STORAGE: "POKEMON_STORAGE",
   ITEM_BAG: "ITEM_BAG",
   EVENT_TICKET: "EVENT_TICKET",
+  GO_PASS_DELUXE: "GO_PASS_DELUXE",
   OTHER: "OTHER",
 } as const;
 
@@ -39,6 +40,7 @@ export const TOPUP_SKU_KIND_LABELS: Record<TopUpSkuKind, string> = {
   POKEMON_STORAGE: "Almacenamiento Pokémon",
   ITEM_BAG: "Almacenamiento de bolsa",
   EVENT_TICKET: "Ticket de evento",
+  GO_PASS_DELUXE: "Pase Go Deluxe",
   OTHER: "Otro",
 };
 

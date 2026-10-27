@@ -35,10 +35,7 @@ export class TopUpCustomerNotFoundError extends HttpException {
 
 export class TopUpInactiveCatalogError extends HttpException {
   constructor() {
-    super(
-      'El producto o el proveedor está inactivo',
-      HttpStatus.BAD_REQUEST,
-    );
+    super('El producto o el proveedor está inactivo', HttpStatus.BAD_REQUEST);
   }
 }
 
