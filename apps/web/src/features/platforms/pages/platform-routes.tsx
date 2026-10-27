@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { PlatformCatalogPage } from './catalog-page';
+import { EditPlatformOrderPage } from './edit-order-page';
 import { NewPlatformOrderPage } from './new-order-page';
 import { PlatformOfferFormPage } from './offer-form-page';
 import { PlatformOrdersPage } from './orders-page';
@@ -32,6 +33,10 @@ function MenuRoutes({ menu }: { menu: PlatformRouteMenu }) {
         element={<PlatformSupplierFormPage menu={menu} mode="edit" />}
       />
       <Route path="ofertas/nueva" element={<PlatformOfferFormPage menu={menu} />} />
+      <Route
+        path="pedidos/:id/editar"
+        element={<EditPlatformOrderPage menu={menu} />}
+      />
       <Route
         path="pedidos/:id/reembolso"
         element={<PlatformRefundPage menu={menu} />}

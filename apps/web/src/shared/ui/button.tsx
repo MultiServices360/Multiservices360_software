@@ -1,6 +1,11 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outlineBrand' | 'ghost';
+type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'outlineBrand'
+  | 'ghost'
+  | 'danger';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
@@ -16,6 +21,8 @@ const variantClass: Record<ButtonVariant, string> = {
     'border border-brand bg-surface text-fg hover:bg-brand-soft disabled:opacity-60',
   ghost:
     'border border-border bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60',
+  danger:
+    'bg-red-600 text-white hover:bg-red-700 disabled:opacity-60',
 };
 
 /** Explicit variants — no boolean mode props. */

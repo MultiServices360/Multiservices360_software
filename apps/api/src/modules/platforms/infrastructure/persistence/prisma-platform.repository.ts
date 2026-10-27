@@ -15,6 +15,7 @@ import {
   type ListPlatformOrdersQueryDto,
   type ListPlatformSkusQueryDto,
   type UpdatePlatformOfferDto,
+  type UpdatePlatformOrderDto,
   type UpdatePlatformSkuDto,
   type UpdatePlatformSupplierDto,
 } from '@ms360/shared';
@@ -363,6 +364,86 @@ export class PrismaPlatformRepository extends PlatformRepository {
       throw new PlatformOrderNotFoundError(id);
     }
     return toOrderDomain(row);
+  }
+
+  async updateOrder(
+    id: string,
+    dto: UpdatePlatformOrderDto,
+  ): Promise<PlatformOrder> {
+    const existing = await this.db.platformOrder.findUnique({
+      where: { id },
+      include: orderInclude,
+    });
+    if (!existing) {
+      throw new PlatformOrderNotFoundError(id);
+    }
+    const data: Prisma.PlatformOrderUpdateInput = {};
+    if (dto.supplierTransactionRef !== undefined) {
+      data.supplierTransactionRef = dto.supplierTransactionRef;
+    }
+    if (dto.startsAt !== undefined) {
+      data.startsAt = parseDateOnly(dto.startsAt);
+    }
+    if (dto.durationDays !== undefined) {
+      data.durationDays = dto.durationDays;
+    }
+    if (dto.whatsapp !== undefined) {
+      data.whatsapp = dto.whatsapp;
+    }
+    if (dto.notes !== undefined) {
+      data.notes = dto.notes;
+    }
+    if (dto.status !== undefined) {
+      data.status = dto.status;
+    }
+
+    const nextCostBs = dto.costBs ?? Number(existing.costBs);
+    const nextSalePriceBs = dto.salePriceBs ?? Number(existing.salePriceBs);
+    if (dto.costBs !== undefined) data.costBs = nextCostBs;
+    if (dto.salePriceBs !== undefined) data.salePriceBs = nextSalePriceBs;
+
+    const row = await this.db.$transaction(async (tx) => {
+      if (dto.salePriceBs !== undefined || dto.costBs !== undefined) {
+        await tx.sale.update({
+          where: { id: existing.saleId },
+          data: {
+            unitCostPrice: nextCostBs,
+            unitSalePrice: nextSalePriceBs,
+            totalCost: nextCostBs,
+            totalRevenue: nextSalePriceBs,
+            profit: nextSalePriceBs - nextCostBs,
+          },
+        });
+      }
+      return tx.platformOrder.update({
+        where: { id },
+        data,
+        include: orderInclude,
+      });
+    });
+    return toOrderDomain(row);
+  }
+
+  async deleteOrder(id: string): Promise<void> {
+    const existing = await this.db.platformOrder.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new PlatformOrderNotFoundError(id);
+    }
+    await this.db.$transaction(async (tx) => {
+      await tx.platformOrder.delete({
+        where: { id },
+      });
+      await tx.sale.delete({
+        where: { id: existing.saleId },
+      });
+      if (existing.refundExpenseId) {
+        await tx.expense.delete({
+          where: { id: existing.refundExpenseId },
+        });
+      }
+    });
   }
 
   async failOrder(id: string): Promise<PlatformOrder> {

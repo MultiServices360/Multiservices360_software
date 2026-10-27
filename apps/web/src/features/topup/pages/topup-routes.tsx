@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { TopUpComparePage } from './compare-page';
+import { EditTopUpOrderPage } from './edit-order-page';
 import { NewTopUpOrderPage } from './new-order-page';
 import { TopUpOfferFormPage } from './offer-form-page';
 import { TopUpOfferListPage } from './offer-list-page';
@@ -15,6 +16,7 @@ export function TopUpRoutes() {
     <Routes>
       <Route index element={<TopUpOrdersPage />} />
       <Route path="nueva" element={<NewTopUpOrderPage />} />
+      <Route path="pedidos/:id/editar" element={<EditTopUpOrderPage />} />
       <Route path="comparar" element={<TopUpComparePage />} />
       <Route path="skus" element={<TopUpSkuListPage />} />
       <Route path="skus/nuevo" element={<TopUpSkuFormPage mode="create" />} />

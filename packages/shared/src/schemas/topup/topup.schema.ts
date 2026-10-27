@@ -240,6 +240,32 @@ export const topUpComparisonResponseSchema = z.object({
   rows: z.array(topUpComparisonRowSchema),
 });
 
+export const updateTopUpOrderSchema = z
+  .object({
+    status: z.enum(TopUpOrderStatusList).optional(),
+    customerWhatsapp: whatsappSchema.optional(),
+    trainerNickname: optionalTrimmed,
+    ptcUsername: optionalTrimmed,
+    costUsd: z.coerce
+      .number()
+      .positive("El costo USD debe ser mayor a 0")
+      .optional(),
+    fxRateBs: z.coerce
+      .number()
+      .positive("El tipo de cambio debe ser mayor a 0")
+      .optional(),
+    salePriceBs: z.coerce
+      .number()
+      .positive("El precio de venta debe ser mayor a 0")
+      .optional(),
+    paymentLabel: optionalTrimmed,
+    notes: optionalNotes,
+  })
+  .refine(
+    (data) => Object.values(data).some((val) => val !== undefined),
+    { message: "Indicá al menos un campo para actualizar" },
+  );
+
 export type CreateTopUpSupplierDto = z.infer<typeof createTopUpSupplierSchema>;
 export type UpdateTopUpSupplierDto = z.infer<typeof updateTopUpSupplierSchema>;
 export type CreateTopUpSkuDto = z.infer<typeof createTopUpSkuSchema>;
@@ -247,6 +273,7 @@ export type UpdateTopUpSkuDto = z.infer<typeof updateTopUpSkuSchema>;
 export type CreateTopUpOfferDto = z.infer<typeof createTopUpOfferSchema>;
 export type UpdateTopUpOfferDto = z.infer<typeof updateTopUpOfferSchema>;
 export type CreateTopUpOrderDto = z.infer<typeof createTopUpOrderSchema>;
+export type UpdateTopUpOrderDto = z.infer<typeof updateTopUpOrderSchema>;
 export type ListTopUpOrdersQueryDto = z.infer<typeof listTopUpOrdersQuerySchema>;
 export type TopUpComparisonQueryDto = z.infer<typeof topUpComparisonQuerySchema>;
 export type TopUpSupplierResponseDto = z.infer<

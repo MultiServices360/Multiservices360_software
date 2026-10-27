@@ -1,4 +1,5 @@
 import type { PlatformMenu } from '@ms360/shared';
+import { formatDate } from '../../../shared/lib/format-date';
 
 export type PlatformRouteMenu = 'streaming' | 'herramientas';
 
@@ -22,9 +23,7 @@ export function formatPlatformBs(value: number): string {
 }
 
 export function formatPlatformDate(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!match) return iso;
-  return `${match[3]}/${match[2]}/${match[1]}`;
+  return formatDate(iso, 'short');
 }
 
 export function todayInLaPaz(): string {

@@ -10,3 +10,7 @@ export { Pagination } from './pagination';
 export { CountrySelect } from './country-select';
 export { WhatsappPhoneInput } from './whatsapp-phone-input';
 export { EntityMetaRow } from './entity-meta-row';
+export {
+  ConfirmDangerDialog,
+  type ConfirmDangerDialogProps,
+} from './confirm-danger-dialog';

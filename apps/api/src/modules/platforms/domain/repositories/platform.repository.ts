@@ -6,6 +6,7 @@ import type {
   ListPlatformOrdersQueryDto,
   ListPlatformSkusQueryDto,
   UpdatePlatformOfferDto,
+  UpdatePlatformOrderDto,
   UpdatePlatformSkuDto,
   UpdatePlatformSupplierDto,
 } from '@ms360/shared';
@@ -63,6 +64,11 @@ export abstract class PlatformRepository {
     query: ListPlatformOrdersQueryDto,
   ): Promise<PaginatedPlatformOrders>;
   abstract findOrder(id: string): Promise<PlatformOrder>;
+  abstract updateOrder(
+    id: string,
+    dto: UpdatePlatformOrderDto,
+  ): Promise<PlatformOrder>;
+  abstract deleteOrder(id: string): Promise<void>;
   abstract failOrder(id: string): Promise<PlatformOrder>;
   abstract refundOrder(input: RefundPlatformOrderInput): Promise<PlatformOrder>;
 }

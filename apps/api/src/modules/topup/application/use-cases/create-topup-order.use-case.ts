@@ -11,10 +11,7 @@ import {
 export class CreateTopUpOrderUseCase {
   constructor(private readonly topUpRepository: TopUpRepository) {}
 
-  execute(
-    dto: CreateTopUpOrderDto,
-    soldByUserId: string,
-  ): Promise<TopUpOrder> {
+  execute(dto: CreateTopUpOrderDto, soldByUserId: string): Promise<TopUpOrder> {
     const costBs = computeTopUpCostBs(dto.costUsd, dto.fxRateBs);
     const input: CreateTopUpOrderInput = {
       skuId: dto.skuId,

@@ -293,18 +293,16 @@ function NavGroup({
     );
   }
 
-  const shown = open || active;
-
   return (
     <div className="pt-3">
       <button
         type="button"
         onClick={onToggle}
-        aria-expanded={shown}
+        aria-expanded={open}
         className={[
           'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30',
-          active ? 'text-fg' : 'text-fg-muted hover:bg-surface hover:text-fg',
+          active ? 'text-fg font-semibold' : 'text-fg-muted hover:bg-surface hover:text-fg',
         ].join(' ')}
       >
         {icon}
@@ -312,11 +310,11 @@ function NavGroup({
         <IconCaret
           className={[
             'size-4 shrink-0 text-fg-muted transition-transform duration-150',
-            shown ? 'rotate-0' : '-rotate-90',
+            open ? 'rotate-0' : '-rotate-90',
           ].join(' ')}
         />
       </button>
-      {shown ? (
+      {open ? (
         <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-border/70 pl-2">
           {children}
         </div>
@@ -439,11 +437,11 @@ function SidebarNav({
     tools: toolsActive,
   });
 
-  function toggleGroup(group: 'pokemon' | 'streaming' | 'tools', active: boolean) {
-    setGroupsOpen((current) => {
-      const nextOpen = active ? true : !current[group];
-      return { ...current, [group]: nextOpen };
-    });
+  function toggleGroup(group: 'pokemon' | 'streaming' | 'tools') {
+    setGroupsOpen((current) => ({
+      ...current,
+      [group]: !current[group],
+    }));
   }
 
   return (
@@ -476,7 +474,7 @@ function SidebarNav({
         open={groupsOpen.pokemon}
         active={pokemonActive}
         badge={renewalsBadge}
-        onToggle={() => toggleGroup('pokemon', pokemonActive)}
+        onToggle={() => toggleGroup('pokemon')}
         icon={<IconBolt className={iconClass} />}
       >
         <NavLink
@@ -535,7 +533,7 @@ function SidebarNav({
         collapsed={collapsed}
         open={groupsOpen.streaming}
         active={streamingActive}
-        onToggle={() => toggleGroup('streaming', streamingActive)}
+        onToggle={() => toggleGroup('streaming')}
         icon={<IconPlay className={iconClass} />}
       >
         <NavLink
@@ -568,7 +566,7 @@ function SidebarNav({
         collapsed={collapsed}
         open={groupsOpen.tools}
         active={toolsActive}
-        onToggle={() => toggleGroup('tools', toolsActive)}
+        onToggle={() => toggleGroup('tools')}
         icon={<IconSpark className={iconClass} />}
       >
         <NavLink

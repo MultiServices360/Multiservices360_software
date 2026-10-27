@@ -1,4 +1,7 @@
-import type { CustomerAdvanceFilter, CustomerUsernameFilter } from '@ms360/shared';
+import type {
+  CustomerAdvanceFilter,
+  CustomerUsernameFilter,
+} from '@ms360/shared';
 
 import type {
   CustomerActiveSlot,

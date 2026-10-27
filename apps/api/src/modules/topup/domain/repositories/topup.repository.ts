@@ -5,6 +5,7 @@ import type {
   CreateTopUpSupplierDto,
   ListTopUpOrdersQueryDto,
   UpdateTopUpOfferDto,
+  UpdateTopUpOrderDto,
   UpdateTopUpSkuDto,
   UpdateTopUpSupplierDto,
 } from '@ms360/shared';
@@ -47,6 +48,12 @@ export abstract class TopUpRepository {
   ): Promise<TopUpOffer>;
 
   abstract createOrder(input: CreateTopUpOrderInput): Promise<TopUpOrder>;
+  abstract findOrderById(id: string): Promise<TopUpOrder | null>;
+  abstract updateOrder(
+    id: string,
+    dto: UpdateTopUpOrderDto,
+  ): Promise<TopUpOrder>;
+  abstract deleteOrder(id: string): Promise<void>;
   abstract collectOrder(id: string): Promise<TopUpOrder>;
   abstract deliverOrder(id: string): Promise<TopUpOrder>;
   abstract failOrder(id: string): Promise<TopUpOrder>;

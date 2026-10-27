@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -23,10 +24,12 @@ import {
 } from '../../application/use-cases/platform-offer.use-cases';
 import {
   CreatePlatformOrderUseCase,
+  DeletePlatformOrderUseCase,
   FailPlatformOrderUseCase,
   GetPlatformOrderUseCase,
   ListPlatformOrdersUseCase,
   RefundPlatformOrderUseCase,
+  UpdatePlatformOrderUseCase,
 } from '../../application/use-cases/platform-order.use-cases';
 import {
   CreatePlatformSkuUseCase,
@@ -47,6 +50,7 @@ import {
   listPlatformSkusQuerySchema,
   platformRefundSchema,
   updatePlatformOfferSchema,
+  updatePlatformOrderSchema,
   updatePlatformSkuSchema,
   updatePlatformSupplierSchema,
   type CreatePlatformOfferDto,
@@ -57,6 +61,7 @@ import {
   type ListPlatformSkusQueryDto,
   type PlatformRefundDto,
   type UpdatePlatformOfferDto,
+  type UpdatePlatformOrderDto,
   type UpdatePlatformSkuDto,
   type UpdatePlatformSupplierDto,
 } from '../dto';
@@ -79,6 +84,8 @@ export class PlatformController {
     private readonly listOrders: ListPlatformOrdersUseCase,
     private readonly getOrder: GetPlatformOrderUseCase,
     private readonly createOrder: CreatePlatformOrderUseCase,
+    private readonly updateOrder: UpdatePlatformOrderUseCase,
+    private readonly deleteOrder: DeletePlatformOrderUseCase,
     private readonly failOrder: FailPlatformOrderUseCase,
     private readonly refundOrder: RefundPlatformOrderUseCase,
   ) {}
@@ -203,5 +210,23 @@ export class PlatformController {
   ) {
     const order = await this.refundOrder.execute(id, dto);
     return PlatformResponseMapper.toOrder(order);
+  }
+
+  @Patch('orders/:id')
+  @Roles(USER_ROLES.ADMIN)
+  async patchOrder(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updatePlatformOrderSchema))
+    dto: UpdatePlatformOrderDto,
+  ) {
+    const order = await this.updateOrder.execute(id, dto);
+    return PlatformResponseMapper.toOrder(order);
+  }
+
+  @Delete('orders/:id')
+  @Roles(USER_ROLES.ADMIN)
+  async deleteOrderById(@Param('id') id: string) {
+    await this.deleteOrder.execute(id);
+    return { ok: true };
   }
 }

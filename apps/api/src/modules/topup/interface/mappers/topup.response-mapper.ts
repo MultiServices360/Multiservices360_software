@@ -105,9 +105,7 @@ export class TopUpResponseMapper {
     };
   }
 
-  static toComparison(
-    comparison: TopUpComparison,
-  ): TopUpComparisonResponseDto {
+  static toComparison(comparison: TopUpComparison): TopUpComparisonResponseDto {
     return comparison;
   }
 }

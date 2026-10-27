@@ -1,5 +1,4 @@
 import type { Prisma } from '@ms360/database';
-import type { TopUpSkuKind, TopUpSupplierKind } from '@ms360/shared';
 
 import { TopUpOffer } from '../../domain/entities/topup-offer.entity';
 import { TopUpOrder } from '../../domain/entities/topup-order.entity';
@@ -19,7 +18,7 @@ export function toSupplierDomain(row: SupplierRow): TopUpSupplier {
   return TopUpSupplier.reconstitute({
     id: row.id,
     name: row.name,
-    kind: row.kind as TopUpSupplierKind,
+    kind: row.kind,
     regionCode: row.regionCode,
     notes: row.notes,
     isActive: row.isActive,
@@ -32,7 +31,7 @@ export function toSkuDomain(row: SkuRow): TopUpSku {
   return TopUpSku.reconstitute({
     id: row.id,
     productId: row.productId,
-    kind: row.kind as TopUpSkuKind,
+    kind: row.kind,
     name: row.name,
     baseUnits: row.baseUnits,
     bonusUnits: row.bonusUnits,
@@ -52,9 +51,9 @@ export function toOfferDomain(row: OfferRow): TopUpOffer {
     costUsd: Number(row.costUsd),
     isActive: row.isActive,
     supplierName: row.supplier.name,
-    supplierKind: row.supplier.kind as TopUpSupplierKind,
+    supplierKind: row.supplier.kind,
     skuName: row.sku.name,
-    skuKind: row.sku.kind as TopUpSkuKind,
+    skuKind: row.sku.kind,
     baseUnits: row.sku.baseUnits,
     bonusUnits: row.sku.bonusUnits,
     createdAt: row.createdAt,
@@ -80,11 +79,11 @@ export function toOrderDomain(row: OrderRow): TopUpOrder {
     paymentLabel: row.paymentLabel,
     notes: row.notes,
     skuName: row.sku.name,
-    skuKind: row.sku.kind as TopUpSkuKind,
+    skuKind: row.sku.kind,
     baseUnits: row.sku.baseUnits,
     bonusUnits: row.sku.bonusUnits,
     supplierName: row.supplier.name,
-    supplierKind: row.supplier.kind as TopUpSupplierKind,
+    supplierKind: row.supplier.kind,
     claimId: row.sale?.claimId ?? null,
     createdAt: row.createdAt,
   });

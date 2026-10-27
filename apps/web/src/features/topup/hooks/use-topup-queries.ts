@@ -6,26 +6,30 @@ import type {
   CreateTopUpSupplierDto,
   ListTopUpOrdersQueryDto,
   UpdateTopUpOfferDto,
+  UpdateTopUpOrderDto,
   UpdateTopUpSkuDto,
   UpdateTopUpSupplierDto,
 } from '@ms360/shared';
 
 import { financeKeys } from '../../finance/hooks/finance-keys';
 import {
+  collectTopUpOrder,
   createTopUpOffer,
   createTopUpOrder,
-  deliverTopUpOrder,
-  failTopUpOrder,
-  collectTopUpOrder,
   createTopUpSku,
   createTopUpSupplier,
+  deleteTopUpOrder,
+  deliverTopUpOrder,
+  failTopUpOrder,
   fetchTopUpComparison,
+  fetchTopUpOrderById,
   listTopUpOffers,
   listTopUpOrders,
   listTopUpSkus,
   listTopUpSuppliers,
   seedTopUpCatalog,
   updateTopUpOffer,
+  updateTopUpOrder,
   updateTopUpSku,
   updateTopUpSupplier,
   type TopUpOrder,
@@ -57,6 +61,14 @@ export function useTopUpOrders(query: Partial<ListTopUpOrdersQueryDto>) {
   return useQuery({
     queryKey: topupKeys.orders(query),
     queryFn: () => listTopUpOrders(query),
+  });
+}
+
+export function useTopUpOrder(id: string) {
+  return useQuery({
+    queryKey: topupKeys.orderDetail(id),
+    queryFn: () => fetchTopUpOrderById(id),
+    enabled: Boolean(id),
   });
 }
 
@@ -155,6 +167,29 @@ export function useDeliverTopUpOrder() {
 
 export function useFailTopUpOrder() {
   return useOrderAction(failTopUpOrder);
+}
+
+export function useUpdateTopUpOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: UpdateTopUpOrderDto }) =>
+      updateTopUpOrder(id, dto),
+    onSuccess: () => {
+      invalidateCatalog(queryClient);
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+    },
+  });
+}
+
+export function useDeleteTopUpOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteTopUpOrder(id),
+    onSuccess: () => {
+      invalidateCatalog(queryClient);
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+    },
+  });
 }
 
 export function useSeedTopUpCatalog() {

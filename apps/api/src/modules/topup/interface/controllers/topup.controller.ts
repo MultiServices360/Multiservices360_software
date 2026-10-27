@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -21,15 +22,18 @@ import { CreateTopUpOfferUseCase } from '../../application/use-cases/create-topu
 import { CreateTopUpOrderUseCase } from '../../application/use-cases/create-topup-order.use-case';
 import { CreateTopUpSkuUseCase } from '../../application/use-cases/create-topup-sku.use-case';
 import { CreateTopUpSupplierUseCase } from '../../application/use-cases/create-topup-supplier.use-case';
+import { DeleteTopUpOrderUseCase } from '../../application/use-cases/delete-topup-order.use-case';
 import { DeliverTopUpOrderUseCase } from '../../application/use-cases/deliver-topup-order.use-case';
 import { FailTopUpOrderUseCase } from '../../application/use-cases/fail-topup-order.use-case';
 import { GetTopUpComparisonUseCase } from '../../application/use-cases/get-topup-comparison.use-case';
+import { GetTopUpOrderUseCase } from '../../application/use-cases/get-topup-order.use-case';
 import { ListTopUpOffersUseCase } from '../../application/use-cases/list-topup-offers.use-case';
 import { ListTopUpOrdersUseCase } from '../../application/use-cases/list-topup-orders.use-case';
 import { ListTopUpSkusUseCase } from '../../application/use-cases/list-topup-skus.use-case';
 import { ListTopUpSuppliersUseCase } from '../../application/use-cases/list-topup-suppliers.use-case';
 import { SeedTopUpCatalogUseCase } from '../../application/use-cases/seed-topup-catalog.use-case';
 import { UpdateTopUpOfferUseCase } from '../../application/use-cases/update-topup-offer.use-case';
+import { UpdateTopUpOrderUseCase } from '../../application/use-cases/update-topup-order.use-case';
 import { UpdateTopUpSkuUseCase } from '../../application/use-cases/update-topup-sku.use-case';
 import { UpdateTopUpSupplierUseCase } from '../../application/use-cases/update-topup-supplier.use-case';
 import {
@@ -40,6 +44,7 @@ import {
   listTopUpOrdersQuerySchema,
   topUpComparisonQuerySchema,
   updateTopUpOfferSchema,
+  updateTopUpOrderSchema,
   updateTopUpSkuSchema,
   updateTopUpSupplierSchema,
   type CreateTopUpOfferDto,
@@ -49,6 +54,7 @@ import {
   type ListTopUpOrdersQueryDto,
   type TopUpComparisonQueryDto,
   type UpdateTopUpOfferDto,
+  type UpdateTopUpOrderDto,
   type UpdateTopUpSkuDto,
   type UpdateTopUpSupplierDto,
 } from '../dto';
@@ -68,7 +74,10 @@ export class TopUpController {
     private readonly createOffer: CreateTopUpOfferUseCase,
     private readonly updateOffer: UpdateTopUpOfferUseCase,
     private readonly listOrders: ListTopUpOrdersUseCase,
+    private readonly getOrder: GetTopUpOrderUseCase,
     private readonly createOrder: CreateTopUpOrderUseCase,
+    private readonly updateOrder: UpdateTopUpOrderUseCase,
+    private readonly deleteOrder: DeleteTopUpOrderUseCase,
     private readonly collectOrder: CollectTopUpOrderUseCase,
     private readonly deliverOrder: DeliverTopUpOrderUseCase,
     private readonly failOrder: FailTopUpOrderUseCase,
@@ -177,6 +186,31 @@ export class TopUpController {
   ) {
     const order = await this.createOrder.execute(dto, user.sub);
     return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Get('orders/:id')
+  @Roles(USER_ROLES.ADMIN, USER_ROLES.OPERATOR)
+  async getOrderById(@Param('id') id: string) {
+    const order = await this.getOrder.execute(id);
+    return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Patch('orders/:id')
+  @Roles(USER_ROLES.ADMIN)
+  async patchOrder(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateTopUpOrderSchema))
+    dto: UpdateTopUpOrderDto,
+  ) {
+    const order = await this.updateOrder.execute(id, dto);
+    return TopUpResponseMapper.toOrder(order);
+  }
+
+  @Delete('orders/:id')
+  @Roles(USER_ROLES.ADMIN)
+  async deleteOrderById(@Param('id') id: string) {
+    await this.deleteOrder.execute(id);
+    return { ok: true };
   }
 
   @Post('orders/:id/collect')

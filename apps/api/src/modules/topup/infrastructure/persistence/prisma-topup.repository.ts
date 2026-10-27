@@ -13,6 +13,7 @@ import {
   type CreateTopUpSupplierDto,
   type ListTopUpOrdersQueryDto,
   type UpdateTopUpOfferDto,
+  type UpdateTopUpOrderDto,
   type UpdateTopUpSkuDto,
   type UpdateTopUpSupplierDto,
 } from '@ms360/shared';
@@ -57,7 +58,8 @@ const SUGGESTED_SUPPLIERS: CreateTopUpSupplierDto[] = [
     name: 'Propio',
     kind: TOPUP_SUPPLIER_KINDS.SELF_OPERATED,
     regionCode: 'ID',
-    notes: 'Compra propia (sin intermediario). Ajustá región y costos cuando operes vos.',
+    notes:
+      'Compra propia (sin intermediario). Ajustá región y costos cuando operes vos.',
   },
 ];
 
@@ -274,10 +276,7 @@ export class PrismaTopUpRepository extends TopUpRepository {
     }
   }
 
-  async updateOffer(
-    id: string,
-    dto: UpdateTopUpOfferDto,
-  ): Promise<TopUpOffer> {
+  async updateOffer(id: string, dto: UpdateTopUpOfferDto): Promise<TopUpOffer> {
     const existing = await this.db.topUpOffer.findUnique({
       where: { id },
       include: offerInclude,
@@ -438,6 +437,92 @@ export class PrismaTopUpRepository extends TopUpRepository {
       include: orderInclude,
     });
     return toOrderDomain(row);
+  }
+
+  async findOrderById(id: string): Promise<TopUpOrder | null> {
+    const row = await this.db.topUpOrder.findUnique({
+      where: { id },
+      include: orderInclude,
+    });
+    return row ? toOrderDomain(row) : null;
+  }
+
+  async updateOrder(id: string, dto: UpdateTopUpOrderDto): Promise<TopUpOrder> {
+    const existing = await this.db.topUpOrder.findUnique({
+      where: { id },
+      include: orderInclude,
+    });
+    if (!existing) {
+      throw new TopUpOrderNotFoundError();
+    }
+    const data: Prisma.TopUpOrderUpdateInput = {};
+    if (dto.status !== undefined) data.status = dto.status;
+    if (dto.customerWhatsapp !== undefined) {
+      data.customerWhatsapp = dto.customerWhatsapp;
+    }
+    if (dto.trainerNickname !== undefined) {
+      data.trainerNickname = dto.trainerNickname;
+    }
+    if (dto.ptcUsername !== undefined) data.ptcUsername = dto.ptcUsername;
+    if (dto.paymentLabel !== undefined) data.paymentLabel = dto.paymentLabel;
+    if (dto.notes !== undefined) data.notes = dto.notes;
+
+    const nextCostUsd = dto.costUsd ?? Number(existing.costUsd);
+    const nextFxRate = dto.fxRateBs ?? Number(existing.fxRateBs);
+    const nextSalePriceBs = dto.salePriceBs ?? Number(existing.salePriceBs);
+    const nextCostBs = Number((nextCostUsd * nextFxRate).toFixed(2));
+
+    if (dto.costUsd !== undefined) data.costUsd = nextCostUsd;
+    if (dto.fxRateBs !== undefined) data.fxRateBs = nextFxRate;
+    if (dto.salePriceBs !== undefined) data.salePriceBs = nextSalePriceBs;
+    if (dto.costUsd !== undefined || dto.fxRateBs !== undefined) {
+      data.costBs = nextCostBs;
+    }
+
+    const row = await this.db.$transaction(async (tx) => {
+      if (
+        existing.saleId &&
+        (dto.salePriceBs !== undefined ||
+          dto.costUsd !== undefined ||
+          dto.fxRateBs !== undefined)
+      ) {
+        await tx.sale.update({
+          where: { id: existing.saleId },
+          data: {
+            unitCostPrice: nextCostBs,
+            unitSalePrice: nextSalePriceBs,
+            totalCost: nextCostBs,
+            totalRevenue: nextSalePriceBs,
+            profit: nextSalePriceBs - nextCostBs,
+          },
+        });
+      }
+      return tx.topUpOrder.update({
+        where: { id },
+        data,
+        include: orderInclude,
+      });
+    });
+    return toOrderDomain(row);
+  }
+
+  async deleteOrder(id: string): Promise<void> {
+    const existing = await this.db.topUpOrder.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new TopUpOrderNotFoundError();
+    }
+    await this.db.$transaction(async (tx) => {
+      await tx.topUpOrder.delete({
+        where: { id },
+      });
+      if (existing.saleId) {
+        await tx.sale.delete({
+          where: { id: existing.saleId },
+        });
+      }
+    });
   }
 
   async failOrder(id: string): Promise<TopUpOrder> {

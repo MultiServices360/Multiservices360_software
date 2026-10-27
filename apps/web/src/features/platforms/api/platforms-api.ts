@@ -10,6 +10,7 @@ import {
   platformSkuResponseSchema,
   platformSupplierResponseSchema,
   updatePlatformOfferSchema,
+  updatePlatformOrderSchema,
   updatePlatformSkuSchema,
   updatePlatformSupplierSchema,
   type CreatePlatformOfferDto,
@@ -25,6 +26,7 @@ import {
   type PlatformSkuResponseDto,
   type PlatformSupplierResponseDto,
   type UpdatePlatformOfferDto,
+  type UpdatePlatformOrderDto,
   type UpdatePlatformSkuDto,
   type UpdatePlatformSupplierDto,
 } from '@ms360/shared';
@@ -239,3 +241,30 @@ export async function refundPlatformOrder(
   });
   return normalizeOrder(raw);
 }
+
+export async function updatePlatformOrder(
+  id: string,
+  dto: UpdatePlatformOrderDto,
+): Promise<PlatformOrder> {
+  const parsed = parseClient(updatePlatformOrderSchema, dto);
+  const raw = await apiFetch<unknown>(
+    `/platforms/orders/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(parsed),
+    },
+  );
+  return normalizeOrder(raw);
+}
+
+export async function deletePlatformOrder(
+  id: string,
+): Promise<{ success: boolean; id: string }> {
+  return apiFetch<{ success: boolean; id: string }>(
+    `/platforms/orders/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
