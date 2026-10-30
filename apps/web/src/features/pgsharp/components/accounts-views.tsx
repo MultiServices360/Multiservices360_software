@@ -91,11 +91,36 @@ function SlotMiniPill({
           {clientText}
         </span>
       </div>
-      {device.pricePaid != null ? (
-        <span className="font-mono tabular-nums text-fg-muted font-medium shrink-0 ml-1">
-          {formatBs(device.pricePaid)}
-        </span>
-      ) : null}
+      <div className="flex items-center gap-1.5 shrink-0 ml-1">
+        {device.customerWhatsapp ? (
+          <a
+            href={`https://wa.me/${device.customerWhatsapp.replace(/\D/g, '')}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 p-0.5 rounded transition"
+            title={`WhatsApp: ${device.customerWhatsapp}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path
+                d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M9.2 9.3c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .5.4l.7 1.7c.1.2 0 .4-.1.6l-.4.5c-.1.1-.1.3 0 .4.4.7 1.1 1.4 1.9 1.9.1.1.3.1.4 0l.5-.4c.2-.1.4-.2.6-.1l1.7.7c.3.1.4.3.4.5v.5c0 .3 0 .5-.4.7A3.6 3.6 0 0 1 14 16a6.2 6.2 0 0 1-4.8-4.8 3.6 3.6 0 0 1 .1-1.9Z"
+                fill="currentColor"
+              />
+            </svg>
+          </a>
+        ) : null}
+        {device.pricePaid != null ? (
+          <span className="font-mono tabular-nums text-fg-muted font-medium">
+            {formatBs(device.pricePaid)}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { AccountStatusBadge } from '../components/account-status-badge';
 import { DeleteAccountDialog } from '../components/delete-account-dialog';
 import { EditAccountDialog } from '../components/edit-account-dialog';
 import { RenewalDate } from '../components/renewal-date';
+import { NotifyRenewalDialog } from '../components/notify-renewal-dialog';
 import {
   DeleteSlotDialog,
   DeliveryMessageDialog,
@@ -30,6 +31,7 @@ type SlotDialog =
   | { kind: 'delete'; device: GamingDevice }
   | { kind: 'delivery'; device: GamingDevice }
   | { kind: 'report-price'; device: GamingDevice }
+  | { kind: 'notify-renewal'; device: GamingDevice }
   | null;
 
 function formatMarginBs(value: number): string {
@@ -369,6 +371,9 @@ export function AccountDetailPage() {
         onReportPriceClick={(device) =>
           setSlotDialog({ kind: 'report-price', device })
         }
+        onNotifyRenewalClick={(device) =>
+          setSlotDialog({ kind: 'notify-renewal', device })
+        }
       />
 
       {slotDialog?.kind === 'release' ? (
@@ -393,6 +398,13 @@ export function AccountDetailPage() {
       {slotDialog?.kind === 'report-price' ? (
         <ReportPriceDialog
           device={slotDialog.device}
+          onClose={() => setSlotDialog(null)}
+        />
+      ) : null}
+      {slotDialog?.kind === 'notify-renewal' ? (
+        <NotifyRenewalDialog
+          device={slotDialog.device}
+          account={account}
           onClose={() => setSlotDialog(null)}
         />
       ) : null}

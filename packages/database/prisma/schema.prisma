@@ -107,6 +107,14 @@ enum PriceCorrectionStatus {
   REJECTED
 }
 
+enum NotificationStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
 // ────────────────────────────────────────────
 //* Authentication & Authorization
 // ────────────────────────────────────────────
@@ -373,6 +381,7 @@ model GamingAccount {
 
   mailbox GamingMailbox? @relation(fields: [mailboxId], references: [id])
   devices GamingDevice[]
+  renewalNotificationLogs RenewalNotificationLog[]
 
   @@index([accountId])
   @@index([pgsharpKey])
@@ -404,6 +413,7 @@ model GamingDevice {
   history          GamingDeviceHistory[]
   sales            Sale[]
   priceCorrections PriceCorrectionRequest[]
+  renewalNotificationLogs RenewalNotificationLog[]
 
   @@map("gaming_devices")
 }
@@ -647,4 +657,32 @@ model PlatformOrder {
   @@index([skuId])
   @@index([supplierId])
   @@map("platform_orders")
+}
+
+
+model RenewalNotificationLog {
+  id              String             @id @default(cuid())
+  gamingDeviceId  String             @map("gaming_device_id")
+  gamingAccountId String             @map("gaming_account_id")
+  recipientPhone  String             @map("recipient_phone")
+  accountEndDate  DateTime           @map("account_end_date")
+  amountBs        Decimal            @map("amount_bs") @db.Decimal(10, 2)
+  messageContent  String             @map("message_content")
+  providerMsgId   String?            @map("provider_msg_id")
+  status          NotificationStatus @default(SENT)
+  errorMessage    String?            @map("error_message")
+  sentAt          DateTime           @default(now()) @map("sent_at")
+  deliveredAt     DateTime?          @map("delivered_at")
+  readAt          DateTime?          @map("read_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  device  GamingDevice  @relation(fields: [gamingDeviceId], references: [id], onDelete: Cascade)
+  account GamingAccount @relation(fields: [gamingAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([gamingDeviceId, accountEndDate])
+  @@index([gamingDeviceId])
+  @@index([gamingAccountId])
+  @@index([accountEndDate])
+  @@map("renewal_notification_logs")
 }

@@ -105,6 +105,23 @@ export class ConfigService {
     return this.config.MAILER_FROM_NAME;
   }
 
+  // * green-api configuration
+  get greenApiUrl(): string {
+    return this.config.GREEN_API_URL;
+  }
+
+  get greenApiIdInstance(): string {
+    return this.config.GREEN_API_ID_INSTANCE;
+  }
+
+  get greenApiTokenInstance(): string | undefined {
+    return this.config.GREEN_API_TOKEN_INSTANCE;
+  }
+
+  get greenApiWebhookSecret(): string | undefined {
+    return this.config.GREEN_API_WEBHOOK_SECRET;
+  }
+
   // * rate limit configuration
   get rateLimitMax(): number {
     return this.config.RATE_LIMIT_MAX;

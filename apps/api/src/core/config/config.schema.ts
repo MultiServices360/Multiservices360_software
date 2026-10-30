@@ -119,6 +119,12 @@ export const envConfigSchema = z
 
     // * Node Environment
     NODE_ENVIRONMENT: z.enum(NodeEnvironmentList).default('development'),
+
+    // * Green-API (WhatsApp)
+    GREEN_API_URL: z.string().default('https://7107.api.greenapi.com'),
+    GREEN_API_ID_INSTANCE: z.string().default('710722764044'),
+    GREEN_API_TOKEN_INSTANCE: z.string().optional(),
+    GREEN_API_WEBHOOK_SECRET: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     //* NOTE: Revisar en producción para evitar errores
