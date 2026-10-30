@@ -15,6 +15,7 @@ type AccountDevicesTableProps = {
   onDeleteClick: (device: GamingDevice) => void;
   onDeliveryMessageClick: (device: GamingDevice) => void;
   onReportPriceClick: (device: GamingDevice) => void;
+  onNotifyRenewalClick?: (device: GamingDevice) => void;
 };
 
 type SlotActionHandlers = {
@@ -23,6 +24,7 @@ type SlotActionHandlers = {
   onDeleteClick: (device: GamingDevice) => void;
   onDeliveryMessageClick: (device: GamingDevice) => void;
   onReportPriceClick: (device: GamingDevice) => void;
+  onNotifyRenewalClick?: (device: GamingDevice) => void;
 };
 
 function SlotStatusBadge({ device }: { device: GamingDevice }) {
@@ -101,6 +103,7 @@ function SlotActions({
   onDeleteClick,
   onDeliveryMessageClick,
   onReportPriceClick,
+  onNotifyRenewalClick,
 }: {
   device: GamingDevice;
   account: GamingAccount;
@@ -109,7 +112,7 @@ function SlotActions({
   const isMigrated = device.notes?.includes('Migrado');
   if (isMigrated) {
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
         {device.customerWhatsapp ? (
           <>
             <a
@@ -144,7 +147,7 @@ function SlotActions({
 
   if (device.status === 'AVAILABLE') {
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
         <button
           type="button"
           onClick={() => onAssignClick(device.id)}
@@ -174,7 +177,18 @@ function SlotActions({
   const hasAdvance = device.customerAdvanceBalance > 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex items-center gap-1.5 whitespace-nowrap">
+      {onNotifyRenewalClick ? (
+        <button
+          type="button"
+          onClick={() => onNotifyRenewalClick(device)}
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-50/50 px-2 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100/70 dark:border-emerald-500/20 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+          title="Notificar renovación por WhatsApp (Green-API)"
+        >
+          <IconWhatsApp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span>Notificar</span>
+        </button>
+      ) : null}
       <a
         href={waLink(device.customerWhatsapp)}
         target="_blank"
@@ -297,6 +311,7 @@ function SlotMobileCard({
   onDeleteClick,
   onDeliveryMessageClick,
   onReportPriceClick,
+  onNotifyRenewalClick,
 }: {
   device: GamingDevice;
   account: GamingAccount;
@@ -354,6 +369,7 @@ function SlotMobileCard({
           onDeleteClick={onDeleteClick}
           onDeliveryMessageClick={onDeliveryMessageClick}
           onReportPriceClick={onReportPriceClick}
+          onNotifyRenewalClick={onNotifyRenewalClick}
         />
       </div>
     </article>
@@ -370,6 +386,7 @@ export function AccountDevicesTable({
   onDeleteClick,
   onDeliveryMessageClick,
   onReportPriceClick,
+  onNotifyRenewalClick,
 }: AccountDevicesTableProps) {
   const devices = [...account.devices].sort((a, b) =>
     a.deviceLabel.localeCompare(b.deviceLabel, 'es'),
@@ -399,6 +416,7 @@ export function AccountDevicesTable({
               onDeleteClick={onDeleteClick}
               onDeliveryMessageClick={onDeliveryMessageClick}
               onReportPriceClick={onReportPriceClick}
+              onNotifyRenewalClick={onNotifyRenewalClick}
             />
           </li>
         ))}
@@ -409,11 +427,11 @@ export function AccountDevicesTable({
           <thead>
             <tr className="bg-[color-mix(in_srgb,var(--brand)_7%,var(--surface))] text-[11px] font-semibold tracking-wide text-[#9a4a4a] uppercase dark:text-[#e0a8a8]">
               <th className="w-12 px-4 py-3.5 font-semibold xl:px-5">Sel</th>
-              <th className="w-[14%] px-3 py-3.5 font-semibold">Slot</th>
-              <th className="w-[28%] px-3 py-3.5 font-semibold">Cliente</th>
-              <th className="w-[14%] px-3 py-3.5 font-semibold">Precio</th>
-              <th className="w-[14%] px-3 py-3.5 font-semibold">Estado</th>
-              <th className="w-[18%] px-3 py-3.5 font-semibold xl:px-5">
+              <th className="w-[12%] px-3 py-3.5 font-semibold">Slot</th>
+              <th className="w-[26%] px-3 py-3.5 font-semibold">Cliente</th>
+              <th className="w-[12%] px-3 py-3.5 font-semibold">Precio</th>
+              <th className="w-[12%] px-3 py-3.5 font-semibold">Estado</th>
+              <th className="w-[210px] xl:w-[220px] px-3 py-3.5 font-semibold xl:px-5">
                 Acción
               </th>
             </tr>
@@ -451,7 +469,7 @@ export function AccountDevicesTable({
                     <PendingPriceBadge device={device} />
                   </div>
                 </td>
-                <td className="px-3 py-3.5 xl:px-5">
+                <td className="px-3 py-3.5 xl:px-5 whitespace-nowrap">
                   <SlotActions
                     device={device}
                     account={account}
@@ -461,6 +479,7 @@ export function AccountDevicesTable({
                     onDeleteClick={onDeleteClick}
                     onDeliveryMessageClick={onDeliveryMessageClick}
                     onReportPriceClick={onReportPriceClick}
+                    onNotifyRenewalClick={onNotifyRenewalClick}
                   />
                 </td>
               </tr>

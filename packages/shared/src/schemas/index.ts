@@ -10,3 +10,4 @@ export * from "./topup/topup.schema";
 export * from "./platform/platform.schema";
 export * from "./customers/customer.schema";
 
+export * from "./notification/notification.schema";

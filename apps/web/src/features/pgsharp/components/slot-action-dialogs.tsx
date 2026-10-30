@@ -20,7 +20,7 @@ type BaseDialogProps = {
   onClose: () => void;
 };
 
-function DialogShell({
+export function DialogShell({
   title,
   subtitle,
   onClose,
