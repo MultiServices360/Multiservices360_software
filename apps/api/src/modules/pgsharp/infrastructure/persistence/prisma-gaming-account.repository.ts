@@ -609,8 +609,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             customerWhatsapp: null,
             clientStartDate: null,
             pricePaid: null,
-            prepaidRenewalAmount: null,
-            prepaidRenewalAt: null,
             notes: null,
           },
         });
@@ -697,12 +695,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
         await tx.gamingAccount.update({
           where: { id: accountId },
           data: { accountEndDate: newEndDate },
-        });
-
-        //? Consume any prepaid renewal marks — the renewal just happened
-        await tx.gamingDevice.updateMany({
-          where: { id: { in: dto.renewingDeviceIds } },
-          data: { prepaidRenewalAmount: null, prepaidRenewalAt: null },
         });
 
         const claimIds: string[] = [];
@@ -819,8 +811,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             await tx.gamingDevice.update({
               where: { id: device.id },
               data: {
-                prepaidRenewalAmount: null,
-                prepaidRenewalAt: null,
                 notes: device.notes
                   ? `${device.notes} | Migrado a nueva KEY`
                   : 'Migrado a nueva KEY',
@@ -835,8 +825,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
                 customerWhatsapp: null,
                 clientStartDate: null,
                 pricePaid: null,
-                prepaidRenewalAmount: null,
-                prepaidRenewalAt: null,
                 notes: null,
               },
             });
@@ -1009,8 +997,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
             await tx.gamingDevice.update({
               where: { id: payer.id },
               data: {
-                prepaidRenewalAmount: null,
-                prepaidRenewalAt: null,
                 notes: payer.notes
                   ? `${payer.notes} | Migrado a otra KEY`
                   : 'Migrado a otra KEY',
@@ -1025,8 +1011,6 @@ export class PrismaGamingAccountRepository extends GamingAccountRepository {
                 customerWhatsapp: null,
                 clientStartDate: null,
                 pricePaid: null,
-                prepaidRenewalAmount: null,
-                prepaidRenewalAt: null,
                 notes: null,
               },
             });

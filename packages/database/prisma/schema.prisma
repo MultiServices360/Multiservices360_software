@@ -402,8 +402,6 @@ model GamingDevice {
   status               SlotStatus @default(AVAILABLE)
   clientStartDate      DateTime?  @map("client_start_date")
   pricePaid            Decimal?   @map("price_paid")
-  prepaidRenewalAmount Decimal?   @map("prepaid_renewal_amount")
-  prepaidRenewalAt     DateTime?  @map("prepaid_renewal_at")
   notes                String?
   createdAt            DateTime   @default(now()) @map("created_at")
   updatedAt            DateTime   @updatedAt @map("updated_at")

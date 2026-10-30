@@ -2,13 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   GAMING_BILLING_CYCLES,
-  gamingLicenseSearchTerms,
   type GamingBillingCycle,
+  type ListGamingAccountsQueryDto,
 } from '@ms360/shared';
 
 import {
   accountHealth,
-  compareRenewalsByFilter,
   type AccountHealth,
 } from '../../dashboard/lib/dashboard-metrics';
 import { getErrorMessage } from '../../../shared/lib/zod-client';
@@ -18,7 +17,7 @@ import {
   useListingSearchParams,
 } from '../../../shared/hooks/use-listing-search-params';
 import { usePersistedViewMode } from '../../../shared/hooks/use-persisted-view-mode';
-import { PageToolbar, SegmentedControl } from '../../../shared/ui';
+import { PageToolbar, Pagination, SegmentedControl } from '../../../shared/ui';
 import {
   AccountsEmptyState,
   AccountsGridView,
@@ -30,8 +29,10 @@ import { useGamingAccounts } from '../hooks/use-pgsharp-queries';
 type StatusFilter = 'todos' | AccountHealth;
 
 const PGSHARP_RENEWALS_VIEW_KEY = 'ms360-pgsharp-renewals-view';
+const PAGE_SIZE = 9;
 
 const LISTING_DEFAULTS = {
+  page: '1',
   status: 'pendiente',
   q: '',
 } as const;
@@ -103,13 +104,14 @@ export function RenewalsBoardPage() {
   const { getParam, setParams } = useListingSearchParams({
     ...LISTING_DEFAULTS,
   });
+  const page = Math.max(1, Number(getParam('page')) || 1);
   const statusRaw = getParam('status');
   const statusFilter: StatusFilter = isStatusFilter(statusRaw)
     ? statusRaw
     : 'pendiente';
   const listingQ = getParam('q');
   const setDebouncedQuery = useCallback(
-    (q: string) => setParams({ q }),
+    (q: string) => setParams({ q, page: '1' }),
     [setParams],
   );
   const { query, setQuery } = useListingQueryParam(listingQ, setDebouncedQuery);
@@ -118,15 +120,28 @@ export function RenewalsBoardPage() {
     PGSHARP_RENEWALS_VIEW_KEY,
   );
 
+  const queryParams: Partial<ListGamingAccountsQueryDto> = {
+    page,
+    pageSize: PAGE_SIZE,
+    sortBy: 'expiring_soon',
+  };
+  if (billingCycle) {
+    queryParams.billingCycle = billingCycle;
+  }
+  if (listingQ) {
+    queryParams.q = listingQ;
+  } else if (statusFilter !== 'todos') {
+    queryParams.status = statusFilter;
+  }
+
   const {
     data,
     isLoading: loading,
     error: queryError,
-  } = useGamingAccounts(
-    billingCycle ? { billingCycle, pageSize: 50 } : { pageSize: 50 },
-  );
+  } = useGamingAccounts(queryParams);
 
   const accounts = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   const error = queryError
     ? getErrorMessage(queryError, 'No se pudo cargar renovaciones')
@@ -139,41 +154,6 @@ export function RenewalsBoardPage() {
     }
     return counts;
   }, [accounts]);
-
-  const filtered = useMemo(() => {
-    const q = listingQ.trim();
-    return accounts
-      .filter((account) => {
-        if (q) {
-          const hay =
-            `${account.pgsharpKey} ${account.email} ${account.groupLabel ?? ''}`.toLowerCase();
-          const compactHay = hay.replace(/-/g, '');
-          return gamingLicenseSearchTerms(q).some((term) => {
-            const lowered = term.toLowerCase();
-            return (
-              hay.includes(lowered) ||
-              compactHay.includes(lowered.replace(/-/g, ''))
-            );
-          });
-        }
-        if (
-          statusFilter !== 'todos' &&
-          accountHealth(account) !== statusFilter
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) =>
-        compareRenewalsByFilter(
-          a.accountEndDate,
-          b.accountEndDate,
-          accountHealth(a),
-          accountHealth(b),
-          q ? 'todos' : statusFilter,
-        ),
-      );
-  }, [accounts, listingQ, statusFilter]);
 
   const planLabel =
     billingCycle === 'MONTHLY'
@@ -217,7 +197,7 @@ export function RenewalsBoardPage() {
       </div>
 
       <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <StatCard label="Total KEY" value={loading ? '…' : accounts.length} />
+        <StatCard label="Total KEY" value={loading ? '…' : total} />
         <StatCard
           label="Activas"
           value={loading ? '…' : healthCounts.activo}
@@ -246,7 +226,7 @@ export function RenewalsBoardPage() {
             ariaLabel="Filtrar renovaciones por estado"
             options={STATUS_OPTIONS}
             value={statusFilter}
-            onChange={(status) => setParams({ status })}
+            onChange={(status) => setParams({ status, page: '1' })}
             size="sm"
           />
         }
@@ -256,21 +236,30 @@ export function RenewalsBoardPage() {
 
       {loading ? (
         <p className="text-sm text-fg-muted">Cargando…</p>
-      ) : filtered.length === 0 ? (
+      ) : accounts.length === 0 ? (
         <AccountsEmptyState>No hay KEY en este filtro.</AccountsEmptyState>
       ) : viewMode === 'grid' ? (
         <AccountsGridView
-          accounts={filtered}
+          accounts={accounts}
           showPlan={!billingCycle}
           returnTo={returnTo}
         />
       ) : (
         <AccountsListView
-          accounts={filtered}
+          accounts={accounts}
           showPlan={!billingCycle}
           returnTo={returnTo}
         />
       )}
+
+      {!loading && total > 0 ? (
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          onPageChange={(nextPage) => setParams({ page: String(nextPage) })}
+        />
+      ) : null}
 
       <CreateMailboxDialog
         open={mailboxOpen}

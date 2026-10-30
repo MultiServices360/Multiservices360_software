@@ -60,8 +60,6 @@ export class GamingResponseMapper {
         customerAdvanceBalance: device.customerAdvanceBalance,
         clientStartDate: device.clientStartDate,
         pricePaid: device.pricePaid,
-        prepaidRenewalAmount: device.prepaidRenewalAmount,
-        prepaidRenewalAt: device.prepaidRenewalAt,
         notes: device.notes,
         claimId: device.claimId,
         pendingPriceCorrection: device.pendingPriceCorrection,

@@ -60,10 +60,6 @@ export function toGamingAccountDomain(row: AccountWithDevices): GamingAccount {
       status: device.status,
       clientStartDate: device.clientStartDate,
       pricePaid: device.pricePaid ? Number(device.pricePaid) : null,
-      prepaidRenewalAmount: device.prepaidRenewalAmount
-        ? Number(device.prepaidRenewalAmount)
-        : null,
-      prepaidRenewalAt: device.prepaidRenewalAt ?? null,
       notes: device.notes,
       claimId: device.sales[0]?.claimId ?? null,
       pendingPriceCorrection: device.priceCorrections.length > 0,
