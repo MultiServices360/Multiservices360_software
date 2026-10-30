@@ -59,8 +59,6 @@ export type GamingDevice = {
   customerAdvanceBalance: number;
   clientStartDate: string | null;
   pricePaid: number | null;
-  prepaidRenewalAmount: number | null;
-  prepaidRenewalAt: string | null;
   notes: string | null;
   claimId: string | null;
   pendingPriceCorrection: boolean;
@@ -146,8 +144,6 @@ function normalizeDevice(device: GamingDeviceResponseDto): GamingDevice {
     customerAdvanceBalance: device.customerAdvanceBalance ?? 0,
     clientStartDate: toIso(device.clientStartDate),
     pricePaid: device.pricePaid,
-    prepaidRenewalAmount: device.prepaidRenewalAmount,
-    prepaidRenewalAt: toIso(device.prepaidRenewalAt),
     notes: device.notes,
     claimId: device.claimId,
     pendingPriceCorrection: device.pendingPriceCorrection === true,
@@ -217,6 +213,7 @@ export async function listGamingAccounts(
   if (query.status) params.set('status', query.status);
   if (query.page) params.set('page', String(query.page));
   if (query.pageSize) params.set('pageSize', String(query.pageSize));
+  if (query.sortBy) params.set('sortBy', query.sortBy);
   const qs = params.toString() ? `?${params.toString()}` : '';
   const raw = await apiFetch<unknown>(`/gaming/accounts${qs}`);
   const parsed = parseClient(gamingAccountsPageResponseSchema, raw);
